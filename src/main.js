@@ -34,6 +34,7 @@ import { initSatTypes } from './sat-types.js';
 import { initGroundStations } from './ground-stations.js';
 import { initLaunches } from './launches.js';
 import { initPayload } from './payload.js';
+import { initImagery } from './imagery.js';
 import { esc } from './esc.js';
 import { initAnalytics, track, trackedEvents } from './analytics.js';
 import { initClip, clipMode } from './clip.js';
@@ -315,6 +316,7 @@ function applyCatalog(list) {
   // satellites now — drop them and re-scan if the station feature is live.
   groundStation.onCatalogSwap();
   gsNetwork.onCatalogSwap();
+  imagery.onCatalogSwap();
   loadAbout().then((obj) => { if (obj) satTypes.setAbout(obj); });
 
   // Restore the user's selection if their satellite is still on orbit (it may
@@ -595,6 +597,7 @@ function selectByIndex(index) {
   drawOrbitTrack(satrec);
   fillInfoPanel(sat);
   payload.show(sat, satrec);
+  imagery.show(sat, satrec);
   // A background reselect (catalog hot-swap / in-place refresh) can fire while a
   // System or Moon view is up — don't pop the Earth panel or clobber that view's
   // shareable hash with #sat=… ; those views own the hash while they're open.
@@ -608,6 +611,7 @@ function selectByIndex(index) {
 function clearSelection() {
   if (!selected) return;
   payload.clear();
+  imagery.clearPanel();
   conj.cancelScreening();
   conj.resetScreenUi();
   swarm.setSuppressed(-1);
@@ -945,17 +949,18 @@ const welcome = $('welcome');
 const guide = $('guide');
 const missionsEl = $('missions');
 const catalogUI = $('catalog');
+const imageryModal = $('imagery-modal');
 let modalReturn = null;
 const focusablesIn = (el) => [...el.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
   .filter((x) => !x.hidden && x.offsetParent !== null);
 function openModal(el, focusEl) {
-  if (welcome.hidden && guide.hidden && missionsEl.hidden && catalogUI.hidden) modalReturn = document.activeElement;   // capture only when entering from the app
+  if (welcome.hidden && guide.hidden && missionsEl.hidden && catalogUI.hidden && (!imageryModal || imageryModal.hidden)) modalReturn = document.activeElement;   // capture only when entering from the app
   el.hidden = false;
   (focusEl || focusablesIn(el)[0])?.focus();
 }
 function closeModal(el) {
   el.hidden = true;
-  if (welcome.hidden && guide.hidden && missionsEl.hidden && catalogUI.hidden) {   // no dialog left open → hand focus back to the app
+  if (welcome.hidden && guide.hidden && missionsEl.hidden && catalogUI.hidden && (!imageryModal || imageryModal.hidden)) {   // no dialog left open → hand focus back to the app
     if (modalReturn && modalReturn.focus && modalReturn.isConnected) modalReturn.focus();
     modalReturn = null;
   }
@@ -963,7 +968,9 @@ function closeModal(el) {
 // Trap Tab within whichever dialog is open (guide sits above welcome).
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Tab') return;
-  const modal = !catalogUI.hidden ? catalogUI : (!missionsEl.hidden ? missionsEl : (!guide.hidden ? guide : (!welcome.hidden ? welcome : null)));
+  const modal = (imageryModal && !imageryModal.hidden)
+    ? imageryModal
+    : (!catalogUI.hidden ? catalogUI : (!missionsEl.hidden ? missionsEl : (!guide.hidden ? guide : (!welcome.hidden ? welcome : null))));
   if (!modal) return;
   const f = focusablesIn(modal);
   if (!f.length) return;
@@ -1228,6 +1235,18 @@ function openPanel(id) {
 }
 
 const payload = initPayload({ viewer });
+
+const imagery = initImagery({
+  viewer,
+  getCatalog: () => catalog,
+  selectByIndex,
+  flyToSat,
+  setLegendOpen,
+  holdAutoFollow,
+  openModal,
+  closeModal,
+  toast,
+});
 
 const gsNetwork = initGroundStations({
   viewer,
@@ -1512,6 +1531,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (!resultsEl.hidden) { closeResults(); return; }        // an open search dropdown consumes Esc (one key, one action)
   if (exploreDropdown && !exploreDropdown.hidden) { setExploreOpen(false); return; }
+  if (imageryModal && !imageryModal.hidden) { closeModal(imageryModal); return; }
   if (!guide.hidden) { closeGuide(); return; }              // modal overlays first
   if (!welcome.hidden) { closeWelcome(); return; }
   if (!missionsEl.hidden) { closeModal(missionsEl); return; }
@@ -1558,6 +1578,7 @@ window.__orbital = {
   gsNetwork,                                                // debug: curated ground-station network
   launches,                                                 // debug: spaceports & upcoming launches
   payload,                                                  // debug: payload specs & 3D FOV/swath
+  imagery,                                                  // debug: live & recent satellite imagery
   tour,                                                     // debug: the guided tour
   starter,                                                  // debug: the first-visit card
   get timelinePlaying() { return timeline.playing; },       // debug: is the launch timeline running

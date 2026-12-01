@@ -27,6 +27,9 @@
   <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
   <link rel="dns-prefetch" href="https://trek.nasa.gov" />
   <link rel="dns-prefetch" href="https://astro.arcgis.com" />
+  <link rel="dns-prefetch" href="https://gibs.earthdata.nasa.gov" />
+  <link rel="dns-prefetch" href="https://cdn.star.nesdis.noaa.gov" />
+  <link rel="dns-prefetch" href="https://view.eumetsat.int" />
 
   <!-- Installable app (PWA): add to home screen on Android (Chrome) or iOS (Safari). -->
   <link rel="manifest" href="manifest.webmanifest" />
@@ -119,6 +122,23 @@
       <div class="welcome-mark" id="catalog-title">SATELLITE CATALOG</div>
       <p class="guide-sub">Every tracked object in the live catalog — <b>search by name or NORAD ID</b>, filter by orbit type, and tap any row to fly straight to it. The numbers are the official NORAD catalog IDs.</p>
       <div id="catalog-ui"></div>
+    </div>
+  </div>
+
+  <div id="imagery-modal" role="dialog" aria-modal="true" aria-labelledby="imagery-modal-title" hidden>
+    <div class="guide-card imagery-modal-card">
+      <button id="imagery-modal-close" class="guide-close" type="button" aria-label="Close imagery preview">✕</button>
+      <div class="eyebrow" id="imagery-modal-eyebrow">LATEST SATELLITE IMAGERY</div>
+      <h2 id="imagery-modal-title" class="imagery-modal-title">—</h2>
+      <p id="imagery-modal-meta" class="imagery-modal-meta"></p>
+      <div class="imagery-modal-stage">
+        <img id="imagery-modal-img" alt="" crossorigin="anonymous" referrerpolicy="no-referrer" />
+      </div>
+      <p id="imagery-modal-credit" class="imagery-modal-credit"></p>
+      <div class="imagery-modal-actions">
+        <button id="imagery-modal-drape" type="button" class="payload-btn">Drape on 3D Globe</button>
+        <a id="imagery-modal-open" class="imagery-modal-open" target="_blank" rel="noopener">Open image ↗</a>
+      </div>
     </div>
   </div>
 
@@ -369,6 +389,13 @@
       </div>
     </details>
 
+    <details id="sec-imagery" class="legend-section">
+      <summary class="legend-sec-head"><span>📷 Live Imagery <span class="count" id="imagery-count">—</span></span><span class="sec-chevron" aria-hidden="true">▾</span></summary>
+      <div class="legend-sec-body">
+        <div id="imagery-list" class="sub-scroll-list imagery-browser-list"></div>
+      </div>
+    </details>
+
     <details id="sec-stations" class="legend-section">
       <summary class="legend-sec-head"><span>📡 Ground Stations</span><span class="sec-chevron" aria-hidden="true">▾</span></summary>
       <div class="legend-sec-body">
@@ -414,7 +441,7 @@
 
     <div class="legend-foot" id="status" role="status">loading catalog…</div>
     <!-- Where the data comes from — on screen, not only at the foot of the guide. -->
-    <div class="legend-foot legend-credit" id="data-credit">Data: <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a> · <a href="https://thespacedevs.com/llapi" target="_blank" rel="noopener">LL2</a> · <a href="https://space.oscar.wmo.int" target="_blank" rel="noopener">OSCAR</a></div>
+    <div class="legend-foot legend-credit" id="data-credit">Data: <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a> · <a href="https://thespacedevs.com/llapi" target="_blank" rel="noopener">LL2</a> · <a href="https://earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs" target="_blank" rel="noopener">NASA GIBS</a> · <a href="https://www.nesdis.noaa.gov/" target="_blank" rel="noopener">NOAA</a> · <a href="https://view.eumetsat.int/" target="_blank" rel="noopener">EUMETSAT</a></div>
   </aside>
 
   <aside id="infopanel" class="detail-panel" hidden aria-label="Satellite details">
@@ -442,6 +469,7 @@
       <div><dt>TLE epoch age</dt><dd id="info-epoch">—</dd></div>
     </dl>
     <div id="info-payload" class="payload-box" hidden></div>
+    <div id="info-imagery" class="imagery-box" hidden></div>
     <button id="info-track" class="action">Follow this satellite</button>
     <button id="info-screen" class="action">Screen close approaches · 24 h</button>
     <details class="info-more">
@@ -510,6 +538,8 @@
     <div class="tl-hud-read"><span id="tl-hud-year">1957</span><span id="tl-hud-count"></span></div>
     <button id="tl-hud-close" type="button" aria-label="Close the launch timeline and return to today">✕</button>
   </div>
+
+  <div id="imagery-hud" role="region" aria-label="Active satellite imagery overlay" hidden></div>
 
   <div id="toasts" aria-live="polite"></div>
 

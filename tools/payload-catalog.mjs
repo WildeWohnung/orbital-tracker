@@ -9,9 +9,10 @@ export const CURATED_FAMILIES = [
   {
     id: 'sentinel-1',
     pattern: '^SENTINEL-1',
-    norads: [39634, 41456, 62261],
+    norads: [39634, 41456, 62261, 66315],
     missionFamily: 'Copernicus Sentinel-1 (C-SAR)',
     source: 'ESA / WMO OSCAR',
+    imagery: { provider: 'cdse-stac', collection: 'sentinel-1-grd' },
     instruments: [
       {
         name: 'C-SAR (C-band Synthetic Aperture Radar)',
@@ -32,6 +33,7 @@ export const CURATED_FAMILIES = [
     norads: [40697, 42063, 60989],
     missionFamily: 'Copernicus Sentinel-2 (Optical)',
     source: 'ESA / WMO OSCAR',
+    imagery: { provider: 'earthsearch-stac', collection: 'sentinel-2-l2a' },
     instruments: [
       {
         name: 'MSI (Multi-Spectral Instrument)',
@@ -52,6 +54,7 @@ export const CURATED_FAMILIES = [
     norads: [41335, 43437],
     missionFamily: 'Copernicus Sentinel-3 (Ocean & Land)',
     source: 'ESA / WMO OSCAR',
+    imagery: { provider: 'cdse-stac', collection: 'sentinel-3-olci-1-efr-nrt' },
     instruments: [
       {
         name: 'OLCI (Ocean and Land Colour Instrument)',
@@ -120,6 +123,7 @@ export const CURATED_FAMILIES = [
     norads: [39084, 49260],
     missionFamily: 'Landsat 8 / 9',
     source: 'NASA / USGS / WMO OSCAR',
+    imagery: { provider: 'mpc-stac', collection: 'landsat-c2-l2' },
     instruments: [
       {
         name: 'OLI / OLI-2 (Operational Land Imager)',
@@ -248,6 +252,25 @@ export const CURATED_FAMILIES = [
         resolution: '0.5–3 km',
         bands: '12 (SEVIRI) / 16 (FCI) spectral bands',
         notes: 'Full Earth disk centered over 0° / Indian Ocean.',
+      },
+    ],
+  },
+  {
+    id: 'himawari',
+    pattern: '^HIMAWARI[- ]?[89]',
+    norads: [40267, 41836],
+    missionFamily: 'JMA Himawari-8 / 9 Geostationary Weather',
+    source: 'JMA / WMO OSCAR',
+    imagery: { provider: 'nasa-gibs', layer: 'Himawari_AHI_Band3_Red_Visible_1km' },
+    instruments: [
+      {
+        name: 'AHI (Advanced Himawari Imager)',
+        type: 'GEO Full-Disk Radiometer',
+        geometry: 'cone',
+        fovDeg: 17.4,
+        resolution: '0.5 km (Red) · 1 km (VIS) · 2 km (IR)',
+        bands: '16 spectral bands (0.47–13.3 µm)',
+        notes: 'Full Earth disk every 10 minutes centered at 140.7°E.',
       },
     ],
   },
