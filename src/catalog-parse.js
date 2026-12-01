@@ -176,27 +176,81 @@ export function orbitFromElements(l1, l2) {
   const round = (v) => Math.round(v * 1000) / 1000;
   const des = l1.slice(9, 17).trim(), yy = parseInt(des.slice(0, 2), 10);
   return {
-    period: round(period), inclination: Number.isFinite(inc) ? inc : null,
-    apogee: round(a * (1 + e) - EARTH_RADIUS_KM), perigee: round(a * (1 - e) - EARTH_RADIUS_KM),
+    period: round(period),
+    inclination: Number.isFinite(inc) ? inc : null,
+    apogee: round(a * (1 + e) - EARTH_RADIUS_KM),
+    perigee: round(a * (1 - e) - EARTH_RADIUS_KM),
+    eccentricity: e,
+    epochMs: tleEpochMs(l1),
     intlDes: /^\d{5}[A-Z]{1,3}$/.test(des) ? `${yy < 57 ? 20 : 19}${des.slice(0, 2)}-${des.slice(2, 5)}${des.slice(5)}` : '',
   };
 }
 
+const OWNER_PATTERNS = [
+  [/^SENTINEL-|^GALILEO|^EUCLID|^EARTHCARE|^HERA|^BIOMASS/, 'ESA'],
+  [/^METEOSAT|^MSG-|^MTG-|^METOP/, 'EUME'],
+  [/^STARLINK|^KUIPER|^USA[- ]?\d|^GPS\b|\bNAVSTAR\b|^NOAA[- ]|^GOES[- ]|^LANDSAT|^AQUA$|^TERRA$|^SUOMI NPP|^JPSS|^TDRS|^IRIDIUM|^FLOCK|^DOVE|^SKYSAT|^LEMUR|^ORBCOMM|^GLOBALSTAR/, 'US'],
+  [/^ONEWEB|^SKYNIT/, 'UK'],
+  [/^BEIDOU|^GAOFEN|^YAOGAN|^FENGYUN|^QIANFAN|^GUOWANG|^SHIYAN|^SHIJIAN|^TIANGONG|^SHENZHOU|^TIANZHOU|^JILIN|^YUNHAI|^ZIYUAN/, 'PRC'],
+  [/^COSMOS|^GLONASS|^METEOR[- ]|^SOYUZ|^PROGRESS|^RESURS|^KANOPUS|^ELEKTRO|^EXPRESS|^YAMAL/, 'CIS'],
+  [/^HIMAWARI|^ALOS|^QZS[- ]|^MICHIBIKI|^GOSAT|^HTV|^SLIM/, 'JPN'],
+  [/^GSAT|^INSAT|^CARTOSAT|^EOS[- ]?\d|^RISAT|^RESOURCESAT|^OCEANSAT|^ADITYA|^CHANDRAYAAN/, 'IND'],
+  [/^ICEYE/, 'FIN'],
+  [/^RADARSAT|^RCM[- ]/, 'CA'],
+  [/^TERRASAR|^TANDEM-X|^SAR-LUPE|^SARAH/, 'GER'],
+  [/^COSMO-SKYMED|^PRISMA/, 'IT'],
+  [/^PLEIADES|^SPOT[- ]|^HELIOS|^CSO[- ]|^EUTELSAT/, 'FR'],
+  [/^SES[- ]|^ASTRA[- ]|^O3B/, 'LUXE'],
+  [/^PAZ\b|^INGENIO/, 'SPN'],
+  [/^KOREASAT|^KOMPSAT|^CAS500/, 'SKOR'],
+];
+
+/** Best-effort SATCAT owner code from a satellite name when SATCAT has no row yet (e.g. recent launches). */
+export function inferOwnerFromName(name) {
+  const upper = String(name ?? '').trim().toUpperCase();
+  if (!upper) return '';
+  for (const [re, code] of OWNER_PATTERNS) {
+    if (re.test(upper)) return code;
+  }
+  return '';
+}
+
 /**
  * Attach catalog details (a Map by NORAD id) and the orbit regime to each
- * element set.  The details file carries what the elements cannot say — owner,
- * launch date and site, object type; the orbit figures and the designator are
- * filled in from the elements when the details do not have them (they did,
- * until 0.5.0, at four times the download).
+ * element set.  Orbit parameters (period, inclination, apogee, perigee,
+ * eccentricity, epochMs, intlDes) are ALWAYS derived directly from TLE lines 1/2
+ * when missing from SATCAT — even when SATCAT has no row for a brand-new launch.
  */
 export const withMeta = (tles, satcat) => tles.map((t) => {
   const row = satcat.get(t.norad);
-  let meta = null;
+  const o = orbitFromElements(t.l1, t.l2);
+  let meta;
   if (row) {
-    const o = orbitFromElements(t.l1, t.l2);
     meta = { ...row };
-    for (const k of ['period', 'inclination', 'apogee', 'perigee']) if (meta[k] == null) meta[k] = o[k] ?? null;
+    for (const k of ['period', 'inclination', 'apogee', 'perigee', 'eccentricity', 'epochMs']) {
+      if (meta[k] == null) meta[k] = o[k] ?? null;
+    }
     if (!meta.intlDes) meta.intlDes = o.intlDes ?? '';
+    if (!meta.owner) {
+      const inferred = inferOwnerFromName(t.name);
+      if (inferred) { meta.owner = inferred; meta.ownerInferred = true; }
+    }
+  } else {
+    const inferred = inferOwnerFromName(t.name);
+    meta = {
+      intlDes: o.intlDes ?? '',
+      owner: inferred,
+      ...(inferred ? { ownerInferred: true } : {}),
+      launchDate: '',
+      launchSite: '',
+      period: o.period ?? null,
+      inclination: o.inclination ?? null,
+      apogee: o.apogee ?? null,
+      perigee: o.perigee ?? null,
+      eccentricity: o.eccentricity ?? null,
+      epochMs: o.epochMs ?? null,
+      type: t.kind === 'SAT' ? 'PAY' : (t.kind || ''),
+    };
   }
   const meanMotion = tleMeanMotion(t.l2) || null;
   return { ...t, meta, regime: classifyRegime(meta, meanMotion) };

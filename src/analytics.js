@@ -13,8 +13,8 @@
 // the guide's screenshot runs), so tests and local dev never show up as traffic.
 // To exclude your own device: open the site once with #toggle-goatcounter.
 
-const ENDPOINT = 'https://jerredcook.goatcounter.com/count';
-const PROD_HOSTS = ['jerredcook.github.io'];   // add a custom domain here if the site ever moves
+const ENDPOINT = '';
+const PROD_HOSTS = [];   // add your production hostname(s) + analytics endpoint here if desired
 const VISITS_KEY = 'orbital.visits';
 const DAY_MS = 86_400_000;
 const SAME_VISIT_MS = 30 * 60_000;   // a reload inside half an hour is the same visit

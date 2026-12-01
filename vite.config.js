@@ -37,15 +37,21 @@ function noSatelliteWasm() {
 const cesiumSource = 'node_modules/cesium/Build/Cesium';
 const cesiumBaseUrl = 'cesiumStatic';
 
-// Served at the domain root in dev, but under /orbital/ on GitHub Pages (a
-// project site lives at <user>.github.io/<repo>/).  `base` flows into
+// Served at '/' by default (ready for Cloudflare Pages, Vercel, or Hostinger),
+// or under any subpath via VITE_BASE_PATH (e.g. '/orbital/'). `base` flows into
 // import.meta.env.BASE_URL — which every runtime asset path is prefixed with —
 // and into CESIUM_BASE_URL, so Cesium finds its copied Workers/Assets either way.
 export default defineConfig(({ command }) => {
-  const base = command === 'build' ? '/orbital/' : '/';
+  const rawBase = process.env.VITE_BASE_PATH || '/';
+  const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
   const build = command === 'build' ? buildId() : 'dev';
   return {
     base,
+    optimizeDeps: {
+      // satellite.js 7.2 re-exports Emscripten WASM runtimes with top-level await;
+      // excluding it from esbuild pre-bundling lets noSatelliteWasm() stub it in dev too.
+      exclude: ['satellite.js'],
+    },
     define: {
       CESIUM_BASE_URL: JSON.stringify(`${base}${cesiumBaseUrl}`),
       __APP_VERSION__: JSON.stringify(pkgVersion),

@@ -19,7 +19,7 @@ import { CATEGORIES } from './catalog-parse.js';
 
 const zeroCounts = () => Object.fromEntries(CATEGORIES.map((c) => [c, 0]));
 
-export function initTimeline({ getCatalog, getSwarm, catVisible, catOf, passesGroup = () => true, onToggle }) {
+export function initTimeline({ getCatalog, getSwarm, catVisible, catOf, passesGroup = () => true, passesType = () => true, onToggle }) {
   const $ = (id) => document.getElementById(id);
 
   let timelineYear = null;                       // null = timeline off (show all)
@@ -34,7 +34,7 @@ export function initTimeline({ getCatalog, getSwarm, catVisible, catOf, passesGr
       const s = catalog[i];
       const byYear = timelineYear === null
         || (s.launchYear ?? 9999) <= timelineYear;
-      swarm.setVisible(i, catVisible[catOf(s)] && byYear && passesGroup(s));
+      swarm.setVisible(i, catVisible[catOf(s)] && byYear && passesGroup(s) && passesType(s));
     }
   }
 
@@ -61,7 +61,7 @@ export function initTimeline({ getCatalog, getSwarm, catVisible, catOf, passesGr
     const c = zeroCounts();
     let total = 0;
     for (const s of catalog) {
-      if ((s.launchYear ?? 9999) <= year && passesGroup(s)) { c[catOf(s)]++; total++; }
+      if ((s.launchYear ?? 9999) <= year && passesGroup(s) && passesType(s)) { c[catOf(s)]++; total++; }
     }
     for (const k of Object.keys(c)) $(`count-${k}`).textContent = c[k].toLocaleString();
     $('tl-label').textContent = `${year} · ${total.toLocaleString()} tracked`;
@@ -81,7 +81,7 @@ export function initTimeline({ getCatalog, getSwarm, catVisible, catOf, passesGr
     if (timelineYear !== null) { updateTimelineReadout(timelineYear); return; }
     const catalog = getCatalog();
     const c = zeroCounts();
-    for (const s of catalog) if (passesGroup(s)) c[catOf(s)]++;
+    for (const s of catalog) if (passesGroup(s) && passesType(s)) c[catOf(s)]++;
     for (const k of Object.keys(c)) $(`count-${k}`).textContent = c[k].toLocaleString();
   }
 

@@ -1,8 +1,9 @@
 // main.js — scene setup, render loop, and UI wiring.
 
 import {
-  Viewer, ImageryLayer, UrlTemplateImageryProvider, EllipsoidTerrainProvider,
-  Credit, Cartesian3, PointPrimitiveCollection, JulianDate,
+  Viewer, ImageryLayer, UrlTemplateImageryProvider, ArcGisMapServerImageryProvider,
+  DiscardMissingTileImagePolicy, EllipsoidTerrainProvider,
+  Credit, Cartesian3, Cartesian2, PointPrimitiveCollection, JulianDate,
   ScreenSpaceEventHandler, ScreenSpaceEventType, Moon, defined,
   PolylineCollection, DistanceDisplayCondition, Quaternion,
   CallbackProperty, LabelCollection,
@@ -29,6 +30,10 @@ import { initStarter } from './starter.js';
 import { initAbout } from './about.js';
 import { initMissions } from './missions.js';
 import { initCatalogBrowser } from './catalog-browser.js';
+import { initSatTypes } from './sat-types.js';
+import { initGroundStations } from './ground-stations.js';
+import { initLaunches } from './launches.js';
+import { initPayload } from './payload.js';
 import { esc } from './esc.js';
 import { initAnalytics, track, trackedEvents } from './analytics.js';
 import { initClip, clipMode } from './clip.js';
@@ -44,17 +49,42 @@ initRecovery();    // count failures; recover from a lost graphics context (reco
 // Esri World Imagery: global high-resolution satellite imagery, street-level
 // (~0.3 m/px) in populated areas, served keylessly with attribution.  Swap in
 // Cesium Ion's Bing Aerial + World Terrain here if you ever add an Ion token.
-const ESRI_IMAGERY = new UrlTemplateImageryProvider({
-  url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-  maximumLevel: 19,
-  credit: new Credit('Imagery © Esri — Maxar, Earthstar Geographics, and the GIS User Community'),
-});
+const ESRI_WORLD_IMAGERY_URL = 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer';
+const ESRI_CREDIT = new Credit('Imagery © Esri — Maxar, Earthstar Geographics, and the GIS User Community');
+
+function createFallbackEsriProvider() {
+  return new UrlTemplateImageryProvider({
+    url: `${ESRI_WORLD_IMAGERY_URL}/tile/{z}/{y}/{x}`,
+    maximumLevel: 19,
+    credit: ESRI_CREDIT,
+    tileDiscardPolicy: new DiscardMissingTileImagePolicy({
+      missingImageUrl: `${ESRI_WORLD_IMAGERY_URL}/tile/19/0/0`,
+      pixelsToCheck: [
+        new Cartesian2(0, 0),
+        new Cartesian2(200, 20),
+        new Cartesian2(20, 200),
+        new Cartesian2(80, 110),
+        new Cartesian2(160, 130),
+      ],
+      disableCheckIfAllPixelsAreTransparent: true,
+    }),
+  });
+}
+
+// ArcGisMapServerImageryProvider automatically attaches DiscardMissingTileImagePolicy
+// so Esri's "Map data not yet available" tiles over oceans/rural areas are discarded
+// and Cesium smoothly oversamples the highest available imagery level instead.
+const ESRI_BASE_LAYER = ImageryLayer.fromProviderAsync(
+  ArcGisMapServerImageryProvider.fromUrl(ESRI_WORLD_IMAGERY_URL, {
+    enablePickFeatures: false,
+  }).catch(() => createFallbackEsriProvider()),
+);
 
 // How close the camera may get to the globe when not inspecting a satellite.
 const MIN_ZOOM_GROUND_M = 80;
 
 const viewer = new Viewer('cesiumContainer', {
-  baseLayer: new ImageryLayer(ESRI_IMAGERY),
+  baseLayer: ESRI_BASE_LAYER,
   terrainProvider: new EllipsoidTerrainProvider(),
   baseLayerPicker: false, geocoder: false, homeButton: false,
   sceneModePicker: false, navigationHelpButton: false, animation: false,
@@ -165,6 +195,7 @@ const worker = guardWorker({
       swarm?.updatePositions(msg.buf);
       conj.render(msg.pairs ?? []);
       groundStation.renderSky();
+      gsNetwork.onPositionsTick();
     }
   },
 });
@@ -270,6 +301,7 @@ function applyCatalog(list) {
     swarm.setStyle(i, CAT_COLORS[cat], CAT_SIZE[cat]);
   }
   groups.recount();               // group-chip counts + hide groups absent from today's catalog
+  satTypes.recount();
   timeline.refreshVisibility();   // apply category toggles + timeline + group focus
   viewer.scene.primitives.add(swarm);
   catalogEpochMs = medianEpochMs(catalog);   // freshness reference for the drift badge
@@ -282,6 +314,8 @@ function applyCatalog(list) {
   // A hot-swap renumbers every index, so any pass results point at the wrong
   // satellites now — drop them and re-scan if the station feature is live.
   groundStation.onCatalogSwap();
+  gsNetwork.onCatalogSwap();
+  loadAbout().then((obj) => { if (obj) satTypes.setAbout(obj); });
 
   // Restore the user's selection if their satellite is still on orbit (it may
   // have decayed out of the catalog, in which case diffAndToast already said so).
@@ -338,6 +372,12 @@ async function boot() {
     // was under half an hour ago, which left one device showing yesterday's
     // catalogue beside another showing today's.
     await refreshCatalog({ patient: true });
+    loadAbout().then((obj) => {
+      if (obj) {
+        satTypes.setAbout(obj);
+        if (selected && $('info-about').hidden) about.show(catalog[selected.index]);
+      }
+    });
     feedSettled = true;
     showDataDate();
     return;
@@ -504,6 +544,8 @@ function currentPosition(satrec) {
 function selectByIndex(index) {
   track('use/select-satellite');
   starter.dismiss();   // they have found the dots — the first-visit card has done its job
+  gsNetwork.closePanel();
+  launches.closePanel();
   clearSelection();
   const sat = catalog[index];
   const satrec = satellite.twoline2satrec(sat.l1, sat.l2);
@@ -552,6 +594,7 @@ function selectByIndex(index) {
   swarm.setSuppressed(index);   // the overlay point replaces the swarm dot
   drawOrbitTrack(satrec);
   fillInfoPanel(sat);
+  payload.show(sat, satrec);
   // A background reselect (catalog hot-swap / in-place refresh) can fire while a
   // System or Moon view is up — don't pop the Earth panel or clobber that view's
   // shareable hash with #sat=… ; those views own the hash while they're open.
@@ -564,6 +607,7 @@ function selectByIndex(index) {
 
 function clearSelection() {
   if (!selected) return;
+  payload.clear();
   conj.cancelScreening();
   conj.resetScreenUi();
   swarm.setSuppressed(-1);
@@ -601,7 +645,7 @@ function drawOrbitTrack(satrec) {
   if (!$('toggle-orbit').checked || !selected) return;
   const now = JulianDate.toDate(viewer.clock.currentTime);
   const periodMin = (2 * Math.PI) / satrec.no; // satrec.no = rad/min
-  const samples = 240;
+  const samples = 360;
   const eci = [];
   for (let s = 0; s <= samples; s++) {
     const t = new Date(now.getTime() + (s / samples) * periodMin * 60_000);
@@ -613,23 +657,40 @@ function drawOrbitTrack(satrec) {
   renderOrbitTrack();
 }
 
-// Rotate the stored ECI samples into the Earth-fixed frame at the current GMST
-// and (re)draw the ring.  Cheap: a per-point Z-rotation, no re-propagation.
-function renderOrbitTrack() {
+// Rotate the stored ECI samples into the Earth-fixed frame at the current GMST.
+// Driven via CallbackProperty + scene.preRender so the orbit ring updates
+// synchronously with the 3D model without rebuilding static geometry every tick.
+function renderOrbitTrack(date = JulianDate.toDate(viewer.clock.currentTime)) {
   if (!selected?.trackEci) return;
-  const gmst = satellite.gstime(JulianDate.toDate(viewer.clock.currentTime));
+  const gmst = satellite.gstime(date);
   const cg = Math.cos(gmst), sg = Math.sin(gmst);
-  const positions = selected.trackEci.map((p) =>   // ECI → ECF (rotate by −gmst about Z), km → m
+  selected.trackPositions = selected.trackEci.map((p) =>   // ECI → ECF (rotate by −gmst about Z), km → m
     new Cartesian3((p.x * cg + p.y * sg) * 1000, (-p.x * sg + p.y * cg) * 1000, p.z * 1000));
-  if (selected.trackEntity) {
-    selected.trackEntity.polyline.positions = positions;
-  } else {
+  if (!selected.trackEntity) {
     selected.trackEntity = viewer.entities.add({
-      polyline: { positions, width: 1.3, material: SELECT_COLOR.withAlpha(0.55) },
+      polyline: {
+        positions: new CallbackProperty(() => selected?.trackPositions || undefined, false),
+        width: 1.4,
+        material: SELECT_COLOR.withAlpha(0.6),
+      },
     });
   }
   selected.trackGmst = gmst;
 }
+
+viewer.scene.preRender.addEventListener(() => {
+  if (!selected?.trackEntity || !selected?.trackEci) return;
+  if (document.body.classList.contains('system-mode') || document.body.classList.contains('moon-mode')) return;
+  const date = JulianDate.toDate(viewer.clock.currentTime);
+  if (Math.abs(date.getTime() - selected.trackSampledMs) > 900_000) {
+    drawOrbitTrack(selected.satrec);
+  } else {
+    const gmst = satellite.gstime(date);
+    if (following || Math.abs(gmst - selected.trackGmst) > 0.0002) {
+      renderOrbitTrack(date);
+    }
+  }
+});
 
 // Per-frame smooth motion + live readout for the selected satellite only.
 viewer.clock.onTick.addEventListener((clock) => {
@@ -644,14 +705,6 @@ viewer.clock.onTick.addEventListener((clock) => {
   const ecf = satellite.eciToEcf(pv.position, gmst);
   const pos = new Cartesian3(ecf.x * 1000, ecf.y * 1000, ecf.z * 1000);
   selected.highlight.position = pos;
-
-  // Keep the orbit ring aligned as time advances: re-sample the ECI shape once
-  // the plane has precessed (>1 h of sim time), otherwise just re-rotate for
-  // Earth's spin (~0.5° steps) — so the satellite stays on its own track.
-  if (selected.trackEntity) {
-    if (Math.abs(date.getTime() - selected.trackSampledMs) > 3_600_000) drawOrbitTrack(selected.satrec);
-    else if (Math.abs(gmst - selected.trackGmst) > 0.0087) renderOrbitTrack();
-  }
 
   // Inside model range a free camera loses a 7.6 km/s satellite in seconds —
   // lock on automatically so zooming in "just works".  Release is manual
@@ -682,17 +735,26 @@ handler.setInputAction((click) => {
   // Placing a ground station: the next globe click drops it instead of selecting.
   if (groundStation.handleGlobeClick(click.position)) return;
   const picked = viewer.scene.pick(click.position, PICK_PAD, PICK_PAD);
+  if (defined(picked) && gsNetwork.handlePick(picked.id)) return;
+  if (defined(picked) && launches.handlePick(picked.id)) return;
   if (defined(picked) && typeof picked.id === 'number') {
     selectByIndex(picked.id);
   } else if (picked?.id && picked.id === selected?.modelEntity) {
     // clicking the 3D model keeps the selection
   } else if (!leaveShowpiece()) {
-    clearSelection();
-    $('infopanel').hidden = true;
+    closeAllDetailPanels();
   }
 }, ScreenSpaceEventType.LEFT_CLICK);
 
 // ------------------------------------------------------------- info panel ----
+
+function formatEpochAge(epochMs) {
+  if (!Number.isFinite(epochMs)) return '—';
+  const diffH = (Date.now() - epochMs) / 3_600_000;
+  if (Math.abs(diffH) < 1) return `${Math.round(diffH * 60)} min ago`;
+  if (Math.abs(diffH) < 48) return `${diffH.toFixed(1)} h ago`;
+  return `${(diffH / 24).toFixed(1)} d ago`;
+}
 
 const about = initAbout({ $ });
 function fillInfoPanel(sat) {
@@ -708,14 +770,18 @@ function fillInfoPanel(sat) {
   $('info-presumed').hidden = !(isActiveSat(sat) && m?.presumed);
   $('info-norad').textContent = sat.norad;
   $('info-intl').textContent = m?.intlDes || '—';
-  $('info-owner').textContent = decodeOwner(m?.owner);
+  const ownerTxt = decodeOwner(m?.owner);
+  $('info-owner').textContent = m?.ownerInferred && ownerTxt !== 'Unknown' ? `${ownerTxt} (est.)` : ownerTxt;
   $('info-launch').textContent = m?.launchDate || '—';
   $('info-site').textContent = decodeSite(m?.launchSite);
   $('info-age').textContent = m?.launchDate ? onOrbitAge(m.launchDate) : '—';
   $('info-period').textContent = m?.period ? `${m.period.toFixed(1)} min` : '—';
   $('info-incl').textContent = m?.inclination != null ? `${m.inclination.toFixed(2)}°` : '—';
   $('info-apsis').textContent = (m?.apogee != null && m?.perigee != null)
-    ? `${Math.round(m.apogee).toLocaleString()} × ${Math.round(m.perigee).toLocaleString()} km` : '—';   // whole km — the figures are now derived from the elements
+    ? `${Math.round(m.apogee).toLocaleString()} × ${Math.round(m.perigee).toLocaleString()} km` : '—';
+  $('info-ecc').textContent = m?.eccentricity != null ? m.eccentricity.toFixed(5) : '—';
+  $('info-type').textContent = satTypes.labelFor(sat) || (m?.type === 'PAY' ? 'Payload' : m?.type || '—');
+  $('info-epoch').textContent = formatEpochAge(m?.epochMs);
   $('info-alt').textContent = '—';
   $('info-speed').textContent = '—';
 }
@@ -800,20 +866,56 @@ document.querySelectorAll('#legend input[data-cat]').forEach((box) => {
   });
 });
 
-// Mobile: the display-options legend is a ☰-toggled slide-in drawer.  Tapping the
-// scrim closes it, and leaving the Earth view (System / Moon) closes it too.
-// On phones the legends are off-screen drawers; when closed, mark them `inert`
-// so their ~15 controls leave the Tab order (and mirror aria-expanded on the
-// toggle).  On desktop the media query is false, so the always-visible legend
-// never goes inert.
+// Control panel (#legend): collapsible on desktop via ☰ or ◂, slide-in drawer on phones.
 const drawerMq = window.matchMedia('(max-width: 760px)');
+const LEGEND_COLLAPSE_KEY = 'orbital.legendCollapsed';
+let desktopCollapsed = false;
+try { desktopCollapsed = localStorage.getItem(LEGEND_COLLAPSE_KEY) === '1'; } catch { /* ignore */ }
+
 const setLegendOpen = (open) => {
-  document.body.classList.toggle('legend-open', open);
-  $('legend-toggle').setAttribute('aria-expanded', String(open));
-  $('legend').inert = drawerMq.matches && !open;
+  if (drawerMq.matches) {
+    document.body.classList.remove('legend-collapsed');
+    document.body.classList.toggle('legend-open', open);
+    $('legend-toggle').setAttribute('aria-expanded', String(open));
+    $('legend').inert = !open;
+  } else {
+    document.body.classList.remove('legend-open');
+    desktopCollapsed = !open;
+    try { localStorage.setItem(LEGEND_COLLAPSE_KEY, desktopCollapsed ? '1' : '0'); } catch { /* ignore */ }
+    document.body.classList.toggle('legend-collapsed', desktopCollapsed);
+    $('legend-toggle').setAttribute('aria-expanded', String(open));
+    $('legend').inert = desktopCollapsed;
+  }
 };
-$('legend-toggle').addEventListener('click', () =>
-  setLegendOpen(!document.body.classList.contains('legend-open')));
+$('legend-toggle').addEventListener('click', () => {
+  const isOpen = drawerMq.matches
+    ? document.body.classList.contains('legend-open')
+    : !document.body.classList.contains('legend-collapsed');
+  setLegendOpen(!isOpen);
+});
+$('legend-collapse')?.addEventListener('click', () => setLegendOpen(false));
+
+// Explore ▾ topbar dropdown (System, Moon, Missions, Catalog)
+const exploreToggle = $('explore-toggle');
+const exploreDropdown = $('explore-dropdown');
+const setExploreOpen = (open) => {
+  if (!exploreDropdown || !exploreToggle) return;
+  exploreDropdown.hidden = !open;
+  exploreToggle.setAttribute('aria-expanded', String(open));
+};
+exploreToggle?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setExploreOpen(exploreDropdown.hidden);
+});
+exploreDropdown?.addEventListener('click', (e) => {
+  if (e.target.closest('button')) setExploreOpen(false);
+});
+document.addEventListener('click', (e) => {
+  if (exploreDropdown && !exploreDropdown.hidden && !$('explore-menu')?.contains(e.target)) {
+    setExploreOpen(false);
+  }
+});
+
 // The solar-system legend gets its own mobile drawer (the topbar ☰ is hidden in
 // system-mode); it shares the scrim.
 const setSysLegendOpen = (open) => {
@@ -823,14 +925,15 @@ const setSysLegendOpen = (open) => {
 };
 $('system-legend-toggle').addEventListener('click', () =>
   setSysLegendOpen(!document.body.classList.contains('system-legend-open')));
-setLegendOpen(false); setSysLegendOpen(false);   // establish the initial inert/expanded state
+setLegendOpen(drawerMq.matches ? false : !desktopCollapsed);
+setSysLegendOpen(false);   // establish the initial inert/expanded state
 drawerMq.addEventListener('change', () => {       // recompute on rotate / resize across the breakpoint
-  setLegendOpen(document.body.classList.contains('legend-open'));
+  setLegendOpen(drawerMq.matches ? document.body.classList.contains('legend-open') : !desktopCollapsed);
   setSysLegendOpen(document.body.classList.contains('system-legend-open'));
 });
 $('legend-scrim').addEventListener('click', () => { setLegendOpen(false); setSysLegendOpen(false); });
-$('system-toggle').addEventListener('click', () => setLegendOpen(false));
-$('moon-toggle').addEventListener('click', () => setLegendOpen(false));
+$('system-toggle').addEventListener('click', () => { if (drawerMq.matches) setLegendOpen(false); });
+$('moon-toggle').addEventListener('click', () => { if (drawerMq.matches) setLegendOpen(false); });
 // Pressing ▶ on the launch timeline starts a show that plays on the globe — on a
 // phone, close the drawer that would otherwise cover it (milestones flash in the
 // #tl-era banner, which sits above the drawer anyway).
@@ -1004,7 +1107,15 @@ document.querySelectorAll('.welcome-chip').forEach((chip) => chip.addEventListen
   else navigateTo(destFromSpec(go));
 }));
 
-// -------------------------------------------------------------- group focus ----
+// -------------------------------------------------------------- type & group focus ----
+const satTypes = initSatTypes({
+  getCatalog: () => catalog,
+  onChange: () => {
+    timeline.refreshVisibility();
+    timeline.refreshCounts();
+  },
+});
+
 // "Focus a group" chips (Starlink, OneWeb, GPS…, or an operator/nation) filter
 // the swarm through the same refreshVisibility() pipeline as the regime toggles
 // and the launch timeline, so they compose.  When nothing else owns the URL
@@ -1032,6 +1143,7 @@ const timeline = initTimeline({
   getSwarm: () => swarm,
   catVisible, catOf,
   passesGroup: (s) => groups.passes(s),
+  passesType: (s) => satTypes.passes(s),
   // Shareable: with nothing else in the address bar, a running timeline is #timeline.
   onToggle: (on) => {
     if (on && !location.hash) writeHash({ timeline: true });
@@ -1097,6 +1209,43 @@ const groundStation = initStation({
   getGen: () => catalogGen,
   catVisible, catOf,
   selectByIndex, flyToSat, setRate, setLegendOpen, toast, holdAutoFollow,
+});
+
+// --------------------------------------------- right-hand detail panels ----
+function closeAllDetailPanels(exceptId = null) {
+  if (exceptId !== 'infopanel') {
+    clearSelection();
+    $('infopanel').hidden = true;
+  }
+  if (exceptId !== 'stationpanel') gsNetwork.closePanel();
+  if (exceptId !== 'launchpanel') launches.closePanel();
+}
+
+function openPanel(id) {
+  closeAllDetailPanels(id);
+  const el = $(id);
+  if (el) el.hidden = false;
+}
+
+const payload = initPayload({ viewer });
+
+const gsNetwork = initGroundStations({
+  viewer,
+  getCatalog: () => catalog,
+  getLastBuf: () => lastBuf,
+  getGen: () => catalogGen,
+  selectByIndex,
+  setRate,
+  setLegendOpen,
+  holdAutoFollow,
+  openPanel,
+});
+
+const launches = initLaunches({
+  viewer,
+  setLegendOpen,
+  holdAutoFollow,
+  openPanel,
 });
 
 // ------------------------------------------------------------ the guided tour ----
@@ -1362,6 +1511,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key !== 'Escape') return;
   if (!resultsEl.hidden) { closeResults(); return; }        // an open search dropdown consumes Esc (one key, one action)
+  if (exploreDropdown && !exploreDropdown.hidden) { setExploreOpen(false); return; }
   if (!guide.hidden) { closeGuide(); return; }              // modal overlays first
   if (!welcome.hidden) { closeWelcome(); return; }
   if (!missionsEl.hidden) { closeModal(missionsEl); return; }
@@ -1369,7 +1519,7 @@ document.addEventListener('keydown', (e) => {
   if (tour.active) { tour.end(); return; }                 // one press ends the tour, keeps the view
   if (moonView.visible) { moonView.hide(); return; }         // then the open view
   if (systemView.visible) { systemView.stepBack(); return; } // (handles body globe + selections)
-  if (!leaveShowpiece()) { clearSelection(); $('infopanel').hidden = true; }   // Earth view
+  if (!leaveShowpiece()) { closeAllDetailPanels(); }   // Earth view
 }, true);
 
 // Capture mode (?clip): a chrome-free launch-timeline run for screen recording.
@@ -1404,6 +1554,10 @@ window.__orbital = {
   get engine() { return { alive: worker.alive, restarts: worker.restarts, gaveUp: worker.gaveUp }; },   // debug: position worker health
   checkPassAlerts: () => groundStation.checkPassAlerts(),   // debug: force a visible-pass check
   groups,                                                   // debug: group-focus filter
+  satTypes,                                                 // debug: functional satellite-type filter
+  gsNetwork,                                                // debug: curated ground-station network
+  launches,                                                 // debug: spaceports & upcoming launches
+  payload,                                                  // debug: payload specs & 3D FOV/swath
   tour,                                                     // debug: the guided tour
   starter,                                                  // debug: the first-visit card
   get timelinePlaying() { return timeline.playing; },       // debug: is the launch timeline running

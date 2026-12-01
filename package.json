@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "data": "node tools/prepare-data.mjs",
+    "data:fetch": "node tools/fetch-all.mjs",
+    "data:launches": "node tools/fetch-launches.mjs",
+    "data:payloads": "node tools/fetch-payloads.mjs",
     "predev": "node tools/prepare-data.mjs",
     "dev": "vite",
     "prebuild": "node tools/prepare-data.mjs",

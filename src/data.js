@@ -64,9 +64,15 @@ async function savedBodies() {
 // What this PAGE downloaded, whether or not it could be saved: in a private
 // window (no Cache Storage) nothing persists, and without this the app would
 // download the lists again on every half-hourly check.
-let shown = null;   // { stamp, t, fetchedAt, activeListAt }
+let shown = null;   // { stamp, t, fetchedAt, activeListAt, aboutStamp }
 async function saveBodies(bodies, state) {
-  shown = { stamp: state.stamp, t: state.t, fetchedAt: state.fetchedAt ?? null, activeListAt: state.activeListAt ?? null };
+  shown = {
+    stamp: state.stamp,
+    t: state.t,
+    fetchedAt: state.fetchedAt ?? null,
+    activeListAt: state.activeListAt ?? null,
+    aboutStamp: state.aboutStamp ?? null,
+  };
   try {
     const c = await caches.open(DATA_CACHE);
     await Promise.all(BODIES.map((k) => c.put(bodyUrl(k), new Response(bodies[k]))));
@@ -145,13 +151,27 @@ let lastMeta = null;
 // simply shows what it always did.
 let aboutPromise = null, aboutStamp = null;
 export function loadAbout() {
-  const stamp = lastMeta?.about?.stamp;
-  if (typeof stamp !== 'string' || !/^[0-9a-f]{8,64}$/.test(stamp)) return Promise.resolve(null);
-  if (aboutPromise && aboutStamp === stamp) return aboutPromise;
-  aboutStamp = stamp;
-  aboutPromise = get(`${DATA_URL}about.json?v=${stamp}`, 20000)
-    .then((text) => { const d = JSON.parse(text); return d?.v === 1 && d.objects && typeof d.objects === 'object' ? d.objects : null; })
-    .catch(() => { aboutPromise = null; return null; });   // try again on the next selection
+  let stamp = lastMeta?.about?.stamp ?? readState()?.aboutStamp ?? shown?.aboutStamp;
+  if (typeof stamp === 'string' && /^[0-9a-f]{8,64}$/.test(stamp)) {
+    if (aboutPromise && aboutStamp === stamp) return aboutPromise;
+    aboutStamp = stamp;
+    aboutPromise = get(`${DATA_URL}about.json?v=${stamp}`, 20000)
+      .then((text) => { const d = JSON.parse(text); return d?.v === 1 && d.objects && typeof d.objects === 'object' ? d.objects : null; })
+      .catch(() => { aboutPromise = null; return null; });   // try again on the next selection
+    return aboutPromise;
+  }
+  if (aboutPromise) return aboutPromise;
+  aboutPromise = get(`${DATA_URL}meta.json`, 6000, { cache: 'no-store' })
+    .then((metaText) => {
+      const m = JSON.parse(metaText);
+      if (m && typeof m === 'object') lastMeta = m;
+      const s = m?.about?.stamp;
+      if (typeof s !== 'string' || !/^[0-9a-f]{8,64}$/.test(s)) return null;
+      aboutStamp = s;
+      return get(`${DATA_URL}about.json?v=${s}`, 20000)
+        .then((text) => { const d = JSON.parse(text); return d?.v === 1 && d.objects && typeof d.objects === 'object' ? d.objects : null; });
+    })
+    .catch(() => { aboutPromise = null; return null; });
   return aboutPromise;
 }
 
@@ -218,12 +238,13 @@ export async function loadCatalog(onStatus, { patient = false, have = false } = 
     // (The same files can be described by a newer active-list date — the list was
     // fetched again and had not changed — so that date is taken from every answer.)
     const activeListAt = Number(meta.activeListAt) || null;
-    if (have && shown?.stamp === meta.stamp) { shown.t = Date.now(); shown.activeListAt = activeListAt; return null; }   // this page already has it (unsaved: private mode)
+    const metaAboutStamp = typeof meta.about?.stamp === 'string' ? meta.about.stamp : null;
+    if (have && shown?.stamp === meta.stamp) { shown.t = Date.now(); shown.activeListAt = activeListAt; shown.aboutStamp = metaAboutStamp; return null; }   // this page already has it (unsaved: private mode)
     if (saved && state?.stamp === meta.stamp) {
       // Nothing newer.  Note that we asked, so the next 30 minutes ask nothing.
       const same = have ? null : build(saved);
       if (have || same.length >= MIN_OBJECTS) {
-        writeState({ ...state, activeListAt, t: Date.now() });
+        writeState({ ...state, activeListAt, aboutStamp: metaAboutStamp, t: Date.now() });
         return same;
       }
     }
@@ -255,7 +276,7 @@ export async function loadCatalog(onStatus, { patient = false, have = false } = 
     if (list.length < MIN_OBJECTS) throw new BadData('the active list is not a catalog');
     // Saved only when all three files arrived: a partial set is shown, but the
     // stamp stays unsaved so the next check fetches the rest.
-    if (complete) await saveBodies(bodies, { stamp: meta.stamp, fetchedAt: Number(meta.fetchedAt) || null, activeListAt, t: Date.now() });
+    if (complete) await saveBodies(bodies, { stamp: meta.stamp, fetchedAt: Number(meta.fetchedAt) || null, activeListAt, aboutStamp: metaAboutStamp, t: Date.now() });
     return list;
   } catch (err) {
     track(`degraded/feed-${feedFailureKind(err)}`);

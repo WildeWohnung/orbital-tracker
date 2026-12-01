@@ -28,7 +28,7 @@ const FIELDS = (l) => ({
 });
 
 async function grab(path) {
-  const res = await fetch(`${API}/${path}`, { headers: { 'User-Agent': 'orbital (github.com/jerredcook/orbital; hobby tracker)' } });
+  const res = await fetch(`${API}/${path}`, { headers: { 'User-Agent': 'orbital-tracker (open-source hobby satellite tracker)' } });
   if (!res.ok) throw new Error(`${path} → HTTP ${res.status}`);
   const body = await res.json();
   if (!Array.isArray(body?.results)) throw new Error(`${path} → no results list in the response`);

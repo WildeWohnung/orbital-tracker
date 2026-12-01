@@ -1,0 +1,194 @@
+{
+  "v": 1,
+  "sites": [
+    {
+      "id": "ccafs", "name": "Cape Canaveral SFS", "shortName": "Cape Canaveral", "country": "USA", "operator": "USSF / SpaceX / ULA",
+      "lat": 28.4889, "lon": -80.5778, "satcatCodes": ["AFETR", "CCSFS"], "preferredAzRange": [35, 130],
+      "pads": "SLC-40, SLC-41, LC-36, SLC-37", "vehicles": "Falcon 9, Vulcan Centaur, New Glenn",
+      "description": "Primary US Space Force Eastern Range launch complex on Florida's Space Coast, supporting LEO, GTO, and deep-space missions eastward over the Atlantic.",
+      "image": "STORIE Launch and Install on the Space Station (SVS15043 - 4~orig).jpg", "imageCredit": "NASA SVS / SpaceX · CC0"
+    },
+    {
+      "id": "ksc", "name": "Kennedy Space Center", "shortName": "KSC", "country": "USA", "operator": "NASA / SpaceX",
+      "lat": 28.6084, "lon": -80.6043, "satcatCodes": ["KSCUT"], "preferredAzRange": [35, 130],
+      "pads": "LC-39A, LC-39B", "vehicles": "Falcon 9, Falcon Heavy, SLS",
+      "description": "NASA's historic human spaceflight launch center, hosting Apollo, the Space Shuttle, Crew Dragon, Falcon Heavy, and Artemis SLS missions.",
+      "image": "Space Shuttle Columbia launching.jpg", "imageCredit": "NASA · Public domain"
+    },
+    {
+      "id": "vsfb", "name": "Vandenberg SFB", "shortName": "Vandenberg", "country": "USA", "operator": "USSF / SpaceX",
+      "lat": 34.7420, "lon": -120.5724, "satcatCodes": ["AFWTR"], "preferredAzRange": [145, 225],
+      "pads": "SLC-4E, SLC-2W, SLC-6", "vehicles": "Falcon 9, Firefly Alpha",
+      "description": "US Space Force Western Range spaceport on the California coast, ideal for polar and sun-synchronous orbits launched southward over the Pacific.",
+      "image": "NASA’s TRACERS Mission Launches to Study Earth’s Magnetic Shield (SVS14876 - 5~orig).jpg", "imageCredit": "NASA SVS / SpaceX · CC0"
+    },
+    {
+      "id": "starbase", "name": "Starbase (Boca Chica)", "shortName": "Starbase", "country": "USA", "operator": "SpaceX",
+      "lat": 25.9972, "lon": -97.1566, "satcatCodes": [], "preferredAzRange": [70, 120],
+      "pads": "Orbital Launch Mount A & B", "vehicles": "Starship / Super Heavy",
+      "description": "SpaceX's dedicated Starship production and orbital launch facility at Boca Chica on the Texas Gulf Coast.",
+      "image": "Starbase.jpg", "imageCredit": "Jenny Hautmann · CC BY-SA 4.0"
+    },
+    {
+      "id": "wallops", "name": "Wallops / MARS", "shortName": "Wallops", "country": "USA", "operator": "NASA / Rocket Lab",
+      "lat": 37.8402, "lon": -75.4878, "satcatCodes": ["WLPIS"], "preferredAzRange": [60, 150],
+      "pads": "Pad 0A, Pad 0B, Pad 0C", "vehicles": "Antares, Electron, Minotaur",
+      "description": "Mid-Atlantic Regional Spaceport and NASA Wallops Flight Facility on Virginia's Eastern Shore, serving ISS resupply and small-lift missions.",
+      "image": "Mid-Atlantic Regional Spaceport - aerial photo.jpg", "imageCredit": "NASA Wallops Flight Facility · Public domain"
+    },
+    {
+      "id": "kodiak", "name": "Pacific Spaceport Complex (Kodiak)", "shortName": "Kodiak", "country": "USA", "operator": "Alaska Aerospace",
+      "lat": 57.4358, "lon": -152.3378, "satcatCodes": ["KODAK"], "preferredAzRange": [125, 215],
+      "pads": "LP-1, LP-2, LP-3", "vehicles": "Small orbital & suborbital launchers",
+      "description": "High-latitude commercial spaceport on Kodiak Island, Alaska, providing clear southward downrange corridors into polar and sun-synchronous orbits.",
+      "image": "Athena 1 rocket launching from Kodiak Island 2.jpg", "imageCredit": "NASA / Alaska Aerospace · Public domain"
+    },
+    {
+      "id": "kourou", "name": "Guiana Space Centre (CSG)", "shortName": "Kourou", "country": "French Guiana", "operator": "CNES / Arianespace",
+      "lat": 5.2360, "lon": -52.7686, "satcatCodes": ["FRGUI"], "preferredAzRange": [-15, 105],
+      "pads": "ELA-4, ELV", "vehicles": "Ariane 6, Vega-C",
+      "description": "Europe's equatorial spaceport just 5° north of the equator, offering maximum Earth-rotation boost for GEO and wide azimuths northward into polar orbits.",
+      "image": "Ariane 5 launch pad.jpg", "imageCredit": "Philippe Semanaz · CC BY-SA 2.0"
+    },
+    {
+      "id": "baikonur", "name": "Baikonur Cosmodrome", "shortName": "Baikonur", "country": "Kazakhstan", "operator": "Roscosmos",
+      "lat": 45.9646, "lon": 63.3052, "satcatCodes": ["TYMSC"], "preferredAzRange": [25, 110],
+      "pads": "Site 31/6, Site 200/39, Site 81/24", "vehicles": "Soyuz-2, Proton-M",
+      "description": "World's first and largest operational spaceport, site of Sputnik 1 and Yuri Gagarin's flight; continues Soyuz crew/cargo launches to the ISS.",
+      "image": "Baikonur Cosmodrome Soyuz launch pad.jpg", "imageCredit": "Bill Ingalls / NASA · Public domain"
+    },
+    {
+      "id": "plesetsk", "name": "Plesetsk Cosmodrome", "shortName": "Plesetsk", "country": "Russia", "operator": "Russian Space Forces",
+      "lat": 62.9271, "lon": 40.5777, "satcatCodes": ["PLMSC"], "preferredAzRange": [-20, 115],
+      "pads": "Site 43, Site 35, Site 133", "vehicles": "Soyuz-2, Angara, Rokot-M",
+      "description": "Northern Russian cosmodrome specializing in high-inclination, polar, Molniya, and GLONASS navigation launches.",
+      "image": "DSC 5802(1).jpg", "imageCredit": "Russian Ministry of Defence · CC BY 4.0"
+    },
+    {
+      "id": "vostochny", "name": "Vostochny Cosmodrome", "shortName": "Vostochny", "country": "Russia", "operator": "Roscosmos",
+      "lat": 51.8844, "lon": 128.3340, "satcatCodes": ["VOSTO"], "preferredAzRange": [25, 195],
+      "pads": "Site 1S (Soyuz), Site 1A (Angara)", "vehicles": "Soyuz-2, Angara-A5",
+      "description": "Modern Russian Far East cosmodrome in Amur Oblast designed to reduce reliance on Baikonur for civil and heavy-lift launches.",
+      "image": "Стартовый комплекс космодрома Восточный перед первым пуском.jpg", "imageCredit": "Владислав Ларкин · CC BY-SA 4.0"
+    },
+    {
+      "id": "jiuquan", "name": "Jiuquan Satellite Launch Center", "shortName": "Jiuquan", "country": "China", "operator": "CNSA / Commercial",
+      "lat": 40.9581, "lon": 100.2917, "satcatCodes": ["JSC"], "preferredAzRange": [95, 185],
+      "pads": "SLS-1, SLS-2, Commercial Pads", "vehicles": "Long March 2F/2C/2D/4C, Zhuque-2, Ceres-1",
+      "description": "China's first spaceport in the Gobi Desert and home to Shenzhou crewed missions to the Tiangong space station as well as commercial launches.",
+      "image": "Shenzhou 22 CZ-2F Y22 launch 10.png", "imageCredit": "China News Service · CC BY 4.0"
+    },
+    {
+      "id": "taiyuan", "name": "Taiyuan Satellite Launch Center", "shortName": "Taiyuan", "country": "China", "operator": "CNSA",
+      "lat": 38.8486, "lon": 111.6080, "satcatCodes": ["TAISC"], "preferredAzRange": [150, 200],
+      "pads": "LC-7, LC-9, LC-9A", "vehicles": "Long March 4B/4C/6/6A",
+      "description": "Inland Chinese launch center in Shanxi Province dedicated primarily to polar and sun-synchronous Earth observation and meteorology satellites.",
+      "image": "The Launch of Long March 3B Rocket.jpg", "imageCredit": "AAxanderr · Public domain"
+    },
+    {
+      "id": "xichang", "name": "Xichang Satellite Launch Center", "shortName": "Xichang", "country": "China", "operator": "CNSA",
+      "lat": 28.2460, "lon": 102.0266, "satcatCodes": ["XSC"], "preferredAzRange": [90, 145],
+      "pads": "LC-2, LC-3", "vehicles": "Long March 3A/3B/3C/2C",
+      "description": "Mountain valley spaceport in Sichuan Province serving BeiDou MEO/GEO navigation, communications, and lunar/planetary missions.",
+      "image": "The Launch of Long March 3B Rocket.jpg", "imageCredit": "AAxanderr · Public domain"
+    },
+    {
+      "id": "wenchang", "name": "Wenchang Space Launch Site", "shortName": "Wenchang", "country": "China", "operator": "CNSA / Hainan",
+      "lat": 19.6145, "lon": 110.9511, "satcatCodes": ["WSC", "HAISC"], "preferredAzRange": [85, 185],
+      "pads": "LC-101, LC-201, Hainan Commercial LC-1/2", "vehicles": "Long March 5/7/8/12",
+      "description": "Low-latitude coastal spaceport on Hainan Island launching China's heaviest rockets, space station modules, and megaconstellation batches.",
+      "image": "Launch of Tianhe Core Module (Cropped).jpg", "imageCredit": "China News Service · CC BY 4.0"
+    },
+    {
+      "id": "haiyang", "name": "Eastern Aerospace Port (Haiyang)", "shortName": "Haiyang Sea", "country": "China", "operator": "CASC / Orienspace",
+      "lat": 36.6800, "lon": 121.2500, "satcatCodes": ["YUN"], "preferredAzRange": [100, 195],
+      "pads": "Offshore sea-launch barges", "vehicles": "Long March 11, Smart Dragon 3, Gravity-1",
+      "description": "China's sea-launch homeport in Shandong supporting mobile offshore barge launches into equatorial and sun-synchronous orbits."
+    },
+    {
+      "id": "sriharikota", "name": "Satish Dhawan Space Centre (SHAR)", "shortName": "Sriharikota", "country": "India", "operator": "ISRO",
+      "lat": 13.7199, "lon": 80.2304, "satcatCodes": ["SRILR"], "preferredAzRange": [80, 175],
+      "pads": "FLP, SLP", "vehicles": "PSLV, GSLV, LVM3, SSLV",
+      "description": "India's primary orbital spaceport on Sriharikota barrier island along the Bay of Bengal, supporting LEO, GTO, and deep-space missions.",
+      "image": "LVM3 M3, OneWeb India-2 campaign 30.webp", "imageCredit": "ISRO · GODL-India"
+    },
+    {
+      "id": "tanegashima", "name": "Tanegashima Space Center", "shortName": "Tanegashima", "country": "Japan", "operator": "JAXA / MHI",
+      "lat": 30.3997, "lon": 130.9694, "satcatCodes": ["TANSC"], "preferredAzRange": [60, 175],
+      "pads": "Yoshinobu LP-1, LP-2", "vehicles": "H3, H-IIA",
+      "description": "Japan's flagship orbital launch site on Tanegashima Island, launching Earth observation, QZSS navigation, HTV-X, and deep-space missions.",
+      "image": "Osaki Range.jpg", "imageCredit": "ウニウニ · CC BY-SA 3.0"
+    },
+    {
+      "id": "uchinoura", "name": "Uchinoura Space Center", "shortName": "Uchinoura", "country": "Japan", "operator": "JAXA",
+      "lat": 31.2519, "lon": 131.0820, "satcatCodes": ["USC", "KSCUT2"], "preferredAzRange": [60, 165],
+      "pads": "Epsilon / Mu Complex", "vehicles": "Epsilon S, SS-520",
+      "description": "Coastal solid-rocket launch center on Kyushu hosting JAXA scientific satellites and Epsilon small-lift missions.",
+      "image": "UchinouraSpaceCenterFromHoshigaoka retaillee.JPG", "imageCredit": "Ippukucho · CC BY 3.0"
+    },
+    {
+      "id": "kii", "name": "Space Port Kii", "shortName": "Space Port Kii", "country": "Japan", "operator": "Space One",
+      "lat": 33.5450, "lon": 135.8900, "satcatCodes": [], "preferredAzRange": [100, 195],
+      "pads": "Kii Pad", "vehicles": "Kairos",
+      "description": "Japan's first dedicated commercial small-satellite spaceport in Wakayama Prefecture."
+    },
+    {
+      "id": "mahia", "name": "Rocket Lab LC-1 (Mahia)", "shortName": "Mahia LC-1", "country": "New Zealand", "operator": "Rocket Lab",
+      "lat": -39.2615, "lon": 177.8649, "satcatCodes": ["RLLB"], "preferredAzRange": [45, 200],
+      "pads": "Pad 1A, Pad 1B", "vehicles": "Electron",
+      "description": "Private orbital launch complex on New Zealand's Mahia Peninsula offering wide unobstructed azimuths over the South Pacific.",
+      "image": "Rocket Lab Launch Complex 1 (Sept 2016).jpg", "imageCredit": "Rodney Allen · CC BY-SA 2.0"
+    },
+    {
+      "id": "naro", "name": "Naro Space Center", "shortName": "Naro", "country": "South Korea", "operator": "KARI",
+      "lat": 34.4319, "lon": 127.5351, "satcatCodes": ["NSC"], "preferredAzRange": [140, 200],
+      "pads": "LC-1, LC-2", "vehicles": "Nuri (KSLV-II)",
+      "description": "South Korea's orbital launch center on Oenaro Island, supporting southward launches of the indigenous Nuri rocket into SSO."
+    },
+    {
+      "id": "palmachim", "name": "Palmachim Airbase", "shortName": "Palmachim", "country": "Israel", "operator": "ISA / IAI",
+      "lat": 31.8978, "lon": 34.6906, "satcatCodes": ["YAVNE"], "preferredAzRange": [240, 305],
+      "pads": "Shavit Pad", "vehicles": "Shavit-2",
+      "description": "Mediterranean coastal launch site launching Israel's Shavit rockets westward into retrograde orbits over the sea."
+    },
+    {
+      "id": "semnan", "name": "Imam Khomeini Spaceport (Semnan)", "shortName": "Semnan", "country": "Iran", "operator": "ISA",
+      "lat": 35.2346, "lon": 53.9209, "satcatCodes": ["SEMLS"], "preferredAzRange": [110, 170],
+      "pads": "Safir / Simorgh Pads", "vehicles": "Simorgh, Zuljanah, Qaem-100",
+      "description": "Iran's main orbital launch complex southeast of Tehran."
+    },
+    {
+      "id": "sohae", "name": "Sohae Satellite Launching Station", "shortName": "Sohae", "country": "North Korea", "operator": "NATA",
+      "lat": 39.6601, "lon": 124.7053, "satcatCodes": [], "preferredAzRange": [165, 200],
+      "pads": "Main Pad, Coastal Pad", "vehicles": "Chollima-1, Unha",
+      "description": "Northwestern coastal launch facility oriented southward over the Yellow Sea toward sun-synchronous orbits."
+    },
+    {
+      "id": "andoya", "name": "Andøya Spaceport", "shortName": "Andøya", "country": "Norway", "operator": "Andøya Space / Isar",
+      "lat": 69.2943, "lon": 16.0207, "satcatCodes": [], "preferredAzRange": [-35, 30],
+      "pads": "Orbital Pad A", "vehicles": "Spectrum (Isar Aerospace)",
+      "description": "Continental Europe's northernmost orbital spaceport above the Arctic Circle, positioned for polar and sun-synchronous trajectories over the Norwegian Sea."
+    },
+    {
+      "id": "esrange", "name": "Esrange Space Center", "shortName": "Esrange", "country": "Sweden", "operator": "SSC",
+      "lat": 67.8917, "lon": 21.0814, "satcatCodes": [], "preferredAzRange": [-20, 40],
+      "pads": "Spaceport Esrange Orbital Pad", "vehicles": "Small orbital & sounding rockets",
+      "description": "Swedish Space Corporation's Arctic launch and satellite-tracking complex near Kiruna, inaugurated for mainland European orbital launches.",
+      "image": "TEXUS 50 launched with a VSB-30 rocket.jpg", "imageCredit": "DLR Picture · CC BY 3.0 de"
+    },
+    {
+      "id": "saxavord", "name": "SaxaVord Spaceport", "shortName": "SaxaVord", "country": "United Kingdom", "operator": "SaxaVord / RFA",
+      "lat": 60.8186, "lon": -0.7736, "satcatCodes": [], "preferredAzRange": [-25, 35],
+      "pads": "Fredo, Elizabeth, Saxa Pads", "vehicles": "RFA One, Skyrora XL",
+      "description": "Vertical orbital spaceport on Unst in the Shetland Islands, offering clear northward launch corridors into polar and SSO orbits.",
+      "image": "Lamba Ness from above Norwick - geograph.org.uk - 1458380.jpg", "imageCredit": "Mike Pennington · CC BY-SA 2.0"
+    },
+    {
+      "id": "alcantara", "name": "Alcântara Space Center", "shortName": "Alcântara", "country": "Brazil", "operator": "FAB / AEB",
+      "lat": -2.3730, "lon": -44.3964, "satcatCodes": [], "preferredAzRange": [0, 115],
+      "pads": "VLS Pad, Commercial Pads", "vehicles": "HANBIT-Nano, VLM-1",
+      "description": "Equatorial coastal spaceport only 2.3° south of the equator, enabling both equatorial eastward and polar northward orbital trajectories.",
+      "image": "Alcântara Launch Center open street map.png", "imageCredit": "Oaktree b · CC BY-SA 3.0"
+    }
+  ]
+}

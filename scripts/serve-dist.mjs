@@ -13,7 +13,8 @@ import { join, extname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DIST = join(fileURLToPath(import.meta.url), '..', '..', 'dist');
-const BASE = '/orbital/';
+const rawBase = process.env.VITE_BASE_PATH || '/';
+const BASE = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 const PORT = Number(process.argv[2] || 4173);
 
 const MIME = {

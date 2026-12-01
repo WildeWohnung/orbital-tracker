@@ -65,9 +65,10 @@ import { ommCsvToTle } from './omm.mjs';
 const args = new Set(process.argv.slice(2));
 const SCHEDULED = args.has('--scheduled');
 const ALLOW_CELESTRAK = !args.has('--no-celestrak');
+const FORCE = args.has('--force');
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'data');
 const CELESTRAK = (process.env.ORBITAL_CELESTRAK_BASE || 'https://celestrak.org').replace(/\/$/, '');
-const SITE = (process.env.ORBITAL_SITE_BASE || 'https://jerredcook.github.io/orbital').replace(/\/$/, '');
+const SITE = (process.env.ORBITAL_SITE_BASE || '').replace(/\/$/, '');
 const SPACETRACK = (process.env.ORBITAL_SPACETRACK_BASE || 'https://www.space-track.org').replace(/\/$/, '');
 const PAUSE_MS = Number(process.env.ORBITAL_FETCH_PAUSE_MS ?? 3000);   // between requests to CelesTrak
 // What must be remembered from one run to the next, whether or not that run
@@ -83,11 +84,10 @@ const SPACETRACK_GAP_MS = 61 * 60_000;   // Space-Track: element data at most on
 const CELESTRAK_MIN_GAP_MS = 125 * 60_000;
 const CELESTRAK_DAILY_GAP_MS = 20 * 3_600_000;
 const MAX_AGE_MS = 3.5 * 3_600_000;
-const UA = 'orbital (github.com/jerredcook/orbital; hobby tracker; fetched server-side and served to visitors from our own site)';
+const UA = 'orbital-tracker (open-source hobby satellite tracker; fetched server-side and served to visitors from our own site)';
 // What CelesTrak sees: who this is, and how often to expect it — so its operator
-// can check the claim against his logs.  (With Space-Track supplying the orbits
-// that is the active list, once a day; without it, see fromCelestrak.)
-const CELESTRAK_UA = 'orbital (github.com/jerredcook/orbital; hobby tracker; active list about once a day; served to visitors from our own site)';
+// can check the claim against his logs.
+const CELESTRAK_UA = 'orbital-tracker (open-source hobby satellite tracker; scheduled 6h refresh; served to visitors from our own site)';
 const gp = (group) => `${CELESTRAK}/NORAD/elements/gp.php?GROUP=${group}&FORMAT=csv`;
 const STALE_MS = 12 * 3_600_000;   // a scheduled run fails once the site's data is this old
 const DEBRIS_GROUPS = ['cosmos-2251-debris', 'iridium-33-debris', 'fengyun-1c-debris'];
@@ -111,8 +111,33 @@ async function get(url, ms, ua = UA) {
 }
 const say = (msg) => console.log(`satellite data: ${msg}`);
 
-// ---- what the live site has now ----
+// ---- what the site has now (local public/data/ first, else remote SITE if configured) ----
+async function readLocal() {
+  try {
+    const read = (k) => readFile(join(OUT, FILES[k]), 'utf8');
+    const meta = await read('meta');
+    const info = JSON.parse(meta);
+    if (info.source === 'snapshot') return null;
+    const opt = (k) => read(k).catch(() => '');
+    const [active, inactive, rocketbodies, debris, satcat] = await Promise.all([
+      read('active'), opt('inactive'), opt('rocketbodies'), opt('debris'), opt('satcat'),
+    ]);
+    const bundle = { active, inactive, rocketbodies, debris, satcat: satcat || '[]', meta };
+    const problems = checkBundle(bundle);
+    if (problems.length) { say(`local data is not usable (${problems[0]})`); return null; }
+    let about = null;
+    try {
+      const a = await readFile(join(OUT, ABOUT_FILE), 'utf8');
+      if (!checkAbout(a).length) about = a;
+    } catch { about = null; }
+    return { ...bundle, info, about };
+  } catch {
+    return null;
+  }
+}
+
 async function readLive() {
+  if (!SITE) return readLocal();
   try {
     const bust = `?t=${Date.now()}`;
     const meta = await get(`${SITE}/data/${FILES.meta}${bust}`, 30_000);
@@ -134,7 +159,7 @@ async function readLive() {
     return { ...bundle, info, about };
   } catch (err) {
     say(`no data on the live site yet (${err.message})`);
-    return null;
+    return readLocal();
   }
 }
 
@@ -376,7 +401,7 @@ const holding = onHold({ holdUntil: hold?.until });
 if (holding) say(`CelesTrak failed a request at ${new Date(hold.at).toISOString()} (${hold.reason}) — on hold, not asking it again until ${new Date(hold.until).toISOString()}`);
 // (--no-celestrak is a pull-request build: nothing outside is asked, Space-Track included.)
 const haveSpaceTrack = ALLOW_CELESTRAK && !!(process.env.SPACETRACK_USER && process.env.SPACETRACK_PASSWORD);
-const todo = plan({ liveFetchedAt: live?.info.fetchedAt ?? null, maxAgeMs: MAX_AGE_MS, allowCelestrak: ALLOW_CELESTRAK, holdUntil: hold?.until ?? null, otherSource: haveSpaceTrack });
+const todo = plan({ liveFetchedAt: FORCE ? null : (live?.info.fetchedAt ?? null), maxAgeMs: MAX_AGE_MS, allowCelestrak: ALLOW_CELESTRAK, holdUntil: hold?.until ?? null, otherSource: haveSpaceTrack });
 let published = null;
 
 if (todo === 'reuse') {

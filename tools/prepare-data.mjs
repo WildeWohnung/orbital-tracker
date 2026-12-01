@@ -15,10 +15,27 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { ABOUT_FILE, FILES, assemble, checkBundle } from './satellite-data.mjs';
 import { checkAbout } from './about-data.mjs';
+import { buildCuratedPayloads } from './payload-catalog.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'public', 'data');
 const SNAPSHOT = join(ROOT, 'public', 'fallback', 'active.tle');
+
+async function ensureAuxiliaryFiles() {
+  await mkdir(OUT, { recursive: true });
+  const payloadsPath = join(OUT, 'payloads.json');
+  const hasPayloads = await readFile(payloadsPath, 'utf8').then(() => true).catch(() => false);
+  if (!hasPayloads) {
+    await writeFile(payloadsPath, `${JSON.stringify(buildCuratedPayloads(), null, 2)}\n`);
+  }
+  const launchesPath = join(OUT, 'launches.json');
+  const hasLaunches = await readFile(launchesPath, 'utf8').then(() => true).catch(() => false);
+  if (!hasLaunches) {
+    await writeFile(launchesPath, `${JSON.stringify({ v: 1, updatedAt: null, launches: [] }, null, 2)}\n`);
+  }
+}
+
+await ensureAuxiliaryFiles();
 
 const read = (name) => readFile(join(OUT, name), 'utf8').catch(() => null);
 const have = {};

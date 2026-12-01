@@ -1,6 +1,6 @@
 // TLE parsing + orbit-regime classification (pure functions from data.js).
 import { describe, it, expect } from 'vitest';
-import { parseTLEs, classifyRegime, tleEpochMs, feedFailureKind, activeListNote } from '../src/data.js';
+import { parseTLEs, classifyRegime, tleEpochMs, feedFailureKind, activeListNote, orbitFromElements, withMeta } from '../src/data.js';
 
 const ISS = `ISS (ZARYA)
 1 25544U 98067A   26001.50000000  .00016717  00000-0  10270-3 0  9002
@@ -93,5 +93,41 @@ describe('activeListNote — the active list is older than the data it was used 
       expect(activeListNote({ fetchedAt: bad, activeListAt: fetchedAt - 9 * DAY })).toBe('');
     }
     expect(activeListNote({})).toBe('');
+  });
+});
+
+describe('orbitFromElements and withMeta without SATCAT row (Sentinel-2C)', () => {
+  const S2C = `SENTINEL-2C
+1 60989U 24157A   26327.19351651  .00000074  00000-0  44881-4 0  9992
+2 60989  98.5723  39.6967 0000937 108.9777 251.1508 14.30816161115725`;
+
+  it('derives complete orbital parameters and infers ESA owner when SATCAT lacks the entry', () => {
+    const parsed = parseTLEs(S2C);
+    const [sat] = withMeta(parsed, new Map());
+    expect(sat.norad).toBe(60989);
+    expect(sat.regime).toBe('LEO');
+    expect(sat.meta).toBeTruthy();
+    expect(sat.meta.period).toBeCloseTo(100.64, 1);
+    expect(sat.meta.inclination).toBeCloseTo(98.5723, 3);
+    expect(sat.meta.apogee).toBeGreaterThan(770);
+    expect(sat.meta.apogee).toBeLessThan(810);
+    expect(sat.meta.perigee).toBeGreaterThan(770);
+    expect(sat.meta.perigee).toBeLessThan(810);
+    expect(sat.meta.eccentricity).toBeCloseTo(0.0000937, 6);
+    expect(sat.meta.epochMs).toBeGreaterThan(Date.UTC(2026, 10, 1));
+    expect(sat.meta.intlDes).toBe('2024-157A');
+    expect(sat.meta.owner).toBe('ESA');
+    expect(sat.meta.ownerInferred).toBe(true);
+  });
+
+  it('fills missing orbit fields from elements even when SATCAT has an incomplete row', () => {
+    const parsed = parseTLEs(S2C);
+    const partialSatcat = new Map([[60989, { intlDes: '', owner: 'ESA', launchDate: '2024-09-05', launchSite: 'FRGUI', period: null, inclination: null, apogee: null, perigee: null, type: 'PAY' }]]);
+    const [sat] = withMeta(parsed, partialSatcat);
+    expect(sat.meta.period).toBeCloseTo(100.64, 1);
+    expect(sat.meta.inclination).toBeCloseTo(98.5723, 3);
+    expect(sat.meta.owner).toBe('ESA');
+    expect(sat.meta.ownerInferred).toBeUndefined();
+    expect(orbitFromElements(parsed[0].l1, parsed[0].l2).eccentricity).toBeCloseTo(0.0000937, 6);
   });
 });

@@ -6,22 +6,19 @@
   <title>Orbital — live satellite tracker</title>
   <meta name="description" content="Every satellite orbiting Earth, live — and the whole solar system to fly through." />
 
-  <!-- Link preview (Reddit, Discord, Slack, iMessage…).  Scrapers need absolute
-       URLs.  The card is public/og.jpg — regenerate with tools/make-og-image.mjs. -->
-  <link rel="canonical" href="https://jerredcook.github.io/orbital/" />
+  <!-- Link preview (Reddit, Discord, Slack, iMessage…). The card is public/og.jpg. -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Orbital" />
-  <meta property="og:url" content="https://jerredcook.github.io/orbital/" />
   <meta property="og:title" content="Orbital — every satellite orbiting Earth, live in 3D" />
   <meta property="og:description" content="Track every satellite, rocket body and piece of debris in orbit — over 30,000 objects — in real time, replay every launch since 1957, then fly out through the whole solar system. Free, no sign-up." />
-  <meta property="og:image" content="https://jerredcook.github.io/orbital/og.jpg" />
+  <meta property="og:image" content="og.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Earth surrounded by thousands of live satellite positions" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Orbital — every satellite orbiting Earth, live in 3D" />
   <meta name="twitter:description" content="Track every satellite, rocket body and piece of debris in orbit — over 30,000 objects — in real time, replay every launch since 1957, then fly out through the whole solar system." />
-  <meta name="twitter:image" content="https://jerredcook.github.io/orbital/og.jpg" />
+  <meta name="twitter:image" content="og.jpg" />
 
   <!-- Warm the connection on the critical path: the Esri Earth imagery loads
        during boot.  (The satellite data comes from this site itself.)  The NASA
@@ -203,7 +200,7 @@
         </ul>
       </section>
 
-      <p class="guide-foot">Orbit data: <a href="https://www.space-track.org" target="_blank" rel="noopener">Space-Track.org</a> (U.S. Space Command, 18th Space Defense Squadron) for everything in orbit, and <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a> (Dr. T.S. Kelso) for which satellites are active. Satellite descriptions and photos: <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a> and Wikimedia Commons (each photo credited where shown); purposes and end-of-life dates: data from GCAT (J. McDowell, <a href="https://planet4589.org/space/gcat" target="_blank" rel="noopener">planet4589.org/space/gcat</a>). A note on the realism: the planets ride JPL's Keplerian elements; the moons and probes carry real osculating elements from JPL Horizons (epoch 2026 — most accurate in the current era), with the major moons landing within about a degree of the truth. Two honest cheats: probe orbits keep their real tilt but have their shape gently eased so they stay in frame, and the system view is lit by a viewing light rather than the real Sun, so day/night lines out there aren't physical. Source code: <a href="https://github.com/jerredcook/orbital" target="_blank" rel="noopener">github.com/jerredcook/orbital</a>. It's a labour of love — a free page for family and friends. Clear skies! 🌌</p>
+      <p class="guide-foot">Orbit data: <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a> (Dr. T.S. Kelso). Satellite descriptions and photos: <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a> and Wikimedia Commons (each photo credited where shown); purposes and end-of-life dates: data from GCAT (J. McDowell, <a href="https://planet4589.org/space/gcat" target="_blank" rel="noopener">planet4589.org/space/gcat</a>). Payload specifications: <a href="https://space.oscar.wmo.int" target="_blank" rel="noopener">WMO OSCAR/Space</a>. Launch schedule: <a href="https://thespacedevs.com/llapi" target="_blank" rel="noopener">Launch Library 2</a>. A note on the realism: the planets ride JPL's Keplerian elements; the moons and probes carry real osculating elements from JPL Horizons (epoch 2026 — most accurate in the current era), with the major moons landing within about a degree of the truth. Two honest cheats: probe orbits keep their real tilt but have their shape gently eased so they stay in frame, and the system view is lit by a viewing light rather than the real Sun, so day/night lines out there aren't physical. Clear skies! 🌌</p>
       <button id="guide-done" class="welcome-go" type="button">Back to exploring →</button>
     </div>
   </div>
@@ -291,15 +288,20 @@
   </aside>
 
   <header id="topbar">
-    <button id="legend-toggle" title="Display options" aria-label="Display options">☰</button>
+    <button id="legend-toggle" title="Toggle control panel" aria-label="Toggle control panel" aria-expanded="true">☰</button>
     <div class="brand">
       <span class="brand-mark">ORBITAL</span>
       <span class="brand-sub">live catalog</span>
     </div>
-    <button id="system-toggle" title="Fly out to the whole solar system" aria-label="Solar system view">☉ <span class="tb-label">System</span></button>
-    <button id="moon-toggle" title="Fly to the Moon" aria-label="Moon view">◐ <span class="tb-label">Moon</span></button>
-    <button id="missions-toggle" title="The story of spaceflight, Sputnik to this week" aria-label="Missions — the story of spaceflight">✦ <span class="tb-label">Missions</span></button>
-    <button id="catalog-toggle" title="Browse every tracked object by name or NORAD ID" aria-label="Satellite catalog — browse and search by NORAD ID">▦ <span class="tb-label">Catalog</span></button>
+    <div id="explore-menu">
+      <button id="explore-toggle" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="explore-dropdown">✦ <span class="tb-label">Explore</span> ▾</button>
+      <div id="explore-dropdown" role="menu" aria-label="Explore views" hidden>
+        <button id="system-toggle" role="menuitem" title="Fly out to the whole solar system" aria-label="Solar system view">☉ Solar System</button>
+        <button id="moon-toggle" role="menuitem" title="Fly to the Moon" aria-label="Moon view">◐ Moon</button>
+        <button id="missions-toggle" role="menuitem" title="The story of spaceflight, Sputnik to this week" aria-label="Missions — the story of spaceflight">✦ Missions</button>
+        <button id="catalog-toggle" role="menuitem" title="Browse every tracked object by name or NORAD ID" aria-label="Satellite catalog — browse and search by NORAD ID">▦ Catalog</button>
+      </div>
+    </div>
     <button id="help-toggle" title="What is this?" aria-label="What is this?">?</button>
     <div class="topbar-right">
       <input id="search" type="search" placeholder="Search name or NORAD ID…" autocomplete="off" aria-label="Search satellites, planets and spacecraft by name or NORAD ID" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" />
@@ -309,72 +311,114 @@
 
   <div id="legend-scrim"></div>
   <aside id="legend" aria-label="Display options">
-    <div class="legend-title">Active satellites <span class="legend-hint">by orbit</span></div>
-    <label class="legend-row" title="Low Earth orbit — a few hundred km up, one lap every ~90 minutes (the ISS, Starlink)"><input type="checkbox" data-cat="LEO" checked /><span class="swatch leo"></span>LEO <span class="count" id="count-LEO"></span></label>
-    <label class="legend-row" title="Medium Earth orbit — where the navigation constellations live (GPS, Galileo…)"><input type="checkbox" data-cat="MEO" checked /><span class="swatch meo"></span>MEO <span class="count" id="count-MEO"></span></label>
-    <label class="legend-row" title="Geostationary — ~35,800 km up, hovering over one spot on Earth (TV, weather)"><input type="checkbox" data-cat="GEO" checked /><span class="swatch geo"></span>GEO <span class="count" id="count-GEO"></span></label>
-    <label class="legend-row" title="Highly-elliptical orbits — swinging far out and diving back in"><input type="checkbox" data-cat="HEO" checked /><span class="swatch heo"></span>HEO <span class="count" id="count-HEO"></span></label>
-    <div class="legend-title legend-title-sub">Also in orbit</div>
-    <label class="legend-row" title="Satellites that no longer work but have not come down — some have been up since the 1950s"><input type="checkbox" data-cat="DEAD" checked /><span class="swatch dead"></span>Inactive <span class="count" id="count-DEAD"></span></label>
-    <label class="legend-row" title="Spent rocket stages left in orbit after delivering their payloads"><input type="checkbox" data-cat="RB" checked /><span class="swatch rb"></span>Rocket bodies <span class="count" id="count-RB"></span></label>
-    <label class="legend-row" title="Tracked fragments from breakups, collisions and anti-satellite tests, and objects not yet identified"><input type="checkbox" data-cat="DEB" checked /><span class="swatch deb"></span>Debris <span class="count" id="count-DEB"></span></label>
-    <div class="legend-divider"></div>
-    <div class="legend-title">Focus a group <span class="legend-hint">tap to isolate</span></div>
-    <div id="group-filter"></div>
-    <label class="legend-row"><input type="checkbox" id="toggle-coverage" /><span class="swatch cov"></span><span id="cov-label">Starlink</span>&nbsp;in view <span class="count" id="cov-count">—</span></label>
-    <div id="cov-scale" class="cov-scale" hidden>
-      <span class="cov-bar" aria-hidden="true"></span>
-      <span>fewer → more above <span id="cov-mask">25°</span> in view · line of sight, not service quality</span>
+    <div class="legend-panel-head">
+      <span class="legend-panel-title">CONTROL PANEL</span>
+      <button id="legend-collapse" type="button" title="Collapse panel" aria-label="Collapse panel">◂</button>
     </div>
-    <div class="legend-divider"></div>
-    <label class="legend-row"><input type="checkbox" id="toggle-conj" /><span class="swatch conj"></span>Conjunctions <span class="count" id="conj-count">—</span></label>
-    <label class="legend-row conj-range-row">pairs within <select id="conj-range" aria-label="Conjunction distance threshold">
-      <option value="5">5 km</option>
-      <option value="10" selected>10 km</option>
-      <option value="25">25 km</option>
-    </select></label>
-    <div class="conj-note" id="conj-note" hidden>From public orbit data — an illustration, not a collision warning.</div>
-    <div id="conj-list"></div>
-    <div class="legend-divider"></div>
-    <label class="legend-row"><input type="checkbox" id="toggle-station" /><span class="swatch station"></span>Ground station <span class="count" id="pass-count">—</span></label>
-    <div class="pass-controls" id="pass-controls" hidden>
-      <button id="pass-geoloc" type="button">📍 My location</button>
-      <button id="pass-setloc" type="button">⌖ Tap map</button>
-      <select id="pass-minel" aria-label="Minimum pass elevation">
-        <option value="10" selected>passes ≥ 10°</option>
-        <option value="25">≥ 25°</option>
-        <option value="50">≥ 50°</option>
-      </select>
-      <label class="pass-visrow"><input type="checkbox" id="pass-visonly" /> 👁 naked-eye passes only</label>
-    </div>
-    <div id="pass-status" class="pass-status" role="status" hidden></div>
-    <div id="sky-now" hidden>
-      <div class="sky-head">Overhead now · <span id="sky-count">—</span></div>
-      <canvas id="sky-canvas" role="img" aria-label="Overhead sky chart: satellites currently above your ground station, zenith at centre. The live summary is shown above; use the search box to select any satellite by name."></canvas>
-      <div class="sky-foot">zenith at centre, horizon at the rim · in a dark sky, sunlit craft stay bright (shadowed ones dim); the ISS is ringed when you can spot it · tap a dot to track</div>
-    </div>
-    <div id="pass-list"></div>
-    <div class="legend-divider"></div>
-    <label class="legend-row"><input type="checkbox" id="toggle-timeline" />Launch timeline</label>
-    <div id="timeline-controls" hidden>
-      <div class="tl-head"><button id="tl-play" title="Play / pause" aria-label="Play or pause the launch timeline">▶</button><span id="tl-label">1957</span></div>
-      <input id="tl-year" type="range" min="1957" max="2026" step="1" value="1957" aria-label="Launch timeline year" />
-      <div class="tl-speed-row">speed <select id="tl-speed" aria-label="Timeline playback speed">
-        <option value="2">fast</option>
-        <option value="1" selected>normal</option>
-        <option value="0.5">slow</option>
-        <option value="0.2">crawl</option>
-      </select></div>
-    </div>
-    <div class="legend-divider"></div>
-    <label class="legend-row"><input type="checkbox" id="toggle-orbit" checked />Orbit track on select</label>
+
+    <details id="sec-satellites" class="legend-section" open>
+      <summary class="legend-sec-head"><span>🛰 Satellites</span><span class="sec-chevron" aria-hidden="true">▾</span></summary>
+      <div class="legend-sec-body">
+        <div class="legend-title">Active satellites <span class="legend-hint">by orbit</span></div>
+        <label class="legend-row" title="Low Earth orbit — a few hundred km up, one lap every ~90 minutes (the ISS, Starlink)"><input type="checkbox" data-cat="LEO" checked /><span class="swatch leo"></span>LEO <span class="count" id="count-LEO"></span></label>
+        <label class="legend-row" title="Medium Earth orbit — where the navigation constellations live (GPS, Galileo…)"><input type="checkbox" data-cat="MEO" checked /><span class="swatch meo"></span>MEO <span class="count" id="count-MEO"></span></label>
+        <label class="legend-row" title="Geostationary — ~35,800 km up, hovering over one spot on Earth (TV, weather)"><input type="checkbox" data-cat="GEO" checked /><span class="swatch geo"></span>GEO <span class="count" id="count-GEO"></span></label>
+        <label class="legend-row" title="Highly-elliptical orbits — swinging far out and diving back in"><input type="checkbox" data-cat="HEO" checked /><span class="swatch heo"></span>HEO <span class="count" id="count-HEO"></span></label>
+        <div class="legend-title legend-title-sub">Also in orbit</div>
+        <label class="legend-row" title="Satellites that no longer work but have not come down — some have been up since the 1950s"><input type="checkbox" data-cat="DEAD" checked /><span class="swatch dead"></span>Inactive <span class="count" id="count-DEAD"></span></label>
+        <label class="legend-row" title="Spent rocket stages left in orbit after delivering their payloads"><input type="checkbox" data-cat="RB" checked /><span class="swatch rb"></span>Rocket bodies <span class="count" id="count-RB"></span></label>
+        <label class="legend-row" title="Tracked fragments from breakups, collisions and anti-satellite tests, and objects not yet identified"><input type="checkbox" data-cat="DEB" checked /><span class="swatch deb"></span>Debris <span class="count" id="count-DEB"></span></label>
+
+        <div class="legend-divider"></div>
+        <div class="legend-title">Satellite type <span class="legend-hint">tap to filter</span></div>
+        <div id="type-filter"></div>
+
+        <div class="legend-divider"></div>
+        <div class="legend-title">Focus a group <span class="legend-hint">tap to isolate</span></div>
+        <div id="group-filter"></div>
+        <label class="legend-row"><input type="checkbox" id="toggle-coverage" /><span class="swatch cov"></span><span id="cov-label">Starlink</span>&nbsp;in view <span class="count" id="cov-count">—</span></label>
+        <div id="cov-scale" class="cov-scale" hidden>
+          <span class="cov-bar" aria-hidden="true"></span>
+          <span>fewer → more above <span id="cov-mask">25°</span> in view · line of sight, not service quality</span>
+        </div>
+
+        <div class="legend-divider"></div>
+        <label class="legend-row"><input type="checkbox" id="toggle-conj" /><span class="swatch conj"></span>Conjunctions <span class="count" id="conj-count">—</span></label>
+        <label class="legend-row conj-range-row">pairs within <select id="conj-range" aria-label="Conjunction distance threshold">
+          <option value="5">5 km</option>
+          <option value="10" selected>10 km</option>
+          <option value="25">25 km</option>
+        </select></label>
+        <div class="conj-note" id="conj-note" hidden>From public orbit data — an illustration, not a collision warning.</div>
+        <div id="conj-list"></div>
+
+        <div class="legend-divider"></div>
+        <label class="legend-row"><input type="checkbox" id="toggle-timeline" />Launch timeline</label>
+        <div id="timeline-controls" hidden>
+          <div class="tl-head"><button id="tl-play" title="Play / pause" aria-label="Play or pause the launch timeline">▶</button><span id="tl-label">1957</span></div>
+          <input id="tl-year" type="range" min="1957" max="2026" step="1" value="1957" aria-label="Launch timeline year" />
+          <div class="tl-speed-row">speed <select id="tl-speed" aria-label="Timeline playback speed">
+            <option value="2">fast</option>
+            <option value="1" selected>normal</option>
+            <option value="0.5">slow</option>
+            <option value="0.2">crawl</option>
+          </select></div>
+        </div>
+        <div class="legend-divider"></div>
+        <label class="legend-row"><input type="checkbox" id="toggle-orbit" checked />Orbit track on select</label>
+      </div>
+    </details>
+
+    <details id="sec-stations" class="legend-section">
+      <summary class="legend-sec-head"><span>📡 Ground Stations</span><span class="sec-chevron" aria-hidden="true">▾</span></summary>
+      <div class="legend-sec-body">
+        <label class="legend-row"><input type="checkbox" id="toggle-gs-pins" checked />Station pins on globe <span class="count" id="gs-count">—</span></label>
+        <div id="gs-cat-filter" class="group-row gs-cat-row"></div>
+        <div id="gs-list" class="sub-scroll-list"></div>
+
+        <div class="legend-divider"></div>
+        <label class="legend-row"><input type="checkbox" id="toggle-station" /><span class="swatch station"></span>My location <span class="count" id="pass-count">—</span></label>
+        <div class="pass-controls" id="pass-controls" hidden>
+          <button id="pass-geoloc" type="button">📍 My location</button>
+          <button id="pass-setloc" type="button">⌖ Tap map</button>
+          <select id="pass-minel" aria-label="Minimum pass elevation">
+            <option value="10" selected>passes ≥ 10°</option>
+            <option value="25">≥ 25°</option>
+            <option value="50">≥ 50°</option>
+          </select>
+          <label class="pass-visrow"><input type="checkbox" id="pass-visonly" /> 👁 naked-eye passes only</label>
+        </div>
+        <div id="pass-status" class="pass-status" role="status" hidden></div>
+        <div id="sky-now" hidden>
+          <div class="sky-head">Overhead now · <span id="sky-count">—</span></div>
+          <canvas id="sky-canvas" role="img" aria-label="Overhead sky chart: satellites currently above your ground station, zenith at centre. The live summary is shown above; use the search box to select any satellite by name."></canvas>
+          <div class="sky-foot">zenith at centre, horizon at the rim · in a dark sky, sunlit craft stay bright (shadowed ones dim); the ISS is ringed when you can spot it · tap a dot to track</div>
+        </div>
+        <div id="pass-list"></div>
+      </div>
+    </details>
+
+    <details id="sec-launches" class="legend-section">
+      <summary class="legend-sec-head"><span>🚀 Launch Sites &amp; Launches</span><span class="sec-chevron" aria-hidden="true">▾</span></summary>
+      <div class="legend-sec-body">
+        <label class="legend-row"><input type="checkbox" id="toggle-launch-sites" checked />Spaceports on globe <span class="count" id="site-count">—</span></label>
+        <label class="legend-row"><input type="checkbox" id="toggle-tbd-launches" />Show TBD placeholders <span class="count" id="tbd-count">—</span></label>
+        <div class="legend-title legend-title-sub">Upcoming launches <span class="count" id="launch-count">—</span></div>
+        <div id="launch-list" class="sub-scroll-list"></div>
+        <details class="sub-details">
+          <summary class="sub-details-sum">All spaceports</summary>
+          <div id="site-list" class="sub-scroll-list"></div>
+        </details>
+      </div>
+    </details>
+
     <div class="legend-foot" id="status" role="status">loading catalog…</div>
     <!-- Where the data comes from — on screen, not only at the foot of the guide. -->
-    <div class="legend-foot legend-credit" id="data-credit">Data: <a href="https://www.space-track.org" target="_blank" rel="noopener">Space-Track</a> · <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a></div>
+    <div class="legend-foot legend-credit" id="data-credit">Data: <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a> · <a href="https://thespacedevs.com/llapi" target="_blank" rel="noopener">LL2</a> · <a href="https://space.oscar.wmo.int" target="_blank" rel="noopener">OSCAR</a></div>
   </aside>
 
-  <aside id="infopanel" hidden aria-label="Satellite details">
-    <button id="info-close" aria-label="Close panel">×</button>
+  <aside id="infopanel" class="detail-panel" hidden aria-label="Satellite details">
+    <button id="info-close" class="panel-close" aria-label="Close panel">×</button>
     <div class="eyebrow" id="info-regime">—</div>
     <h2 id="info-name">—</h2>
     <p id="info-presumed" hidden>Presumed active: launched recently and not yet on the list of active satellites.</p>
@@ -392,8 +436,12 @@
       <div><dt>Period</dt><dd id="info-period">—</dd></div>
       <div><dt>Inclination</dt><dd id="info-incl">—</dd></div>
       <div><dt>Apogee × Perigee</dt><dd id="info-apsis">—</dd></div>
+      <div><dt>Eccentricity</dt><dd id="info-ecc">—</dd></div>
+      <div><dt>Mission type</dt><dd id="info-type">—</dd></div>
       <div><dt>Owner / operator</dt><dd id="info-owner">—</dd></div>
+      <div><dt>TLE epoch age</dt><dd id="info-epoch">—</dd></div>
     </dl>
+    <div id="info-payload" class="payload-box" hidden></div>
     <button id="info-track" class="action">Follow this satellite</button>
     <button id="info-screen" class="action">Screen close approaches · 24 h</button>
     <details class="info-more">
@@ -408,6 +456,52 @@
     </details>
     <button class="copy-link" type="button">🔗 Copy link to this satellite</button>
     <div id="screen-results"></div>
+  </aside>
+
+  <aside id="stationpanel" class="detail-panel" hidden aria-label="Ground station details">
+    <button id="station-close" class="panel-close" aria-label="Close ground station panel">×</button>
+    <div class="eyebrow" id="gs-detail-cat">—</div>
+    <h2 id="gs-detail-name">—</h2>
+    <dl class="readout">
+      <div><dt>Operator</dt><dd id="gs-detail-op">—</dd></div>
+      <div><dt>Coordinates</dt><dd id="gs-detail-coords">—</dd></div>
+      <div><dt>Min elevation</dt><dd id="gs-detail-minel">—</dd></div>
+      <div><dt>Azimuth sector</dt><dd id="gs-detail-az">—</dd></div>
+      <div><dt>Max range</dt><dd id="gs-detail-rng">—</dd></div>
+      <div><dt>Frequency / type</dt><dd id="gs-detail-band">—</dd></div>
+    </dl>
+    <div class="gs-mode-row">
+      <span class="gs-mode-label">Contacts:</span>
+      <div class="gs-mode-toggle" role="group" aria-label="Station contact matching mode">
+        <button id="gs-mode-rel" type="button" class="gs-mode-btn active">Relevant only</button>
+        <button id="gs-mode-all" type="button" class="gs-mode-btn">All visible</button>
+      </div>
+    </div>
+    <div class="sub-panel-head">Live contacts <span class="count" id="gs-live-count">0</span></div>
+    <div id="gs-live-list" class="panel-list"></div>
+    <div class="sub-panel-head">Upcoming passes (24 h) <span class="count" id="gs-pass-count">—</span></div>
+    <div id="gs-pass-status" class="pass-status" hidden></div>
+    <div id="gs-pass-list" class="panel-list"></div>
+  </aside>
+
+  <aside id="launchpanel" class="detail-panel" hidden aria-label="Launch and spaceport details">
+    <button id="launch-close" class="panel-close" aria-label="Close launch panel">×</button>
+    <div class="eyebrow" id="lp-eyebrow">—</div>
+    <h2 id="lp-title">—</h2>
+    <div id="lp-photo-wrap" hidden>
+      <a id="lp-photo-link" target="_blank" rel="noopener"><img id="lp-photo" alt="" referrerpolicy="no-referrer" /></a>
+      <p id="lp-photo-credit"></p>
+    </div>
+    <div id="lp-countdown" class="lp-countdown" hidden></div>
+    <button id="lp-switch-btn" type="button" class="action lp-switch-btn" hidden></button>
+    <dl class="readout" id="lp-readout"></dl>
+    <p id="lp-desc" class="lp-desc"></p>
+    <div id="lp-streams" class="lp-streams"></div>
+    <p id="lp-az-note" class="lp-az-note"></p>
+    <div id="lp-site-launches-wrap" hidden>
+      <div class="sub-panel-head">Upcoming at this spaceport</div>
+      <div id="lp-site-launches" class="panel-list"></div>
+    </div>
   </aside>
 
   <div id="tl-era" role="status" hidden></div>

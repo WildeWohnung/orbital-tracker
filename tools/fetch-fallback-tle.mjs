@@ -26,7 +26,12 @@ import { fileURLToPath } from 'node:url';
 import { validateSnapshot } from './tle-snapshot.mjs';
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'fallback', 'active.tle');
-const URL_ACTIVE = `${(process.env.ORBITAL_SITE_BASE || 'https://jerredcook.github.io/orbital').replace(/\/$/, '')}/data/active.tle?t=${Date.now()}`;
+const SITE_BASE = (process.env.ORBITAL_SITE_BASE || '').replace(/\/$/, '');
+if (!SITE_BASE) {
+  console.error('ORBITAL_SITE_BASE is not set — set it to your deployed site URL to refresh fallback/active.tle');
+  process.exit(1);
+}
+const URL_ACTIVE = `${SITE_BASE}/data/active.tle?t=${Date.now()}`;
 
 const controller = new AbortController();
 const timer = setTimeout(() => controller.abort(), 120_000);

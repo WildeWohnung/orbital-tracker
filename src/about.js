@@ -12,6 +12,7 @@
 
 import { loadAbout } from './data.js';
 import { decodeAbout, factsText, sentence, commonsImageUrl, commonsPageUrl, wikipediaUrl } from './about-format.js';
+import { loadCleanImage } from './img-clean.js';
 
 export function initAbout({ $ }) {
   const box = $('info-about'), photoLink = $('about-photo-link'), photo = $('about-photo'), credit = $('about-credit');
@@ -21,10 +22,11 @@ export function initAbout({ $ }) {
     token++;
     box.hidden = true;
     photoLink.hidden = true;
+    photoLink.classList.remove('cutout');
     photo.removeAttribute('src');
   }
   // A photo that fails to load (deleted or renamed on Commons, no connection) just is not shown.
-  photo.addEventListener('error', () => { photoLink.hidden = true; credit.textContent = ''; });
+  photo.addEventListener('error', () => { photoLink.hidden = true; photoLink.classList.remove('cutout'); credit.textContent = ''; });
 
   async function show(sat) {
     hide();
@@ -40,13 +42,17 @@ export function initAbout({ $ }) {
     if (a.wiki) wiki.href = wikipediaUrl(a.wiki);
     credit.textContent = '';
     if (a.image && a.credit) {
+      const rawUrl = commonsImageUrl(a.image, 640);
       photo.alt = `Photo of ${sat.name}`;
-      photo.src = commonsImageUrl(a.image, 640);
       photoLink.href = commonsPageUrl(a.image);
-      photoLink.hidden = false;
       const link = document.createElement('a');
       link.href = commonsPageUrl(a.image); link.target = '_blank'; link.rel = 'noopener'; link.textContent = 'Wikimedia Commons';
       credit.append(`Photo: ${a.credit} · `, link);
+      photoLink.hidden = false;
+      const cleaned = await loadCleanImage(rawUrl, a.image);
+      if (mine !== token) return;
+      photoLink.classList.toggle('cutout', cleaned.cutout);
+      photo.src = cleaned.src;
     }
     // Nothing worth a section (an entry with only an unknown purpose code, say).
     box.hidden = !($('about-desc').textContent || $('about-facts').textContent || a.wiki || !photoLink.hidden);

@@ -164,7 +164,7 @@ describe('round trip of the committed snapshot', () => {
   const norm2 = (l) => `2 ${numberToAlpha5(alpha5ToNumber(l.slice(2, 7)))}${l.slice(7, 68)}`;
 
   it('reproduces every line, column for column', () => {
-    const lines = SNAPSHOT.split('\n').filter(Boolean);
+    const lines = SNAPSHOT.split(/\r?\n/).filter(Boolean);
     let same = 0, exact = 0, badChecksum = 0; const firstDiff = [];
     for (let i = 0; i + 2 < lines.length; i += 3) {
       const [l1, l2] = [lines[i + 1], lines[i + 2]];

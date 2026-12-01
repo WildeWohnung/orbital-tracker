@@ -45,7 +45,7 @@ export function initClip({ viewer, isReady, dataAgeDays }) {
   hud.innerHTML = `
     <div class="clip-mark">ORBITAL</div>
     <div class="clip-readout"><div class="clip-year" id="clip-year">1957</div><div class="clip-count" id="clip-count"></div></div>
-    <div class="clip-url">jerredcook.github.io/orbital</div>
+    <div class="clip-url">${location.host || 'orbital'}</div>
     <div class="clip-hint" id="clip-hint">loading the catalog…</div>`;
   document.body.appendChild(hud);
 

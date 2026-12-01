@@ -21,7 +21,7 @@ const WIKIDATA = process.env.ORBITAL_WIKIDATA_URL || 'https://query.wikidata.org
 const GCAT = process.env.ORBITAL_GCAT_URL || 'https://planet4589.org/space/gcat/tsv/cat/psatcat.tsv';
 const COMMONS = process.env.ORBITAL_COMMONS_URL || 'https://commons.wikimedia.org/w/api.php';
 const PAUSE_MS = Number(process.env.ORBITAL_FETCH_PAUSE_MS ?? 1500);
-const UA = 'orbital (github.com/jerredcook/orbital; hobby satellite tracker; one fetch a day, served to visitors from our own site)';
+const UA = 'orbital-tracker (open-source hobby satellite tracker; one fetch a day, served to visitors from our own site)';
 export const ABOUT_MAX_AGE_MS = 20 * 3_600_000;
 
 // Every entry with a satellite catalogue number (P377): its English label and
