@@ -6,12 +6,24 @@ import {
   utcDateString,
   defaultGibsDate,
   formatRelativeAge,
+  formatCaptureTime,
+  parseEumetsatLayerTimes,
   computeSubSatBbox,
   gibsWmtsUrl,
   gibsWmsPreviewUrl,
   eumetsatWmsPreviewUrl,
   noaaStarFullDiskUrl,
+  mpcS2PreviewUrl,
+  mpcS2TileUrl,
+  mpcMosaicTileUrl,
   mpcLandsatPreviewUrl,
+  mpcLandsatTileUrl,
+  bboxIntersectsAny,
+  computeOverviewCanvasSize,
+  projectBboxToCanvasRect,
+  withCacheBust,
+  unionBboxes,
+  filterLatestBurst,
   normalizeStacItem,
 } from '../src/imagery-sources.js';
 
@@ -88,6 +100,32 @@ describe('date and age helpers', () => {
     expect(formatRelativeAge(now - 2 * 86_400_000, now)).toBe('2 d ago');
     expect(formatRelativeAge('not-a-date', now)).toBe('');
   });
+
+  it('formats explicit UTC capture dates and times', () => {
+    expect(formatCaptureTime('2026-12-01T13:35:39Z')).toBe('2026-12-01 13:35 UTC');
+    expect(formatCaptureTime('2026-12-01T13:35:39Z', { dateOnly: true })).toBe('2026-12-01');
+    expect(formatCaptureTime('bad')).toBe('');
+  });
+
+  it('parses EUMETSAT WMS GetCapabilities layer default timestamps', () => {
+    const sampleXml = `
+      <Layer>
+        <Name>mtg_fd:rgb_geocolour</Name>
+        <Dimension name="time" units="ISO8601" default="2026-12-01T13:30:00Z">2024/2026/PT10M</Dimension>
+      </Layer>
+      <Layer>
+        <Name>msg_fes:rgb_naturalenhncd</Name>
+        <Dimension default="2026-12-01T13:15:00Z" name="time" units="ISO8601">2020/2026/PT15M</Dimension>
+      </Layer>
+      <Layer>
+        <Name>no_time_layer</Name>
+      </Layer>
+    `;
+    expect(parseEumetsatLayerTimes(sampleXml)).toEqual({
+      'mtg_fd:rgb_geocolour': '2026-12-01T13:30:00Z',
+      'msg_fes:rgb_naturalenhncd': '2026-12-01T13:15:00Z',
+    });
+  });
 });
 
 describe('computeSubSatBbox', () => {
@@ -129,17 +167,53 @@ describe('imagery URL builders', () => {
     expect(u2).not.toContain('&TIME=');
   });
 
-  it('builds EUMETSAT WMS, NOAA STAR, and MPC Landsat preview URLs', () => {
+  it('builds EUMETSAT WMS, NOAA STAR, and MPC S2 / Landsat preview & tile URLs', () => {
     expect(eumetsatWmsPreviewUrl('mtg_fd:rgb_geocolour', [-72, -72, 72, 72], 640, 640))
       .toContain('layers=mtg_fd%3Argb_geocolour');
     expect(noaaStarFullDiskUrl('GOES19', 1808))
       .toBe('https://cdn.star.nesdis.noaa.gov/GOES19/ABI/FD/GEOCOLOR/1808x1808.jpg');
-    expect(mpcLandsatPreviewUrl('LC09_L2SR_077113_20261129_02_T2'))
-      .toContain('collection=landsat-c2-l2&item=LC09_L2SR_077113_20261129_02_T2');
+    expect(mpcS2PreviewUrl('S2C_MSIL2A_20261201', 400))
+      .toContain('/item/preview.webp?collection=sentinel-2-l2a&item=S2C_MSIL2A_20261201&assets=visual');
+    expect(mpcS2TileUrl('S2C_MSIL2A_20261201'))
+      .toContain('/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.webp?collection=sentinel-2-l2a');
+    expect(mpcMosaicTileUrl('pc1.abc', 'sentinel-2-l2a'))
+      .toBe('https://planetarycomputer.microsoft.com/api/data/v1/mosaic/pc1.abc/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.webp?collection=sentinel-2-l2a&assets=visual&asset_bidx=visual%7C1,2,3&nodata=0');
+    expect(mpcLandsatPreviewUrl('LC09_L2SR_077113_20261129_02_T2', 400))
+      .toContain('/item/preview.webp?collection=landsat-c2-l2&item=LC09_L2SR_077113_20261129_02_T2');
+    expect(mpcLandsatTileUrl('LC09_L2SR_077113_20261129_02_T2'))
+      .toContain('/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.webp?collection=landsat-c2-l2');
+    expect(withCacheBust('https://example.com/a.jpg', 0)).toBe('https://example.com/a.jpg');
+    expect(withCacheBust('https://example.com/a.jpg', 12345)).toBe('https://example.com/a.jpg?_t=12345');
+    expect(withCacheBust('https://example.com/wms?layers=x', 12345)).toBe('https://example.com/wms?layers=x&_t=12345');
   });
 });
 
 describe('normalizeStacItem', () => {
+  it('normalizes Planetary Computer Sentinel-2 features with preview, lightbox, and native XYZ tile URL', () => {
+    const item = normalizeStacItem({
+      id: 'S2C_MSIL2A_20261201T045811_R133_T43HGB_20261201T070708',
+      bbox: [75.0, 32.0, 76.2, 33.0],
+      properties: {
+        datetime: '2026-12-01T04:58:11Z',
+        platform: 'Sentinel-2C',
+        'eo:cloud_cover': 1.46,
+        's2:nodata_pixel_percentage': 0.45,
+      },
+      assets: {},
+    }, 'mpc-s2');
+
+    expect(item?.thumbUrl).toContain('preview.webp');
+    expect(item?.thumbUrl).toContain('width=160&height=160');
+    expect(item?.previewUrl).toContain('preview.webp');
+    expect(item?.previewUrl).toContain('width=400&height=400');
+    expect(item?.fullUrl).toContain('width=1024&height=1024');
+    expect(item?.tileUrl).toContain('/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.webp?collection=sentinel-2-l2a');
+    expect(item?.tileCode).toBe('43HGB');
+    expect(item?.noDataPct).toBe(0.45);
+    expect(item?.cloudCover).toBe(1.46);
+    expect(item?.sourceLabel).toBe('Planetary Computer');
+  });
+
   it('normalizes EarthSearch Sentinel-2 features', () => {
     const item = normalizeStacItem({
       id: 'S2B_36UXA_20261201_0_L2A',
@@ -159,16 +233,20 @@ describe('normalizeStacItem', () => {
       datetime: '2026-12-01T08:46:14Z',
       platform: 'sentinel-2b',
       cloudCover: 5.4,
+      noDataPct: null,
+      tileCode: '',
       bbox: [34.5, 50.3, 35.9, 50.5],
       centerLon: 35.2,
       centerLat: 50.4,
+      thumbUrl: 'https://sentinel-cogs.s3.us-west-2.amazonaws.com/preview.jpg',
       previewUrl: 'https://sentinel-cogs.s3.us-west-2.amazonaws.com/preview.jpg',
       fullUrl: 'https://sentinel-cogs.s3.us-west-2.amazonaws.com/preview.jpg',
+      tileUrl: '',
       sourceLabel: 'Element84 EarthSearch',
     });
   });
 
-  it('normalizes Planetary Computer Landsat features via preview API URL', () => {
+  it('normalizes Planetary Computer Landsat features via preview API URL and tile URL', () => {
     const item = normalizeStacItem({
       id: 'LC09_L2SR_077113_20261129_02_T2',
       bbox: [-100, 30, -98, 32],
@@ -180,7 +258,11 @@ describe('normalizeStacItem', () => {
       assets: {},
     }, 'mpc-landsat');
 
-    expect(item?.previewUrl).toContain('planetarycomputer.microsoft.com/api/data/v1/item/preview.png');
+    expect(item?.previewUrl).toContain('planetarycomputer.microsoft.com/api/data/v1/item/preview.webp');
+    expect(item?.previewUrl).toContain('width=400&height=400');
+    expect(item?.fullUrl).toContain('width=1024&height=1024');
+    expect(item?.tileUrl).toContain('/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.webp?collection=landsat-c2-l2');
+    expect(item?.noDataPct).toBeNull();
     expect(item?.cloudCover).toBe(0.01);
     expect(item?.sourceLabel).toBe('Planetary Computer');
   });
@@ -215,5 +297,84 @@ describe('normalizeStacItem', () => {
       bbox: [10, 20, 12, 22],
       assets: {},
     }, 'cdse-s3')).toBeNull();
+  });
+});
+
+describe('unionBboxes and filterLatestBurst', () => {
+  it('computes the union bbox across multiple tiles clamped to globe limits', () => {
+    expect(unionBboxes([
+      { bbox: [73.0, -35.0, 74.5, -34.0] },
+      { bbox: [74.0, -36.5, 75.8, -33.0] },
+    ])).toEqual([73.0, -36.5, 75.8, -33.0]);
+    expect(unionBboxes([])).toBeNull();
+  });
+
+  it('keeps all granules within the latest pass burst window', () => {
+    const items = [
+      { id: 'g1', datetime: '2026-12-01T10:05:00Z' },
+      { id: 'g2', datetime: '2026-12-01T10:02:00Z' },
+      { id: 'g3', datetime: '2026-12-01T09:57:00Z' },
+      { id: 'old', datetime: '2026-12-01T08:20:00Z' },
+    ];
+    expect(filterLatestBurst(items, 10 * 60_000).map((x) => x.id)).toEqual(['g1', 'g2', 'g3']);
+    expect(filterLatestBurst([])).toEqual([]);
+  });
+});
+
+describe('spatial pruning and overview canvas helpers', () => {
+  it('checks whether a tile bbox overlaps any scene bbox', () => {
+    const scenes = [
+      [10.0, 20.0, 11.0, 21.0],
+      [11.0, 21.0, 12.0, 22.0],
+    ];
+    expect(bboxIntersectsAny([10.5, 20.5, 10.9, 20.9], scenes)).toBe(true);
+    expect(bboxIntersectsAny([11.8, 21.8, 12.5, 22.5], scenes)).toBe(true);
+    // Disjoint empty corner outside diagonal swath
+    expect(bboxIntersectsAny([11.2, 20.1, 11.9, 20.8], scenes)).toBe(false);
+    // Touching edge only (zero-area intersection) returns false
+    expect(bboxIntersectsAny([9.0, 20.0, 10.0, 21.0], scenes)).toBe(false);
+    // Invalid or empty inputs
+    expect(bboxIntersectsAny([10, 20, 11, 21], [])).toBe(false);
+    expect(bboxIntersectsAny(null, scenes)).toBe(false);
+  });
+
+  it('computes ground-aspect overview canvas dimensions with clamping', () => {
+    // Tall swath near equator (4 deg wide x 12 deg tall => ~1:3 aspect)
+    expect(computeOverviewCanvasSize([0, -6, 4, 6], 1500, 256)).toEqual({
+      width: 500,
+      height: 1500,
+    });
+    // Wide equatorial swath (12 deg wide x 4 deg tall => ~3:1 aspect)
+    expect(computeOverviewCanvasSize([0, -2, 12, 2], 1500, 256)).toEqual({
+      width: 1500,
+      height: 500,
+    });
+    // High-latitude swath (60 deg: cos(60)=0.5 narrows width)
+    const highLat = computeOverviewCanvasSize([0, 58, 8, 62], 1200, 256);
+    expect(highLat.width).toBe(1200);
+    expect(highLat.height).toBe(1200);
+    // Very narrow tall swath clamps smaller edge to minDim
+    expect(computeOverviewCanvasSize([0, 0, 1, 20], 1536, 256)).toEqual({
+      width: 256,
+      height: 1536,
+    });
+  });
+
+  it('projects scene bboxes linearly onto the overview canvas rectangle', () => {
+    const union = [10, 20, 14, 28]; // spanLon = 4, spanLat = 8
+    // Top-left corner (north = 28, west = 10) maps to y = 0, x = 0
+    expect(projectBboxToCanvasRect([10, 26, 11, 28], union, 400, 800)).toEqual({
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 200,
+    });
+    // Bottom-right scene (south = 20, east = 14)
+    expect(projectBboxToCanvasRect([12, 20, 14, 22], union, 400, 800)).toEqual({
+      x: 200,
+      y: 600,
+      width: 200,
+      height: 200,
+    });
   });
 });

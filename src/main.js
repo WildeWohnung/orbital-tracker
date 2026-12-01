@@ -35,6 +35,7 @@ import { initGroundStations } from './ground-stations.js';
 import { initLaunches } from './launches.js';
 import { initPayload } from './payload.js';
 import { initImagery } from './imagery.js';
+import { initMapScale } from './map-scale.js';
 import { esc } from './esc.js';
 import { initAnalytics, track, trackedEvents } from './analytics.js';
 import { initClip, clipMode } from './clip.js';
@@ -1248,6 +1249,8 @@ const imagery = initImagery({
   toast,
 });
 
+const mapScale = initMapScale({ viewer });
+
 const gsNetwork = initGroundStations({
   viewer,
   getCatalog: () => catalog,
@@ -1579,6 +1582,7 @@ window.__orbital = {
   launches,                                                 // debug: spaceports & upcoming launches
   payload,                                                  // debug: payload specs & 3D FOV/swath
   imagery,                                                  // debug: live & recent satellite imagery
+  mapScale,                                                 // debug: dynamic geodesic map scale bar
   tour,                                                     // debug: the guided tour
   starter,                                                  // debug: the first-visit card
   get timelinePlaying() { return timeline.playing; },       // debug: is the launch timeline running

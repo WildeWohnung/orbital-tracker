@@ -42,6 +42,42 @@ export function formatRelativeAge(isoOrMs, nowMs = Date.now()) {
 }
 
 /**
+ * Format an ISO timestamp or epoch milliseconds into UTC 'YYYY-MM-DD HH:MM UTC'
+ * (or 'YYYY-MM-DD' when `dateOnly` is true), or '' if invalid.
+ */
+export function formatCaptureTime(isoOrMs, { dateOnly = false } = {}) {
+  const ms = typeof isoOrMs === 'number' ? isoOrMs : Date.parse(isoOrMs);
+  if (!Number.isFinite(ms)) return '';
+  const iso = new Date(ms).toISOString();
+  if (dateOnly) return iso.slice(0, 10);
+  return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+}
+
+/**
+ * Parse EUMETSAT View WMS GetCapabilities XML to map each layer `<Name>` to its
+ * latest `default` time dimension ISO timestamp.
+ */
+export function parseEumetsatLayerTimes(xmlText) {
+  const out = {};
+  if (typeof xmlText !== 'string' || !xmlText) return out;
+  const nameRe = /<Name>([^<]+)<\/Name>/g;
+  let match;
+  while ((match = nameRe.exec(xmlText))) {
+    const layer = match[1].trim();
+    if (!layer || !layer.includes(':')) continue;
+    const start = match.index + match[0].length;
+    const endLayer = xmlText.indexOf('</Layer>', start);
+    const limit = endLayer >= 0 ? Math.min(endLayer, start + 2400) : start + 2400;
+    const block = xmlText.slice(start, limit);
+    const dimMatch = block.match(/<Dimension\b[^>]*\bname=["']time["'][^>]*>/i);
+    if (!dimMatch) continue;
+    const defMatch = dimMatch[0].match(/\bdefault=["']([^"']+)["']/i);
+    if (defMatch?.[1]) out[layer] = defMatch[1].trim();
+  }
+  return out;
+}
+
+/**
  * Compute a clamped [south, west, north, east] EPSG:4326 bounding box around a
  * sub-satellite point. Shifts inward near +/-180 deg lon and +/-82 deg lat so
  * WMS 1.3.0 requests never cross the antimeridian or invert bounds.
@@ -128,13 +164,160 @@ export function noaaStarFullDiskUrl(satCode, size = 678) {
 }
 
 /**
- * Microsoft Planetary Computer Data API preview PNG URL for a Landsat Collection 2 L2 item.
+ * Append a cache-busting query parameter `_t` when a non-zero token is provided.
  */
-export function mpcLandsatPreviewUrl(itemId) {
-  return `https://planetarycomputer.microsoft.com/api/data/v1/item/preview.png?collection=landsat-c2-l2&item=${encodeURIComponent(itemId)}&assets=red&assets=green&assets=blue&color_formula=gamma+RGB+2.7,+saturation+1.5,+sigmoidal+RGB+15+0.55&nodata=0&format=png`;
+export function withCacheBust(url, token) {
+  if (!url || !token) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}_t=${encodeURIComponent(String(token))}`;
+}
+
+/**
+ * Microsoft Planetary Computer Data API preview WebP URL for a Sentinel-2 L2A item.
+ */
+export function mpcS2PreviewUrl(itemId, size = 400) {
+  return `https://planetarycomputer.microsoft.com/api/data/v1/item/preview.webp?collection=sentinel-2-l2a&item=${encodeURIComponent(itemId)}&assets=visual&asset_bidx=visual%7C1,2,3&nodata=0&width=${size}&height=${size}`;
+}
+
+/**
+ * Microsoft Planetary Computer TiTiler XYZ tile URL template for native 10 m/px Sentinel-2 L2A.
+ */
+export function mpcS2TileUrl(itemId) {
+  return `https://planetarycomputer.microsoft.com/api/data/v1/item/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.webp?collection=sentinel-2-l2a&item=${encodeURIComponent(itemId)}&assets=visual&asset_bidx=visual%7C1,2,3&nodata=0`;
+}
+
+/**
+ * Microsoft Planetary Computer TiTiler Mosaic XYZ tile URL template for a registered searchId.
+ */
+export function mpcMosaicTileUrl(searchId, collection = 'sentinel-2-l2a') {
+  return `https://planetarycomputer.microsoft.com/api/data/v1/mosaic/${encodeURIComponent(searchId)}/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.webp?collection=${encodeURIComponent(collection)}&assets=visual&asset_bidx=visual%7C1,2,3&nodata=0`;
+}
+
+/**
+ * Return true iff `tileBbox = [tw, ts, te, tn]` overlaps at least one scene bbox
+ * `[w, s, e, n]` in `sceneBboxes` (strict open-interval overlap).
+ */
+export function bboxIntersectsAny(tileBbox, sceneBboxes) {
+  if (!Array.isArray(tileBbox) || tileBbox.length < 4 || !Array.isArray(sceneBboxes) || !sceneBboxes.length) {
+    return false;
+  }
+  const [tw, ts, te, tn] = tileBbox.slice(0, 4).map(Number);
+  if (![tw, ts, te, tn].every(Number.isFinite) || tw >= te || ts >= tn) return false;
+  for (const sb of sceneBboxes) {
+    if (!Array.isArray(sb) || sb.length < 4) continue;
+    const w = Number(sb[0]);
+    const s = Number(sb[1]);
+    const e = Number(sb[2]);
+    const n = Number(sb[3]);
+    if (![w, s, e, n].every(Number.isFinite) || w >= e || s >= n) continue;
+    if (tw < e && te > w && ts < n && tn > s) return true;
+  }
+  return false;
+}
+
+/**
+ * Compute offscreen canvas dimensions `{ width, height }` matching the ground aspect ratio
+ * of `unionBbox = [w, s, e, n]`, scaled so the larger edge is `maxDim` and smaller >= `minDim`.
+ */
+export function computeOverviewCanvasSize(unionBbox, maxDim = 1536, minDim = 256) {
+  if (!Array.isArray(unionBbox) || unionBbox.length < 4) {
+    return { width: minDim, height: minDim };
+  }
+  const [w, s, e, n] = unionBbox.slice(0, 4).map(Number);
+  const dLon = Math.max(1e-6, e - w);
+  const dLat = Math.max(1e-6, n - s);
+  const midLatRad = (((s + n) / 2) * Math.PI) / 180;
+  const cosLat = Math.max(0.2, Math.cos(midLatRad));
+  const aspect = (dLon * cosLat) / dLat;
+  const clamp = (v) => Math.max(minDim, Math.min(maxDim, Math.round(v)));
+  if (aspect >= 1) {
+    return { width: maxDim, height: clamp(maxDim / aspect) };
+  }
+  return { width: clamp(maxDim * aspect), height: maxDim };
+}
+
+/**
+ * Project a scene bbox `[sw, ss, se, sn]` linearly into canvas pixel coordinates within
+ * `unionBbox = [uw, us, ue, un]`, matching Cesium `GeographicTilingScheme`.
+ */
+export function projectBboxToCanvasRect(sceneBbox, unionBbox, canvasW, canvasH) {
+  const [sw, ss, se, sn] = sceneBbox;
+  const [uw, us, ue, un] = unionBbox;
+  const spanLon = Math.max(1e-9, ue - uw);
+  const spanLat = Math.max(1e-9, un - us);
+  return {
+    x: ((sw - uw) / spanLon) * canvasW,
+    y: ((un - sn) / spanLat) * canvasH,
+    width: ((se - sw) / spanLon) * canvasW,
+    height: ((sn - ss) / spanLat) * canvasH,
+  };
+}
+
+/**
+ * Compute the union [minWest, minSouth, maxEast, maxNorth] across normalized scene bboxes,
+ * clamped to [-180, -85, 180, 85], or null if no valid bboxes are present.
+ */
+export function unionBboxes(items) {
+  if (!Array.isArray(items) || !items.length) return null;
+  let minW = Infinity;
+  let minS = Infinity;
+  let maxE = -Infinity;
+  let maxN = -Infinity;
+  for (const it of items) {
+    const b = it?.bbox;
+    if (!Array.isArray(b) || b.length < 4) continue;
+    const [w, s, e, n] = b.slice(0, 4).map(Number);
+    if (![w, s, e, n].every(Number.isFinite) || w >= e || s >= n) continue;
+    if (w < minW) minW = w;
+    if (s < minS) minS = s;
+    if (e > maxE) maxE = e;
+    if (n > maxN) maxN = n;
+  }
+  if (!Number.isFinite(minW)) return null;
+  return [
+    Math.max(-180, minW),
+    Math.max(-85, minS),
+    Math.min(180, maxE),
+    Math.min(85, maxN),
+  ];
+}
+
+/**
+ * Filter normalized scenes to keep all granules belonging to the latest contiguous pass burst
+ * (within `windowMs` of the newest item's timestamp).
+ */
+export function filterLatestBurst(items, windowMs = 10 * 60_000) {
+  if (!Array.isArray(items) || !items.length) return [];
+  let maxMs = -Infinity;
+  for (const it of items) {
+    const ms = Date.parse(it?.datetime);
+    if (Number.isFinite(ms) && ms > maxMs) maxMs = ms;
+  }
+  if (!Number.isFinite(maxMs)) return items.slice();
+  return items.filter((it) => {
+    const ms = Date.parse(it?.datetime);
+    return Number.isFinite(ms) && (maxMs - ms) <= windowMs;
+  });
+}
+
+/**
+ * Microsoft Planetary Computer Data API preview WebP URL for a Landsat Collection 2 L2 item.
+ */
+export function mpcLandsatPreviewUrl(itemId, size = 400) {
+  return `https://planetarycomputer.microsoft.com/api/data/v1/item/preview.webp?collection=landsat-c2-l2&item=${encodeURIComponent(itemId)}&assets=red&assets=green&assets=blue&color_formula=gamma+RGB+2.7,+saturation+1.5,+sigmoidal+RGB+15+0.55&nodata=0&width=${size}&height=${size}`;
+}
+
+/**
+ * Microsoft Planetary Computer TiTiler XYZ tile URL template for native 30 m/px Landsat C2 L2.
+ */
+export function mpcLandsatTileUrl(itemId) {
+  return `https://planetarycomputer.microsoft.com/api/data/v1/item/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.webp?collection=landsat-c2-l2&item=${encodeURIComponent(itemId)}&assets=red&assets=green&assets=blue&color_formula=gamma+RGB+2.7,+saturation+1.5,+sigmoidal+RGB+15+0.55&nodata=0`;
 }
 
 const STAC_PROVIDER_META = {
+  'mpc-s2': {
+    endpoint: 'https://planetarycomputer.microsoft.com/api/stac/v1/search',
+    sourceLabel: 'Planetary Computer',
+  },
   'earthsearch-s2': {
     endpoint: 'https://earth-search.aws.element84.com/v1/search',
     sourceLabel: 'Element84 EarthSearch',
@@ -169,20 +352,40 @@ export function normalizeStacItem(feature, providerKey) {
   if (![west, south, east, north].every(Number.isFinite)) return null;
   if (west >= east || south >= north) return null;
 
+  const props = feature.properties || {};
   let previewUrl = '';
-  if (providerKey === 'mpc-landsat') {
+  let thumbUrl = '';
+  let fullUrl = '';
+  let tileUrl = '';
+  let noDataPct = null;
+  let tileCode = '';
+
+  if (providerKey === 'mpc-s2') {
     if (!feature.id) return null;
-    previewUrl = mpcLandsatPreviewUrl(feature.id);
+    thumbUrl = mpcS2PreviewUrl(feature.id, 160);
+    previewUrl = mpcS2PreviewUrl(feature.id, 400);
+    fullUrl = mpcS2PreviewUrl(feature.id, 1024);
+    tileUrl = mpcS2TileUrl(feature.id);
+    const rawNd = props['s2:nodata_pixel_percentage'];
+    noDataPct = Number.isFinite(Number(rawNd)) ? Number(rawNd) : null;
+    tileCode = String(props['s2:mgrs_tile'] || (/_T([0-9]{2}[A-Z]{3})_/.exec(String(feature.id))?.[1]) || '');
+  } else if (providerKey === 'mpc-landsat') {
+    if (!feature.id) return null;
+    thumbUrl = mpcLandsatPreviewUrl(feature.id, 160);
+    previewUrl = mpcLandsatPreviewUrl(feature.id, 400);
+    fullUrl = mpcLandsatPreviewUrl(feature.id, 1024);
+    tileUrl = mpcLandsatTileUrl(feature.id);
   } else {
     previewUrl = feature.assets?.thumbnail?.href || feature.assets?.quicklook?.href || '';
     previewUrl = previewUrl.replace(
       /^https:\/\/datahub\.creodias\.eu\/odata\/v1\/Assets\(/i,
       'https://zipper.creodias.eu/odata/v1/Assets(',
     );
+    thumbUrl = previewUrl;
+    fullUrl = previewUrl;
   }
   if (!/^https:\/\//i.test(previewUrl)) return null;
 
-  const props = feature.properties || {};
   const rawCloud = props['eo:cloud_cover'];
   const cloudCover = Number.isFinite(Number(rawCloud)) ? Number(rawCloud) : null;
 
@@ -191,11 +394,15 @@ export function normalizeStacItem(feature, providerKey) {
     datetime: String(props.datetime || ''),
     platform: String(props.platform || ''),
     cloudCover,
+    noDataPct,
+    tileCode,
     bbox: [west, south, east, north],
     centerLon: Number(((west + east) / 2).toFixed(2)),
     centerLat: Number(((south + north) / 2).toFixed(2)),
+    thumbUrl,
     previewUrl,
-    fullUrl: previewUrl,
+    fullUrl,
+    tileUrl,
     sourceLabel: STAC_PROVIDER_META[providerKey]?.sourceLabel || providerKey,
   };
 }
@@ -220,6 +427,7 @@ export const IMAGERY_SPECS = [
     ext: 'png',
     maxLevel: 7,
     rectangle: [-81.3, -156.2, 81.3, 6.2],
+    globeRect: [-156.2, -81.3, 6.2, 81.3],
     cadence: '~10 min',
     attribution: 'NOAA NESDIS / NASA GIBS',
     description: 'Latest full-disk GeoColor weather imagery over the Americas and Atlantic.',
@@ -238,6 +446,7 @@ export const IMAGERY_SPECS = [
     ext: 'png',
     maxLevel: 7,
     rectangle: [-81.3, 143.0, 81.3, -55.0],
+    globeRect: [143.0, -81.3, -55.0, 81.3],
     cadence: '~10 min',
     attribution: 'NOAA NESDIS / NASA GIBS',
     description: 'Latest full-disk GeoColor weather imagery over the Pacific and Western Americas.',
@@ -300,6 +509,7 @@ export const IMAGERY_SPECS = [
     norads: [41836, 40267],
     pattern: '^HIMAWARI[- ]?[89]\\b',
     wmsBbox: [-60, 80, 60, 200],
+    globeRect: [80.0, -60.0, -160.0, 60.0],
     variants: [
       {
         id: 'vis',
@@ -422,13 +632,17 @@ export const IMAGERY_SPECS = [
     kind: 'stac',
     norads: [40697],
     pattern: '^SENTINEL-2A\\b',
-    stacProvider: 'earthsearch-s2',
+    stacProvider: 'mpc-s2',
     collection: 'sentinel-2-l2a',
-    platform: 'sentinel-2a',
-    maxCloud: 35,
+    platform: 'Sentinel-2A',
+    fetchAllLatestTimestamp: true,
+    supportsMosaic: true,
+    mosaicMinZoom: 9,
+    tileMaxLevel: 15,
+    nativeResLabel: '10 m/px zoomable on globe',
     cadence: 'Latest scenes',
-    attribution: 'ESA Copernicus / Element84 EarthSearch',
-    description: 'Most recent Sentinel-2A 10 m multispectral optical scene captures.',
+    attribution: 'ESA Copernicus / Planetary Computer',
+    description: 'All tiles from the latest Sentinel-2A 10 m multispectral capture.',
   },
   {
     id: 'sentinel-2b',
@@ -438,13 +652,17 @@ export const IMAGERY_SPECS = [
     kind: 'stac',
     norads: [42063],
     pattern: '^SENTINEL-2B\\b',
-    stacProvider: 'earthsearch-s2',
+    stacProvider: 'mpc-s2',
     collection: 'sentinel-2-l2a',
-    platform: 'sentinel-2b',
-    maxCloud: 35,
+    platform: 'Sentinel-2B',
+    fetchAllLatestTimestamp: true,
+    supportsMosaic: true,
+    mosaicMinZoom: 9,
+    tileMaxLevel: 15,
+    nativeResLabel: '10 m/px zoomable on globe',
     cadence: 'Latest scenes',
-    attribution: 'ESA Copernicus / Element84 EarthSearch',
-    description: 'Most recent Sentinel-2B 10 m multispectral optical scene captures.',
+    attribution: 'ESA Copernicus / Planetary Computer',
+    description: 'All tiles from the latest Sentinel-2B 10 m multispectral capture.',
   },
   {
     id: 'sentinel-2c',
@@ -454,13 +672,17 @@ export const IMAGERY_SPECS = [
     kind: 'stac',
     norads: [60989],
     pattern: '^SENTINEL-2([C-Z])?\\b',
-    stacProvider: 'earthsearch-s2',
+    stacProvider: 'mpc-s2',
     collection: 'sentinel-2-l2a',
-    platform: 'sentinel-2c',
-    maxCloud: 35,
+    platform: 'Sentinel-2C',
+    fetchAllLatestTimestamp: true,
+    supportsMosaic: true,
+    mosaicMinZoom: 9,
+    tileMaxLevel: 15,
+    nativeResLabel: '10 m/px zoomable on globe',
     cadence: 'Latest scenes',
-    attribution: 'ESA Copernicus / Element84 EarthSearch',
-    description: 'Most recent Sentinel-2C 10 m multispectral optical scene captures.',
+    attribution: 'ESA Copernicus / Planetary Computer',
+    description: 'All tiles from the latest Sentinel-2C 10 m multispectral capture.',
   },
   {
     id: 'landsat-9',
@@ -474,6 +696,8 @@ export const IMAGERY_SPECS = [
     collection: 'landsat-c2-l2',
     platform: 'landsat-9',
     maxCloud: 35,
+    tileMaxLevel: 13,
+    nativeResLabel: '30 m/px zoomable on globe',
     cadence: 'Latest scenes',
     attribution: 'USGS / NASA / Planetary Computer',
     description: 'Most recent Landsat 9 Collection 2 Level-2 true-color scene captures.',
@@ -490,6 +714,8 @@ export const IMAGERY_SPECS = [
     collection: 'landsat-c2-l2',
     platform: 'landsat-8',
     maxCloud: 35,
+    tileMaxLevel: 13,
+    nativeResLabel: '30 m/px zoomable on globe',
     cadence: 'Latest scenes',
     attribution: 'USGS / NASA / Planetary Computer',
     description: 'Most recent Landsat 8 Collection 2 Level-2 true-color scene captures.',
@@ -505,6 +731,7 @@ export const IMAGERY_SPECS = [
     stacProvider: 'cdse-s1',
     collection: 'sentinel-1-grd',
     platform: 'sentinel-1c',
+    fetchLatestBurst: true,
     cadence: 'Latest SAR',
     attribution: 'ESA Copernicus Data Space',
     description: 'Most recent Sentinel-1C all-weather C-band synthetic aperture radar captures.',
@@ -520,6 +747,7 @@ export const IMAGERY_SPECS = [
     stacProvider: 'cdse-s1',
     collection: 'sentinel-1-grd',
     platform: 'sentinel-1d',
+    fetchLatestBurst: true,
     cadence: 'Latest SAR',
     attribution: 'ESA Copernicus Data Space',
     description: 'Most recent Sentinel-1D all-weather C-band synthetic aperture radar captures.',
@@ -535,6 +763,7 @@ export const IMAGERY_SPECS = [
     stacProvider: 'cdse-s1',
     collection: 'sentinel-1-grd',
     platform: 'sentinel-1a',
+    fetchLatestBurst: true,
     cadence: 'Latest SAR',
     attribution: 'ESA Copernicus Data Space',
     description: 'Most recent Sentinel-1A all-weather C-band synthetic aperture radar captures.',
@@ -550,6 +779,7 @@ export const IMAGERY_SPECS = [
     stacProvider: 'cdse-s3',
     collection: 'sentinel-3-olci-1-efr-nrt',
     platform: 'sentinel-3a',
+    fetchLatestBurst: true,
     globeOverlay: {
       type: 'eumetsat-wms',
       layer: 'copernicus:daily_sentinel3ab_olci_l1_rgb_fulres',
@@ -571,6 +801,7 @@ export const IMAGERY_SPECS = [
     stacProvider: 'cdse-s3',
     collection: 'sentinel-3-olci-1-efr-nrt',
     platform: 'sentinel-3b',
+    fetchLatestBurst: true,
     globeOverlay: {
       type: 'eumetsat-wms',
       layer: 'copernicus:daily_sentinel3ab_olci_l1_rgb_fulres',
