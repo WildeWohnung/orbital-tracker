@@ -3,6 +3,8 @@ import {
   IMAGERY_SPECS,
   IMAGERY_CATALOG,
   resolveImagerySpec,
+  defaultGeoVariantIndex,
+  lonLatBboxToMercator3857,
   utcDateString,
   defaultGibsDate,
   formatRelativeAge,
@@ -22,6 +24,10 @@ import {
   computeOverviewCanvasSize,
   projectBboxToCanvasRect,
   withCacheBust,
+  parseRealEarthTimestamp,
+  realEarthTimesUrl,
+  realEarthTileUrl,
+  realEarthPreviewUrl,
   unionBboxes,
   filterLatestBurst,
   stacGetSearchUrl,
@@ -410,5 +416,94 @@ describe('spatial pruning and overview canvas helpers', () => {
     expect(parsed.searchParams.get('datetime')).toBe('2026-12-01T13:12:41.025000Z');
     expect(JSON.parse(parsed.searchParams.get('query'))).toEqual({ platform: { eq: 'Sentinel-2C' } });
     expect(parsed.searchParams.get('fields')).toBe('-assets,+id');
+  });
+});
+
+describe('SSEC RealEarth live GEO helpers', () => {
+  it('parses YYYYMMDD.HHMMSS tokens into date/time parts and UTC ISO strings', () => {
+    expect(parseRealEarthTimestamp('20261202.131021')).toEqual({
+      token: '20261202.131021',
+      datePart: '20261202',
+      timePart: '131021',
+      iso: '2026-12-02T13:10:21Z',
+    });
+    expect(parseRealEarthTimestamp('2026-12-02')).toBeNull();
+    expect(parseRealEarthTimestamp('20261399.999999')).toBeNull();
+    expect(parseRealEarthTimestamp(null)).toBeNull();
+  });
+
+  it('builds RealEarth times, XYZ tile, and preview URLs', () => {
+    expect(realEarthTimesUrl('G19-ABI-FD-geo-color'))
+      .toBe('https://realearth.ssec.wisc.edu/api/times?products=G19-ABI-FD-geo-color');
+    const ts = parseRealEarthTimestamp('20261202.131021');
+    expect(realEarthTileUrl('G19-ABI-FD-geo-color', ts))
+      .toBe('https://realearth.ssec.wisc.edu/tiles/G19-ABI-FD-geo-color/20261202/131021/{z}/{x}/{y}.png');
+    expect(realEarthTileUrl('G19-ABI-FD-geo-color'))
+      .toBe('https://realearth.ssec.wisc.edu/tiles/G19-ABI-FD-geo-color/{z}/{x}/{y}.png');
+    expect(realEarthPreviewUrl('HIMAWARI-B03', 0, 140, 2, 600, 600))
+      .toBe('https://realearth.ssec.wisc.edu/api/image?products=HIMAWARI-B03&center=0,140&zoom=2&width=600&height=600');
+  });
+
+  it('configures RealEarth live products on GOES-East, GOES-West, and Himawari', () => {
+    const byId = (id) => IMAGERY_SPECS.find((s) => s.id === id);
+    expect(byId('goes-east')?.realEarthProduct).toBe('G19-ABI-FD-geo-color');
+    expect(byId('goes-west')?.realEarthProduct).toBe('G18-ABI-FD-geo-color');
+    expect(byId('himawari')?.variants?.map((v) => v.realEarthProduct)).toEqual([
+      'HIMAWARI-true-color',
+      'HIMAWARI-B13',
+      'HIMAWARI-B03',
+    ]);
+  });
+});
+
+describe('Meteosat EPSG:3857 and day/night variant helpers', () => {
+  it('converts EPSG:4326 bboxes into WebMercator EPSG:3857 meters with clamping', () => {
+    const m = lonLatBboxToMercator3857([-72, -72, 72, 72]);
+    expect(m[0]).toBe(-8015003);
+    expect(m[2]).toBe(8015003);
+    expect(m[1]).toBe(-11753185);
+    expect(m[3]).toBe(11753185);
+
+    const clamped = lonLatBboxToMercator3857([-90, -180, 90, 180]);
+    expect(clamped[0]).toBe(-20037508);
+    expect(clamped[2]).toBe(20037508);
+    expect(clamped[1]).toBeLessThan(0);
+    expect(clamped[3]).toBeGreaterThan(0);
+  });
+
+  it('builds EUMETSAT WMS 1.1.1 EPSG:3857 preview URLs with optional time', () => {
+    const plain = eumetsatWmsPreviewUrl('msg_iodc:rgb_naturalenhncd', [-72, -30, 72, 115], 640, 640);
+    expect(plain).toContain('version=1.1.1');
+    expect(plain).toContain('srs=EPSG:3857');
+    expect(plain).not.toContain('&time=');
+
+    const timed = eumetsatWmsPreviewUrl('mtg_fd:rgb_geocolour', [-72, -72, 72, 72], 640, 640, '2026-12-02T13:30:00Z');
+    expect(timed).toContain('&time=2026-12-02T13%3A30%3A00Z');
+  });
+
+  it('picks Clean IR at local night and daytime True Color / Natural RGB during local day', () => {
+    const byId = (id) => IMAGERY_SPECS.find((s) => s.id === id);
+    const him = byId('himawari');
+    const mtg = byId('meteosat-mtg');
+    const msg0 = byId('meteosat-msg-0');
+    const iodc = byId('meteosat-iodc');
+
+    // 14:00 UTC -> ~23:20 solar at 140°E (Himawari night -> Clean IR index 1)
+    expect(defaultGeoVariantIndex(him, Date.UTC(2026, 11, 2, 14, 0, 0))).toBe(1);
+    // 03:00 UTC -> ~12:20 solar at 140°E (Himawari day -> True Color index 0)
+    expect(defaultGeoVariantIndex(him, Date.UTC(2026, 11, 2, 3, 0, 0))).toBe(0);
+
+    // 11:30 UTC -> afternoon at 0°E and 45.5°E (Meteosat-11/9 Natural RGB index 0)
+    expect(defaultGeoVariantIndex(msg0, Date.UTC(2026, 11, 2, 11, 30, 0))).toBe(0);
+    expect(defaultGeoVariantIndex(iodc, Date.UTC(2026, 11, 2, 11, 30, 0))).toBe(0);
+    // 22:00 UTC -> night at 0°E and 45.5°E (Meteosat-11/9 IR 10.8μm index 1)
+    expect(defaultGeoVariantIndex(msg0, Date.UTC(2026, 11, 2, 22, 0, 0))).toBe(1);
+    expect(defaultGeoVariantIndex(iodc, Date.UTC(2026, 11, 2, 22, 0, 0))).toBe(1);
+
+    // Meteosat-12 GeoColor supports both day and night, so always defaults to 0
+    expect(defaultGeoVariantIndex(mtg, Date.UTC(2026, 11, 2, 22, 0, 0))).toBe(0);
+    expect(byId('meteosat-mtg')?.globeRect).toBeDefined();
+    expect(byId('meteosat-msg-0')?.globeRect).toBeDefined();
+    expect(byId('meteosat-iodc')?.globeRect).toBeDefined();
   });
 });

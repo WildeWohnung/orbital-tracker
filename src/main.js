@@ -5,7 +5,7 @@ import {
   Cartesian3, PointPrimitiveCollection, JulianDate,
   ScreenSpaceEventHandler, ScreenSpaceEventType, Moon, defined,
   PolylineCollection, DistanceDisplayCondition, Quaternion,
-  CallbackProperty, LabelCollection,
+  CallbackProperty, LabelCollection, TrackingReferenceFrame,
 } from 'cesium';
 import 'cesium/Build/Cesium/Widgets/widgets.css';
 import * as satellite from 'satellite.js';
@@ -15,7 +15,7 @@ import { SatSwarm } from './swarm.js';
 import { initMoonView } from './moon.js';
 import { initSystemView } from './solarsystem.js';
 import { writeHash, readHash } from './deeplink.js';
-import { flySeconds } from './motion.js';
+import { initCameraController } from './camera.js';
 import { CAT_COLORS, CAT_SIZE, SELECT_COLOR } from './palette.js';
 import { modelFor, orientationFor } from './models.js';
 import { initShowpieces } from './showpieces.js';
@@ -50,9 +50,6 @@ initRecovery();    // count failures; recover from a lost graphics context (reco
 
 const initialEarth = createInitialEarthLayer();
 
-// How close the camera may get to the globe when not inspecting a satellite.
-const MIN_ZOOM_GROUND_M = 80;
-
 const viewer = new Viewer('cesiumContainer', {
   baseLayer: initialEarth.baseLayer,
   terrainProvider: new EllipsoidTerrainProvider(),
@@ -65,9 +62,12 @@ watchViewer(viewer, 'earth');
 
 viewer.scene.moon = new Moon();
 viewer.scene.globe.enableLighting = true;
-viewer.scene.screenSpaceCameraController.minimumZoomDistance = MIN_ZOOM_GROUND_M;
 viewer.clock.shouldAnimate = true;
 viewer.clock.multiplier = 1;
+const cam = initCameraController({
+  viewer,
+  onReleaseFollow: () => syncFollowUiOff(),
+});
 const earthModel = initEarthModel({
   viewer,
   initialBaseLayer: initialEarth.baseLayer,
@@ -89,7 +89,7 @@ function returnToEarthView() {
   clearSelection();
   $('infopanel').hidden = true;
   viewer.resize();
-  viewer.camera.flyHome(1.0);
+  cam.flyHome(1.0);
 }
 const systemView = initSystemView(viewer, moonView, returnToEarthView);
 
@@ -115,7 +115,6 @@ let catalog = [];          // [{ name, l1, l2, norad, kind, meta, regime }] — 
 let swarm = null;          // SatSwarm, one point per catalog index
 let selected = null;       // { index, satrec, highlight }
 let following = false;
-let autoFollowHoldUntil = 0;   // suppress auto-follow during camera flights
 let autoFollowDisabled = false; // set when the user manually stops following
 let lastBuf = null;        // most recent worker position buffer (meters, ECF)
 const catVisible = Object.fromEntries(CATEGORIES.map((c) => [c, true]));
@@ -297,7 +296,10 @@ function applyCatalog(list) {
   // have decayed out of the catalog, in which case diffAndToast already said so).
   if (keepNorad != null) {
     const i = catalog.findIndex((c) => c.norad === keepNorad);
-    if (i >= 0) { selectByIndex(i); if (wasFollowing) engageFollow(); }
+    if (i >= 0) {
+      selectByIndex(i);
+      if (wasFollowing) engageFollow({ preserveView: true, smooth: false });
+    }
   }
 }
 
@@ -477,7 +479,11 @@ async function refreshCatalog({ patient = false } = {}) {
       // satellite's satrec (and its model's CallbackProperties, readout, orbit
       // ring) still close over the boot-time elements — rebuild the selection so
       // the one object rendered at per-frame precision isn't left drifting.
-      if (selected) { const wasF = following; selectByIndex(selected.index); if (wasF) engageFollow(); }
+      if (selected) {
+        const wasF = following;
+        selectByIndex(selected.index);
+        if (wasF) engageFollow({ preserveView: true, smooth: false });
+      }
       status(`${catalog.length.toLocaleString()} objects on orbit`);
       showDataDate();
       return;
@@ -546,6 +552,7 @@ function selectByIndex(index) {
     return pv;
   };
   const modelEntity = viewer.entities.add({
+    trackingReferenceFrame: TrackingReferenceFrame.ENU,
     position: new CallbackProperty((time, result) => {
       const pv = stateAt(time);
       if (!pv) return undefined;
@@ -582,7 +589,15 @@ function selectByIndex(index) {
   }
 }
 
+function syncFollowUiOff() {
+  following = false;
+  document.body.classList.remove('following');
+  $('info-track').classList.remove('active');
+  $('info-track').textContent = 'Follow this satellite';
+}
+
 function clearSelection() {
+  cam.stopTracking({ levelHorizon: false });
   if (!selected) return;
   payload.clear();
   imagery.clearPanel();
@@ -596,13 +611,8 @@ function clearSelection() {
   // space forever after the first deselect).
   if (selected.modelEntity) viewer.entities.remove(selected.modelEntity);
   if (selected.trackEntity) viewer.entities.remove(selected.trackEntity);
-  viewer.trackedEntity = undefined;
-  viewer.scene.screenSpaceCameraController.minimumZoomDistance = MIN_ZOOM_GROUND_M;
-  following = false;
   autoFollowDisabled = false;   // a fresh selection auto-follows normally again
-  document.body.classList.remove('following');
-  $('info-track').classList.remove('active');
-  $('info-track').textContent = 'Follow this satellite';
+  syncFollowUiOff();
   selected = null;
   // Only reached when a real selection was cleared (the guard above returns
   // early otherwise), so this never wipes a deep-link hash on a fresh boot.
@@ -691,9 +701,9 @@ viewer.clock.onTick.addEventListener((clock) => {
   // range, so a later zoom-in locks on again.
   const camDist = Cartesian3.distance(viewer.camera.positionWC, pos);
   if (autoFollowDisabled && camDist > MODEL_SWAP_M) autoFollowDisabled = false;
-  if (!following && !autoFollowDisabled && Date.now() > autoFollowHoldUntil
+  if (!following && !autoFollowDisabled && !cam.isAutoFollowHeld()
       && camDist < MODEL_SWAP_M * 0.85) {
-    engageFollow();
+    engageFollow({ preserveView: true, smooth: false });
   }
 
   const geo = satellite.eciToGeodetic(pv.position, gmst);
@@ -723,6 +733,16 @@ handler.setInputAction((click) => {
     closeAllDetailPanels();
   }
 }, ScreenSpaceEventType.LEFT_CLICK);
+
+handler.setInputAction((click) => {
+  const picked = viewer.scene.pick(click.position, PICK_PAD, PICK_PAD);
+  if (defined(picked) && typeof picked.id === 'number') {
+    selectByIndex(picked.id);
+    engageFollow({ smooth: true });
+  } else if (picked?.id && picked.id === selected?.modelEntity) {
+    engageFollow({ preserveView: true, smooth: false });
+  }
+}, ScreenSpaceEventType.LEFT_DOUBLE_CLICK);
 
 // ------------------------------------------------------------- info panel ----
 
@@ -778,25 +798,23 @@ $('info-close').addEventListener('click', () => {
 
 // Track the model entity itself, and let the camera get close enough to
 // actually see the spacecraft.
-function engageFollow() {
+function engageFollow({ preserveView = false, smooth = true } = {}) {
   if (!selected || following) return;
-  viewer.trackedEntity = selected.modelEntity;
-  viewer.scene.screenSpaceCameraController.minimumZoomDistance = 20;
   following = true;
   autoFollowDisabled = false;
   document.body.classList.add('following');   // mobile: collapse the panel off the centred sat
   $('info-track').classList.add('active');
   $('info-track').textContent = 'Stop following';
+  cam.followEntity(selected.modelEntity, {
+    satrec: selected.satrec,
+    preserveView,
+    smooth,
+  });
 }
 
-function releaseFollow() {
-  viewer.trackedEntity = undefined;
-  viewer.scene.screenSpaceCameraController.minimumZoomDistance = MIN_ZOOM_GROUND_M;
-  following = false;
+function releaseFollow({ levelHorizon = true } = {}) {
   autoFollowDisabled = true;   // don't let the per-tick auto-follow re-lock immediately
-  document.body.classList.remove('following');
-  $('info-track').classList.remove('active');
-  $('info-track').textContent = 'Follow this satellite';
+  cam.stopTracking({ levelHorizon });
 }
 
 $('info-track').addEventListener('click', () => {
@@ -807,12 +825,10 @@ $('info-track').addEventListener('click', () => {
 
 // ------------------------------------------------------ famous-craft close-ups ----
 // Select a satellite and fly straight into a tracked close-up of its 3D model —
-// the cinematic "see it up close" path (vs. the standoff fly-to).  Cesium
-// animates the camera to the tracked entity, so it works from anywhere.
+// the cinematic "see it up close" path (vs. the standoff fly-to).
 function inspectSat(i) {
   selectByIndex(i);
-  autoFollowHoldUntil = Date.now() + 6000;
-  engageFollow();
+  engageFollow({ smooth: true });
 }
 function inspectByNorad(norad, tries = 0) {
   const i = catalog.findIndex((c) => String(c.norad) === String(norad));
@@ -831,8 +847,9 @@ function inspectByNorad(norad, tries = 0) {
 // Showpieces (JWST, the Voyagers, SOHO…) live in src/showpieces.js: their own
 // entities at the Lagrange points / out in deep space, searchable and fly-to-able.
 // holdAutoFollow lets inspect() suppress the per-tick auto-follow during its flight.
-const holdAutoFollow = (ms) => { autoFollowHoldUntil = Date.now() + ms; };
-const showpieces = initShowpieces({ viewer, clearSelection, toast, holdAutoFollow });
+const holdAutoFollow = (ms) => cam.holdAutoFollow(ms);
+const disableAutoFollow = () => { autoFollowDisabled = true; };
+const showpieces = initShowpieces({ viewer, clearSelection, toast, holdAutoFollow, camera: cam });
 const { inspect: inspectShowpiece, leave: leaveShowpiece } = showpieces;
 
 // ---------------------------------------------------------------- legend ----
@@ -1198,6 +1215,8 @@ const conj = initConjunctions({
   getGen: () => catalogGen,
   selectByIndex,
   holdAutoFollow,
+  disableAutoFollow,
+  camera: cam,
 });
 
 // ------------------------------------------------------ ground station + sky ----
@@ -1213,6 +1232,7 @@ const groundStation = initStation({
   getGen: () => catalogGen,
   catVisible, catOf,
   selectByIndex, flyToSat, setRate, setLegendOpen, toast, holdAutoFollow,
+  camera: cam,
 });
 
 // --------------------------------------------- right-hand detail panels ----
@@ -1240,6 +1260,8 @@ const imagery = initImagery({
   flyToSat,
   setLegendOpen,
   holdAutoFollow,
+  disableAutoFollow,
+  camera: cam,
   openModal,
   closeModal,
   toast,
@@ -1253,9 +1275,11 @@ const gsNetwork = initGroundStations({
   getLastBuf: () => lastBuf,
   getGen: () => catalogGen,
   selectByIndex,
+  flyToSat,
   setRate,
   setLegendOpen,
   holdAutoFollow,
+  camera: cam,
   openPanel,
 });
 
@@ -1263,6 +1287,7 @@ const launches = initLaunches({
   viewer,
   setLegendOpen,
   holdAutoFollow,
+  camera: cam,
   openPanel,
 });
 
@@ -1287,7 +1312,7 @@ const tour = initTour({
   clearSelection: () => { clearSelection(); $('infopanel').hidden = true; },
   focusGroup: (id) => { if (groups.activeId() !== id) groups.setActive(id); },
   setCoverage: (on) => { const c = $('toggle-coverage'); if (c.checked !== on) c.click(); },
-  flyHome: () => { holdAutoFollow(2500); viewer.camera.flyHome(1.5); },
+  flyHome: () => cam.flyHome(1.5),
   // a famous geostationary bird if one is up today (GOES weather), else any GEO payload
   findGeo: () => (catalog.find((s) => s.name.startsWith('GOES') && s.regime === 'GEO')
     || catalog.find((s) => s.regime === 'GEO' && isActiveSat(s)))?.norad,
@@ -1334,13 +1359,10 @@ catalogUI.addEventListener('click', (e) => { if (e.target === catalogUI) closeMo
 // Fly the camera out to frame a satellite from a comfortable standoff (without
 // locking on — auto-follow is held off so the flight isn't yanked short).
 function flyToSat(i) {
-  const pos = currentPosition(satellite.twoline2satrec(catalog[i].l1, catalog[i].l2));
-  if (!pos) return;
-  const range = Math.max(Cartesian3.magnitude(pos) * 0.12, 1.2e6);
-  const dest = Cartesian3.multiplyByScalar(
-    Cartesian3.normalize(pos, new Cartesian3()), Cartesian3.magnitude(pos) + range, new Cartesian3());
-  autoFollowHoldUntil = Date.now() + 3000;
-  viewer.camera.flyTo({ destination: dest, duration: flySeconds(1.4) });
+  const sat = catalog[i];
+  if (!sat) return;
+  const satrec = selected?.index === i ? selected.satrec : satellite.twoline2satrec(sat.l1, sat.l2);
+  cam.flyToSatellite(satrec);
 }
 
 // Navigate to a view described by a deep-link state object — shared by the
@@ -1500,7 +1522,7 @@ searchBox.addEventListener('input', () => {
   for (const i of hits) {
     // (the number stays alone in .rid; what a non-satellite is goes beside the name)
     const what = isActiveSat(catalog[i]) ? '' : ` <span class="rkind">${KIND_LABEL[catalog[i].kind] ?? ''}</span>`;
-    addOption(`<span>${esc(catalog[i].name)}${what}</span><span class="rid">${catalog[i].norad}</span>`, () => selectByIndex(i));
+    addOption(`<span>${esc(catalog[i].name)}${what}</span><span class="rid">${catalog[i].norad}</span>`, () => { selectByIndex(i); flyToSat(i); });
   }
   const has = options.length > 0;
   resultsEl.hidden = !has;
@@ -1554,6 +1576,7 @@ const clip = initClip({
 
 window.__orbital = {
   viewer,
+  camera: cam,
   moonView,
   systemView,
   selectByIndex,

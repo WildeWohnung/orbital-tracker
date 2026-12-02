@@ -15,7 +15,7 @@ import { commonsImageUrl, commonsPageUrl } from './about-format.js';
 import { computeLaunchAzimuth, buildLaunchCorridorArc } from './launch-azimuth.js';
 import { isCoarseTbdLaunch, isPastLaunch, formatLaunchTag, formatLaunchBanner } from './launch-time.js';
 
-export function initLaunches({ viewer, setLegendOpen, holdAutoFollow, openPanel }) {
+export function initLaunches({ viewer, setLegendOpen, holdAutoFollow, camera, openPanel }) {
   const $ = (id) => document.getElementById(id);
 
   const sitePoints = viewer.scene.primitives.add(new PointPrimitiveCollection());
@@ -304,11 +304,13 @@ export function initLaunches({ viewer, setLegendOpen, holdAutoFollow, openPanel 
     renderLists();
 
     if (fly) {
-      holdAutoFollow(3000);
-      viewer.camera.flyTo({
-        destination: Cartesian3.fromDegrees(site.lon, site.lat, 4.2e6),
-        duration: flySeconds(1.4),
-      });
+      const destination = Cartesian3.fromDegrees(site.lon, site.lat, 4.2e6);
+      if (camera) {
+        camera.flyTo({ destination, duration: 1.4 });
+      } else {
+        holdAutoFollow(3000);
+        viewer.camera.flyTo({ destination, duration: flySeconds(1.4) });
+      }
     }
   }
 
@@ -379,11 +381,13 @@ export function initLaunches({ viewer, setLegendOpen, holdAutoFollow, openPanel 
     renderLists();
 
     if (fly) {
-      holdAutoFollow(3000);
-      viewer.camera.flyTo({
-        destination: Cartesian3.fromDegrees(lon, lat, 4.2e6),
-        duration: flySeconds(1.4),
-      });
+      const destination = Cartesian3.fromDegrees(lon, lat, 4.2e6);
+      if (camera) {
+        camera.flyTo({ destination, duration: 1.4 });
+      } else {
+        holdAutoFollow(3000);
+        viewer.camera.flyTo({ destination, duration: flySeconds(1.4) });
+      }
     }
   }
 

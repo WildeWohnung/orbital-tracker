@@ -20,7 +20,7 @@ const MAX_LINK_LINES = 40;
 
 export function initGroundStations({
   viewer, getCatalog, getLastBuf, getGen,
-  selectByIndex, setRate, setLegendOpen, holdAutoFollow, openPanel,
+  selectByIndex, flyToSat, setRate, setLegendOpen, holdAutoFollow, camera, openPanel,
 }) {
   const $ = (id) => document.getElementById(id);
 
@@ -198,7 +198,10 @@ export function initGroundStations({
       btn.className = 'conj-row';
       btn.innerHTML = `<div class="conj-main"><span class="cnames">${esc(c.sat.name)}</span><span class="ckm">${c.el.toFixed(0)}° el</span></div>`
         + `<div class="conj-sub">Az ${c.az.toFixed(0)}° · ${Math.round(c.rangeKm).toLocaleString()} km · ${c.sat.regime}</div>`;
-      btn.addEventListener('click', () => selectByIndex(c.index));
+      btn.addEventListener('click', () => {
+        selectByIndex(c.index);
+        flyToSat?.(c.index);
+      });
       listEl.appendChild(btn);
     }
   }
@@ -283,6 +286,7 @@ export function initGroundStations({
         viewer.clock.currentTime = JulianDate.fromDate(new Date(p.peakMs));
         setRate(0);
         selectByIndex(p.i);
+        flyToSat?.(p.i);
         setLegendOpen(false);
       });
       listEl.appendChild(row);
@@ -335,11 +339,13 @@ export function initGroundStations({
     renderStationList();
 
     if (fly) {
-      holdAutoFollow(3000);
-      viewer.camera.flyTo({
-        destination: Cartesian3.fromDegrees(st.lon, st.lat, 5.5e6),
-        duration: flySeconds(1.4),
-      });
+      const destination = Cartesian3.fromDegrees(st.lon, st.lat, 5.5e6);
+      if (camera) {
+        camera.flyTo({ destination, duration: 1.4 });
+      } else {
+        holdAutoFollow(3000);
+        viewer.camera.flyTo({ destination, duration: flySeconds(1.4) });
+      }
     }
   }
 

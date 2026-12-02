@@ -28,7 +28,7 @@ export function initStation({
   viewer, stationPoints, stationLabels,
   getCatalog, getSelected, getLastBuf, getGen,
   catVisible, catOf,
-  selectByIndex, flyToSat, setRate, setLegendOpen, toast, holdAutoFollow,
+  selectByIndex, flyToSat, setRate, setLegendOpen, toast, holdAutoFollow, camera,
 }) {
   const $ = (id) => document.getElementById(id);
 
@@ -454,11 +454,13 @@ export function initStation({
         setLegendOpen(false);                     // the drawer covers the globe on mobile
         placeStation(coords.latitude, coords.longitude);
         // The visitor didn't pick the spot, so fly there to show it.
-        holdAutoFollow(3000);
-        viewer.camera.flyTo({
-          destination: Cartesian3.fromDegrees(coords.longitude, coords.latitude, 7.5e6),
-          duration: flySeconds(1.6),
-        });
+        const destination = Cartesian3.fromDegrees(coords.longitude, coords.latitude, 7.5e6);
+        if (camera) {
+          camera.flyTo({ destination, duration: 1.6 });
+        } else {
+          holdAutoFollow(3000);
+          viewer.camera.flyTo({ destination, duration: flySeconds(1.6) });
+        }
       },
       () => {
         $('pass-geoloc').classList.remove('active');

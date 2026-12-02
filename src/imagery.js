@@ -13,14 +13,22 @@ import {
   Credit,
   Color,
   Cartesian3,
+  Cartographic,
   JulianDate,
 } from 'cesium';
 import * as satellite from 'satellite.js';
 import { esc } from './esc.js';
 import { bboxDimensionsKm } from './map-scale-math.js';
 import {
+  computePaddedFlyBbox,
+  geoTargetLonLat,
+  shouldFlyToGeoOverlay,
+  GEO_OVERLAY_ALT_M,
+} from './camera-math.js';
+import {
   IMAGERY_CATALOG,
   resolveImagerySpec,
+  defaultGeoVariantIndex,
   utcDateString,
   defaultGibsDate,
   formatRelativeAge,
@@ -32,6 +40,10 @@ import {
   eumetsatWmsPreviewUrl,
   noaaStarFullDiskUrl,
   withCacheBust,
+  parseRealEarthTimestamp,
+  realEarthTimesUrl,
+  realEarthTileUrl,
+  realEarthPreviewUrl,
   mpcMosaicTileUrl,
   bboxIntersectsAny,
   computeOverviewCanvasSize,
@@ -44,6 +56,7 @@ import {
 } from './imagery-sources.js';
 
 const CACHE_TTL_MS = 10 * 60_000;
+const LIVE_TIME_CACHE_TTL_MS = 2 * 60_000;
 
 const HIRES_BLOCKED_PANEL_MSG =
   '⚠ High-res zoom tiles from planetarycomputer.microsoft.com appear blocked (e.g. Firefox Enhanced Tracking Protection or a privacy/ad blocker). Showing overview imagery instead — allow planetarycomputer.microsoft.com or turn off Enhanced Tracking Protection for this site to sharpen resolution when zooming in.';
@@ -69,6 +82,8 @@ export function initImagery({
   flyToSat,
   setLegendOpen,
   holdAutoFollow,
+  disableAutoFollow,
+  camera,
   openModal,
   closeModal,
   toast,
@@ -83,7 +98,10 @@ export function initImagery({
   const mosaicCache = new Map();
   const headAgeCache = new Map();
   const gibsTimeCache = new Map();
+  const realEarthTimeCache = new Map();
+  const realEarthInflight = new Map();
   let eumetsatTimesCache = null;
+  let eumetsatCapInflight = null;
 
   // Panel selection state
   let panelToken = 0;
@@ -155,10 +173,25 @@ export function initImagery({
     if (spec.kind === 'eumetsat-wms') {
       const v = currentVariant(spec, state.variantIdx);
       const dim = large ? 1200 : 640;
-      return withCacheBust(eumetsatWmsPreviewUrl(v.layer, spec.bbox, dim, dim), cacheBust);
+      const timeIso = state.captureIso || eumetsatTimesCache?.map?.[v.layer] || '';
+      const url = eumetsatWmsPreviewUrl(v.layer, spec.bbox, dim, dim, timeIso);
+      return (!timeIso && cacheBust) ? withCacheBust(url, cacheBust) : url;
     }
     if (spec.kind === 'gibs-geo') {
       const v = currentVariant(spec, state.variantIdx);
+      if (v?.realEarthProduct) {
+        return withCacheBust(
+          realEarthPreviewUrl(
+            v.realEarthProduct,
+            spec.previewCenter?.[0] ?? 0,
+            spec.previewCenter?.[1] ?? 140,
+            large ? 3 : 2,
+            large ? 1024 : 512,
+            large ? 1024 : 512,
+          ),
+          cacheBust,
+        );
+      }
       const dim = large ? 1024 : 600;
       return withCacheBust(gibsWmsPreviewUrl(v.layer, 'default', spec.wmsBbox, dim, dim, v.wmsFormat || 'image/png'), cacheBust);
     }
@@ -191,6 +224,17 @@ export function initImagery({
     return '';
   }
 
+  function fallbackPreviewUrlForSpec(spec, state, size = 'panel') {
+    if (spec?.kind === 'gibs-geo') {
+      const v = currentVariant(spec, state.variantIdx);
+      if (v?.realEarthProduct && v.layer && spec.wmsBbox) {
+        const dim = size === 'modal' ? 1024 : 600;
+        return withCacheBust(gibsWmsPreviewUrl(v.layer, 'default', spec.wmsBbox, dim, dim, v.wmsFormat || 'image/png'), cacheBust);
+      }
+    }
+    return '';
+  }
+
   function overlayKeyFor(spec, opts = {}) {
     if (spec.kind === 'stac' && opts.mosaicAll) return `${spec.id}:mosaic:${opts.scenes?.[0]?.datetime || ''}`;
     if (spec.kind === 'stac' && opts.scene) return `${spec.id}:scene:${opts.scene.id}`;
@@ -212,7 +256,7 @@ export function initImagery({
 
   async function fetchNoaaFreshness(url, force = false) {
     const cached = headAgeCache.get(url);
-    if (!force && cached && Date.now() - cached.ts < CACHE_TTL_MS) return cached.lastModifiedMs;
+    if (!force && cached && Date.now() - cached.ts < LIVE_TIME_CACHE_TTL_MS) return cached.lastModifiedMs;
     try {
       const res = await fetch(url, { method: 'HEAD', credentials: 'omit', signal: AbortSignal.timeout(8000) });
       if (!res.ok) return null;
@@ -229,7 +273,7 @@ export function initImagery({
   async function fetchGibsActualTime(layer, matrixSet, ext, dateStr = 'default', force = false) {
     const key = `${layer}:${dateStr}:${matrixSet}`;
     const cached = gibsTimeCache.get(key);
-    if (!force && cached && Date.now() - cached.ts < CACHE_TTL_MS) return cached.iso;
+    if (!force && cached && Date.now() - cached.ts < LIVE_TIME_CACHE_TTL_MS) return cached.iso;
     try {
       const base = `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${encodeURIComponent(layer)}/default/${encodeURIComponent(dateStr)}/${encodeURIComponent(matrixSet)}/0/0/0.${ext}`;
       const url = force ? withCacheBust(base, Date.now()) : base;
@@ -244,22 +288,70 @@ export function initImagery({
     }
   }
 
+  async function fetchRealEarthLatestTime(product, force = false) {
+    if (!product) return null;
+    const cached = realEarthTimeCache.get(product);
+    if (!force && cached && Date.now() - cached.ts < LIVE_TIME_CACHE_TTL_MS) return cached.parsed;
+    if (!force && realEarthInflight.has(product)) return realEarthInflight.get(product);
+    const p = (async () => {
+      try {
+        const url = withCacheBust(realEarthTimesUrl(product), force ? Date.now() : 0);
+        const res = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(6000) });
+        if (!res.ok) return null;
+        const data = await res.json();
+        const list = data?.[product];
+        if (!Array.isArray(list) || !list.length) return null;
+        let parsed = null;
+        for (let i = list.length - 1; i >= 0; i--) {
+          parsed = parseRealEarthTimestamp(list[i]);
+          if (parsed) break;
+        }
+        if (!parsed) return null;
+        realEarthTimeCache.set(product, { ts: Date.now(), parsed });
+        return parsed;
+      } catch {
+        return null;
+      } finally {
+        realEarthInflight.delete(product);
+      }
+    })();
+    realEarthInflight.set(product, p);
+    return p;
+  }
+
   async function fetchEumetsatLayerTime(layer, force = false) {
-    if (!force && eumetsatTimesCache && Date.now() - eumetsatTimesCache.ts < CACHE_TTL_MS) {
+    if (!force && eumetsatTimesCache && Date.now() - eumetsatTimesCache.ts < LIVE_TIME_CACHE_TTL_MS) {
       return eumetsatTimesCache.map[layer] || null;
     }
-    try {
-      const base = 'https://view.eumetsat.int/geoserver/wms?service=WMS&request=GetCapabilities';
-      const url = force ? withCacheBust(base, Date.now()) : base;
-      const res = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(8000) });
-      if (!res.ok) return null;
-      const xml = await res.text();
-      const map = parseEumetsatLayerTimes(xml);
-      eumetsatTimesCache = { ts: Date.now(), map };
-      return map[layer] || null;
-    } catch {
-      return null;
+    if (!force && eumetsatCapInflight) {
+      const map = await eumetsatCapInflight;
+      return map?.[layer] || null;
     }
+    // Never append &_t= to GetCapabilities: EUMETSAT's edge cache answers in ~280 ms,
+    // whereas cache-busted origin hits take >9 s and time out. Use fetch `cache: 'no-cache'`
+    // when force-refreshing instead.
+    const url = 'https://view.eumetsat.int/geoserver/wms?service=WMS&request=GetCapabilities';
+    const capPromise = (async () => {
+      try {
+        const res = await fetch(url, {
+          credentials: 'omit',
+          cache: force ? 'no-cache' : 'default',
+          signal: AbortSignal.timeout(10_000),
+        });
+        if (!res.ok) return null;
+        const xml = await res.text();
+        const map = parseEumetsatLayerTimes(xml);
+        eumetsatTimesCache = { ts: Date.now(), map };
+        return map;
+      } catch {
+        return null;
+      } finally {
+        if (eumetsatCapInflight === capPromise) eumetsatCapInflight = null;
+      }
+    })();
+    eumetsatCapInflight = capPromise;
+    const map = await capPromise;
+    return map?.[layer] || null;
   }
 
   async function resolveLiveTimestamp(spec, { variantIdx = 0, dateMode = 'default', force = false } = {}) {
@@ -270,7 +362,12 @@ export function initImagery({
     }
     if (spec.kind === 'gibs-geo') {
       const v = currentVariant(spec, variantIdx);
-      return v ? fetchGibsActualTime(v.layer, v.matrixSet, v.ext, 'default', force) : null;
+      if (!v) return null;
+      if (v.realEarthProduct) {
+        const reTime = await fetchRealEarthLatestTime(v.realEarthProduct, force);
+        if (reTime) return reTime.iso;
+      }
+      return fetchGibsActualTime(v.layer, v.matrixSet, v.ext, 'default', force);
     }
     if (spec.kind === 'eumetsat-wms') {
       const v = currentVariant(spec, variantIdx);
@@ -459,6 +556,19 @@ export function initImagery({
     }
   }
 
+  function syncPanelOverlayButtons() {
+    const box = $('info-imagery');
+    if (!box || !activeSpec) return false;
+    const btns = box.querySelectorAll('[data-overlay-key]');
+    if (!btns.length) return false;
+    for (const btn of btns) {
+      const active = isOverlayActive(btn.dataset.overlayKey);
+      btn.classList.toggle('active', active);
+      btn.textContent = active ? btn.dataset.removeLabel : btn.dataset.drapeLabel;
+    }
+    return true;
+  }
+
   function clearGlobeOverlay() {
     overlayToken++;
     if (activeOverlay?.removeErrorListener) {
@@ -474,7 +584,7 @@ export function initImagery({
     activeOverlay = null;
     updateHud();
     syncBrowserActiveButtons();
-    if (activeSpec) renderPanel();
+    if (activeSpec && !syncPanelOverlayButtons()) renderPanel();
   }
 
   /**
@@ -615,6 +725,8 @@ export function initImagery({
     const scene = opts.scene || null;
     const mosaicAll = !!opts.mosaicAll;
     const scenes = Array.isArray(opts.scenes) ? opts.scenes : null;
+    const shouldFly = opts.fly !== false;
+    const wasTracking = !!viewer.trackedEntity;
 
     let provider = null;
     let label = spec.label;
@@ -624,31 +736,69 @@ export function initImagery({
     let mosaicBbox = null;
     let hiResBlocked = false;
     let removeErrorListener = null;
+    let overlayActualIso = null;
+    let usedGibsFallback = false;
 
     const bust = opts.cacheBust ?? 0;
 
     try {
       if (spec.kind === 'noaa-goes') {
-        const url = withCacheBust(gibsWmtsUrl(spec.gibsLayer, 'default', spec.matrixSet, spec.ext), bust);
-        provider = new UrlTemplateImageryProvider({
-          url,
-          tilingScheme: new WebMercatorTilingScheme(),
-          ...(spec.globeRect ? { rectangle: Rectangle.fromDegrees(...spec.globeRect) } : {}),
-          maximumLevel: spec.maxLevel,
-          credit: new Credit(spec.attribution),
-        });
-        sublabel = `${spec.sensorShort} · Live`;
+        const reTime = spec.realEarthProduct
+          ? await fetchRealEarthLatestTime(spec.realEarthProduct, !!bust)
+          : null;
+        if (myToken !== overlayToken) return;
+        if (reTime) {
+          const url = withCacheBust(realEarthTileUrl(spec.realEarthProduct, reTime), bust);
+          provider = new UrlTemplateImageryProvider({
+            url,
+            tilingScheme: new WebMercatorTilingScheme(),
+            ...(spec.globeRect ? { rectangle: Rectangle.fromDegrees(...spec.globeRect) } : {}),
+            maximumLevel: spec.maxLevel || 7,
+            credit: new Credit('NOAA NESDIS / SSEC RealEarth'),
+          });
+          overlayActualIso = reTime.iso;
+          sublabel = `${spec.sensorShort} · ${formatCaptureTime(reTime.iso)}`;
+        } else {
+          const url = withCacheBust(gibsWmtsUrl(spec.gibsLayer, 'default', spec.matrixSet, spec.ext), bust);
+          provider = new UrlTemplateImageryProvider({
+            url,
+            tilingScheme: new WebMercatorTilingScheme(),
+            ...(spec.globeRect ? { rectangle: Rectangle.fromDegrees(...spec.globeRect) } : {}),
+            maximumLevel: spec.maxLevel,
+            credit: new Credit(spec.attribution),
+          });
+          usedGibsFallback = true;
+          sublabel = `${spec.sensorShort} · NASA GIBS`;
+        }
       } else if (spec.kind === 'gibs-geo') {
         const v = currentVariant(spec, variantIdx);
-        const url = withCacheBust(gibsWmtsUrl(v.layer, 'default', v.matrixSet, v.ext), bust);
-        provider = new UrlTemplateImageryProvider({
-          url,
-          tilingScheme: new WebMercatorTilingScheme(),
-          ...(spec.globeRect ? { rectangle: Rectangle.fromDegrees(...spec.globeRect) } : {}),
-          maximumLevel: v.maxLevel,
-          credit: new Credit(spec.attribution),
-        });
-        sublabel = `${v.label} · Live`;
+        const reTime = v?.realEarthProduct
+          ? await fetchRealEarthLatestTime(v.realEarthProduct, !!bust)
+          : null;
+        if (myToken !== overlayToken) return;
+        if (reTime) {
+          const url = withCacheBust(realEarthTileUrl(v.realEarthProduct, reTime), bust);
+          provider = new UrlTemplateImageryProvider({
+            url,
+            tilingScheme: new WebMercatorTilingScheme(),
+            ...(spec.globeRect ? { rectangle: Rectangle.fromDegrees(...spec.globeRect) } : {}),
+            maximumLevel: v.realEarthMaxLevel || v.maxLevel || 7,
+            credit: new Credit('JMA / SSEC RealEarth'),
+          });
+          overlayActualIso = reTime.iso;
+          sublabel = `${v.label} · ${formatCaptureTime(reTime.iso)}`;
+        } else {
+          const url = withCacheBust(gibsWmtsUrl(v.layer, 'default', v.matrixSet, v.ext), bust);
+          provider = new UrlTemplateImageryProvider({
+            url,
+            tilingScheme: new WebMercatorTilingScheme(),
+            ...(spec.globeRect ? { rectangle: Rectangle.fromDegrees(...spec.globeRect) } : {}),
+            maximumLevel: v.maxLevel,
+            credit: new Credit(spec.attribution),
+          });
+          usedGibsFallback = true;
+          sublabel = `${v.label} · Live`;
+        }
       } else if (spec.kind === 'gibs-daily') {
         const dateStr = currentDateStr(spec, dateMode);
         const url = withCacheBust(gibsWmtsUrl(spec.gibsLayer, dateStr, spec.matrixSet, spec.ext), bust);
@@ -661,17 +811,28 @@ export function initImagery({
         sublabel = dateStr === 'default' ? 'Latest Mosaic' : `Mosaic · ${dateStr}`;
       } else if (spec.kind === 'eumetsat-wms') {
         const v = currentVariant(spec, variantIdx);
+        const eumTime = await fetchEumetsatLayerTime(v.layer, !!bust);
+        if (myToken !== overlayToken) return;
         provider = new WebMapServiceImageryProvider({
           url: 'https://view.eumetsat.int/geoserver/wms',
           layers: v.layer,
+          tilingScheme: new WebMercatorTilingScheme(),
+          maximumLevel: spec.maxLevel || 7,
+          enablePickFeatures: false,
+          ...(spec.globeRect ? { rectangle: Rectangle.fromDegrees(...spec.globeRect) } : {}),
           parameters: {
             transparent: 'true',
             format: 'image/png',
-            ...(bust ? { _t: String(bust) } : {}),
+            ...(eumTime ? { time: eumTime } : (bust ? { _t: String(bust) } : {})),
           },
           credit: new Credit(spec.attribution),
         });
-        sublabel = `${v.label} · Live`;
+        if (eumTime) {
+          overlayActualIso = eumTime;
+          sublabel = `${v.label} · ${formatCaptureTime(eumTime)}`;
+        } else {
+          sublabel = `${v.label} · Live`;
+        }
       } else if (spec.kind === 'stac' && mosaicAll && scenes?.length) {
         const latestDt = scenes[0]?.datetime;
         const bbox = unionBboxes(scenes);
@@ -694,17 +855,27 @@ export function initImagery({
         if (activeOverlay) activeOverlay = null;
 
         footprintEntities = buildSwathFootprintEntities(scenes);
-        const [west, south, east, north] = bbox;
-        const padLon = Math.max(0.5, (east - west) * 0.18);
-        const padLat = Math.max(0.5, (north - south) * 0.18);
-        const flyRect = Rectangle.fromDegrees(
-          Math.max(-180, west - padLon),
-          Math.max(-85, south - padLat),
-          Math.min(180, east + padLon),
-          Math.min(85, north + padLat),
-        );
-        holdAutoFollow?.(3500);
-        viewer.camera.flyTo({ destination: flyRect, duration: 1.4 });
+        if (shouldFly) {
+          disableAutoFollow?.();
+          const flyBox = computePaddedFlyBbox(
+            scenes.map((s) => s?.bbox),
+            { padFraction: 0.18, minPadDeg: 0.5 },
+          );
+          if (flyBox) {
+            if (camera) camera.flyToRectangle(flyBox, { duration: 1.4, holdMs: 5000 });
+            else {
+              holdAutoFollow?.(5000);
+              viewer.camera.flyTo({
+                destination: Rectangle.fromDegrees(flyBox.west, flyBox.south, flyBox.east, flyBox.north),
+                duration: 1.4,
+              });
+            }
+          } else if (wasTracking) {
+            camera?.stopTracking({ levelHorizon: true });
+          }
+        } else if (wasTracking) {
+          camera?.stopTracking({ levelHorizon: false });
+        }
 
         overviewPromise = buildSwathOverviewProvider(
           scenes,
@@ -764,18 +935,28 @@ export function initImagery({
         const resTag = scene.tileUrl ? (spec.stacProvider === 'mpc-s2' ? '10 m/px' : '30 m/px') : 'Scene';
         sublabel = dtStr ? `${resTag} · ${dtStr}` : resTag;
       } else if (spec.kind === 'stac' && spec.globeOverlay?.type === 'eumetsat-wms') {
+        const olciTime = await fetchEumetsatLayerTime(spec.globeOverlay.layer, !!bust);
+        if (myToken !== overlayToken) return;
         provider = new WebMapServiceImageryProvider({
           url: 'https://view.eumetsat.int/geoserver/wms',
           layers: spec.globeOverlay.layer,
+          tilingScheme: new WebMercatorTilingScheme(),
+          maximumLevel: 7,
+          enablePickFeatures: false,
           parameters: {
             transparent: 'true',
             format: 'image/png',
-            ...(bust ? { _t: String(bust) } : {}),
+            ...(olciTime ? { time: olciTime } : (bust ? { _t: String(bust) } : {})),
           },
           credit: new Credit(spec.globeOverlay.attribution),
         });
         label = spec.globeOverlay.label || spec.label;
-        sublabel = 'Daily Global OLCI';
+        if (olciTime) {
+          overlayActualIso = olciTime;
+          sublabel = `Daily OLCI · ${formatCaptureTime(olciTime)}`;
+        } else {
+          sublabel = 'Daily Global OLCI';
+        }
       } else {
         return;
       }
@@ -822,17 +1003,46 @@ export function initImagery({
 
       if (spec.kind === 'stac' && scene && !mosaicAll) {
         footprintEntities = [buildFootprintEntity(scene.bbox)];
-        const [west, south, east, north] = scene.bbox;
-        const padLon = scene.tileUrl ? Math.max(0.4, (east - west) * 0.45) : Math.max(2.0, (east - west) * 1.4);
-        const padLat = scene.tileUrl ? Math.max(0.4, (north - south) * 0.45) : Math.max(2.0, (north - south) * 1.4);
-        const flyRect = Rectangle.fromDegrees(
-          Math.max(-180, west - padLon),
-          Math.max(-85, south - padLat),
-          Math.min(180, east + padLon),
-          Math.min(85, north + padLat),
-        );
-        holdAutoFollow?.(3500);
-        viewer.camera.flyTo({ destination: flyRect, duration: 1.4 });
+        if (shouldFly) {
+          disableAutoFollow?.();
+          const flyBox = computePaddedFlyBbox([scene.bbox], {
+            padFraction: scene.tileUrl ? 0.45 : 1.4,
+            minPadDeg: scene.tileUrl ? 0.4 : 2.0,
+          });
+          if (flyBox) {
+            if (camera) camera.flyToRectangle(flyBox, { duration: 1.4, holdMs: 5000 });
+            else {
+              holdAutoFollow?.(5000);
+              viewer.camera.flyTo({
+                destination: Rectangle.fromDegrees(flyBox.west, flyBox.south, flyBox.east, flyBox.north),
+                duration: 1.4,
+              });
+            }
+          }
+        } else if (wasTracking) {
+          camera?.stopTracking({ levelHorizon: false });
+        }
+      } else if (spec.kind !== 'stac' || spec.globeOverlay) {
+        if (shouldFly) {
+          const geoTarget = geoTargetLonLat(spec);
+          if (geoTarget) {
+            const carto = Cartographic.fromCartesian(viewer.camera.positionWC);
+            const camLonDeg = carto ? CesiumMath.toDegrees(carto.longitude) : NaN;
+            const camAltM = carto ? carto.height : NaN;
+            if (wasTracking || shouldFlyToGeoOverlay(camLonDeg, camAltM, geoTarget.lon)) {
+              disableAutoFollow?.();
+              const dest = Cartesian3.fromDegrees(geoTarget.lon, geoTarget.lat, GEO_OVERLAY_ALT_M);
+              if (camera) camera.flyTo({ destination: dest, duration: 1.4, holdMs: 4000 });
+              else {
+                holdAutoFollow?.(4000);
+                viewer.camera.flyTo({ destination: dest, duration: 1.4 });
+              }
+            }
+          } else if (wasTracking) {
+            disableAutoFollow?.();
+            camera?.stopTracking({ levelHorizon: true });
+          }
+        }
       }
 
       activeOverlay = {
@@ -854,7 +1064,10 @@ export function initImagery({
       };
       updateHud();
       syncBrowserActiveButtons();
-      if (activeSpec) renderPanel();
+      if (activeSpec) {
+        const needsFullRender = spec.kind === 'stac' && hiResBlocked;
+        if (needsFullRender || !syncPanelOverlayButtons()) renderPanel();
+      }
 
       if (overviewPromise) {
         overviewPromise.then((ovProvider) => {
@@ -870,8 +1083,11 @@ export function initImagery({
         });
       }
 
-      if (!(spec.kind === 'stac' && (scene || mosaicAll))) {
-        resolveLiveTimestamp(spec, { variantIdx, dateMode, force: !!bust }).then((iso) => {
+      if (!overlayActualIso && !(spec.kind === 'stac' && (scene || mosaicAll))) {
+        const tsPromise = spec.kind === 'noaa-goes' && usedGibsFallback
+          ? fetchGibsActualTime(spec.gibsLayer, spec.matrixSet, spec.ext, 'default', !!bust)
+          : resolveLiveTimestamp(spec, { variantIdx, dateMode, force: !!bust });
+        tsPromise.then((iso) => {
           if (myToken !== overlayToken || !activeOverlay || !iso) return;
           const formatted = spec.kind === 'gibs-daily'
             ? formatCaptureTime(iso, { dateOnly: true })
@@ -906,6 +1122,7 @@ export function initImagery({
     cacheBust = Date.now();
     headAgeCache.clear();
     gibsTimeCache.clear();
+    realEarthTimeCache.clear();
     mosaicCache.clear();
     eumetsatTimesCache = null;
     panelState.captureIso = null;
@@ -920,6 +1137,7 @@ export function initImagery({
         dateMode: activeOverlay.dateMode,
         variantIdx: activeOverlay.variantIdx,
         cacheBust,
+        fly: false,
       });
     }
   }
@@ -929,6 +1147,7 @@ export function initImagery({
     cacheBust = Date.now();
     headAgeCache.clear();
     gibsTimeCache.clear();
+    realEarthTimeCache.clear();
     mosaicCache.clear();
     eumetsatTimesCache = null;
     applyGlobeOverlay(activeOverlay.spec, {
@@ -938,6 +1157,7 @@ export function initImagery({
       mosaicAll: activeOverlay.mosaicAll,
       scenes: activeOverlay.scenes,
       cacheBust,
+      fly: false,
     });
     if (activeSpec && activeSpec.id === activeOverlay.spec.id) {
       panelState.captureIso = null;
@@ -989,7 +1209,9 @@ export function initImagery({
         b.textContent = m === 'today' ? 'Today' : 'Yesterday';
         b.addEventListener('click', () => {
           panelState.dateMode = m;
-          applyGlobeOverlay(activeOverlay.spec, { dateMode: m, variantIdx: activeOverlay.variantIdx });
+          panelState.captureIso = null;
+          if (activeSpec?.id === activeOverlay.spec.id) renderPanel();
+          applyGlobeOverlay(activeOverlay.spec, { dateMode: m, variantIdx: activeOverlay.variantIdx, fly: false });
         });
         dates.appendChild(b);
       }
@@ -1131,7 +1353,7 @@ export function initImagery({
     }
   }
 
-  function renderPreviewBlock(container, spec, url, altText, onRetry) {
+  function renderPreviewBlock(container, spec, url, altText, onRetry, { deferSrc = false, fallbackUrl = '' } = {}) {
     const wrap = document.createElement('div');
     wrap.className = 'imagery-preview-wrap';
 
@@ -1141,15 +1363,22 @@ export function initImagery({
     wrap.appendChild(status);
 
     const img = document.createElement('img');
+    img.id = 'imagery-preview-img';
     img.className = 'imagery-preview';
     img.crossOrigin = 'anonymous';
     img.alt = altText;
     img.loading = 'eager';
+    let triedFallback = false;
     img.addEventListener('load', () => {
       status.hidden = true;
       img.classList.add('loaded');
     });
     img.addEventListener('error', () => {
+      if (!triedFallback && fallbackUrl && img.src !== fallbackUrl) {
+        triedFallback = true;
+        img.src = fallbackUrl;
+        return;
+      }
       status.hidden = false;
       status.innerHTML = '';
       const msg = document.createElement('span');
@@ -1167,7 +1396,10 @@ export function initImagery({
     img.addEventListener('click', () => {
       if (img.naturalWidth > 0) openLightbox();
     });
-    img.src = url;
+    if (!deferSrc && url) {
+      img.dataset.srcSet = '1';
+      img.src = url;
+    }
     wrap.appendChild(img);
 
     const hint = document.createElement('span');
@@ -1225,10 +1457,9 @@ export function initImagery({
         b.addEventListener('click', () => {
           panelState.variantIdx = idx;
           panelState.captureIso = null;
+          renderPanel();
           if (isSpecGlobed(spec)) {
-            applyGlobeOverlay(spec, { variantIdx: idx, dateMode: panelState.dateMode });
-          } else {
-            renderPanel();
+            applyGlobeOverlay(spec, { variantIdx: idx, dateMode: panelState.dateMode, fly: false });
           }
         });
         row.appendChild(b);
@@ -1251,10 +1482,9 @@ export function initImagery({
           b.addEventListener('click', () => {
             panelState.dateMode = m;
             panelState.captureIso = null;
+            renderPanel();
             if (isSpecGlobed(spec)) {
-              applyGlobeOverlay(spec, { dateMode: m });
-            } else {
-              renderPanel();
+              applyGlobeOverlay(spec, { dateMode: m, fly: false });
             }
           });
           controls.appendChild(b);
@@ -1385,9 +1615,12 @@ export function initImagery({
           const mosaicBtn = document.createElement('button');
           mosaicBtn.type = 'button';
           mosaicBtn.className = `payload-btn imagery-drape-btn${isOverlayActive(mosaicKey) ? ' active' : ''}`;
+          mosaicBtn.dataset.overlayKey = mosaicKey;
+          mosaicBtn.dataset.drapeLabel = `Fly & drape all ${panelState.scenes.length} tiles`;
+          mosaicBtn.dataset.removeLabel = 'Remove mosaic from Globe';
           mosaicBtn.textContent = isOverlayActive(mosaicKey)
-            ? 'Remove mosaic from Globe'
-            : `Fly & drape all ${panelState.scenes.length} tiles`;
+            ? mosaicBtn.dataset.removeLabel
+            : mosaicBtn.dataset.drapeLabel;
           mosaicBtn.addEventListener('click', () => toggleOverlay(spec, mosaicOpts));
           actions.appendChild(mosaicBtn);
         } else {
@@ -1395,7 +1628,10 @@ export function initImagery({
           const drapeBtn = document.createElement('button');
           drapeBtn.type = 'button';
           drapeBtn.className = `payload-btn imagery-drape-btn${isOverlayActive(sceneKey) ? ' active' : ''}`;
-          drapeBtn.textContent = isOverlayActive(sceneKey) ? 'Remove from Globe' : 'Fly & drape on globe';
+          drapeBtn.dataset.overlayKey = sceneKey;
+          drapeBtn.dataset.drapeLabel = 'Fly & drape on globe';
+          drapeBtn.dataset.removeLabel = 'Remove from Globe';
+          drapeBtn.textContent = isOverlayActive(sceneKey) ? drapeBtn.dataset.removeLabel : drapeBtn.dataset.drapeLabel;
           drapeBtn.addEventListener('click', () => toggleOverlay(spec, { scene }));
           actions.appendChild(drapeBtn);
         }
@@ -1416,9 +1652,12 @@ export function initImagery({
           const singleBtn = document.createElement('button');
           singleBtn.type = 'button';
           singleBtn.className = `payload-btn imagery-secondary-btn${isOverlayActive(sceneKey) ? ' active' : ''}`;
+          singleBtn.dataset.overlayKey = sceneKey;
+          singleBtn.dataset.drapeLabel = `Fly & drape this tile (${tileLabel})`;
+          singleBtn.dataset.removeLabel = `Remove tile ${tileLabel} from Globe`;
           singleBtn.textContent = isOverlayActive(sceneKey)
-            ? `Remove tile ${tileLabel} from Globe`
-            : `Fly & drape this tile (${tileLabel})`;
+            ? singleBtn.dataset.removeLabel
+            : singleBtn.dataset.drapeLabel;
           singleBtn.addEventListener('click', () => toggleOverlay(spec, { scene }));
           box.appendChild(singleBtn);
         }
@@ -1439,18 +1678,27 @@ export function initImagery({
         const olciBtn = document.createElement('button');
         olciBtn.type = 'button';
         olciBtn.className = `payload-btn imagery-secondary-btn${isOverlayActive(gKey) ? ' active' : ''}`;
-        olciBtn.textContent = isOverlayActive(gKey) ? 'Remove Daily OLCI Globe' : 'Drape Daily OLCI Globe';
+        olciBtn.dataset.overlayKey = gKey;
+        olciBtn.dataset.drapeLabel = 'Drape Daily OLCI Globe';
+        olciBtn.dataset.removeLabel = 'Remove Daily OLCI Globe';
+        olciBtn.textContent = isOverlayActive(gKey) ? olciBtn.dataset.removeLabel : olciBtn.dataset.drapeLabel;
         olciBtn.addEventListener('click', () => toggleOverlay(spec, {}));
         box.appendChild(olciBtn);
       }
     } else {
+      const activeVar = currentVariant(spec, panelState.variantIdx);
+      const hasCachedEumTime = spec.kind === 'eumetsat-wms'
+        && Boolean(panelState.captureIso || eumetsatTimesCache?.map?.[activeVar?.layer]);
+      const deferEumSrc = spec.kind === 'eumetsat-wms' && !hasCachedEumTime;
       const url = previewUrlForSpec(spec, panelState, 'panel');
+      const fallbackUrl = fallbackPreviewUrlForSpec(spec, panelState, 'panel');
       renderPreviewBlock(
         box,
         spec,
         url,
         `Most recent picture from ${spec.label}`,
         () => renderPanel(),
+        { deferSrc: deferEumSrc, fallbackUrl },
       );
 
       const captureMeta = document.createElement('div');
@@ -1489,12 +1737,29 @@ export function initImagery({
           const metaEl = $('imagery-capture-meta');
           const p = $('imagery-fresh-pill');
           if (!iso) {
+            if (spec.kind === 'eumetsat-wms') {
+              const imgEl = $('imagery-preview-img');
+              if (imgEl && !imgEl.dataset.srcSet) {
+                imgEl.dataset.srcSet = '1';
+                imgEl.src = previewUrlForSpec(spec, panelState, 'panel');
+              }
+            }
             if (metaEl && !panelState.captureIso) {
               metaEl.textContent = 'Latest feed (exact capture time unavailable)';
             }
             return;
           }
           panelState.captureIso = iso;
+          if (spec.kind === 'eumetsat-wms') {
+            const imgEl = $('imagery-preview-img');
+            const nextUrl = previewUrlForSpec(spec, panelState, 'panel');
+            if (imgEl && !imgEl.dataset.srcSet) {
+              imgEl.dataset.srcSet = '1';
+              imgEl.src = nextUrl;
+            } else if (imgEl && imgEl.src !== nextUrl) {
+              imgEl.src = nextUrl;
+            }
+          }
           if (spec.kind === 'gibs-daily') {
             const dOnly = formatCaptureTime(iso, { dateOnly: true });
             if (metaEl) metaEl.textContent = `Mosaic date: ${dOnly} · latest archive`;
@@ -1518,7 +1783,10 @@ export function initImagery({
       const drapeBtn = document.createElement('button');
       drapeBtn.type = 'button';
       drapeBtn.className = `payload-btn imagery-drape-btn${isOverlayActive(key) ? ' active' : ''}`;
-      drapeBtn.textContent = isOverlayActive(key) ? 'Remove from 3D Globe' : 'Drape on 3D Globe';
+      drapeBtn.dataset.overlayKey = key;
+      drapeBtn.dataset.drapeLabel = 'Drape on 3D Globe';
+      drapeBtn.dataset.removeLabel = 'Remove from 3D Globe';
+      drapeBtn.textContent = isOverlayActive(key) ? drapeBtn.dataset.removeLabel : drapeBtn.dataset.drapeLabel;
       drapeBtn.addEventListener('click', () => toggleOverlay(spec, opts));
 
       const fullBtn = document.createElement('button');
@@ -1590,7 +1858,9 @@ export function initImagery({
     panelState = {
       dateMode: effectiveDateMode(spec, 'default'),
       previewScope: 'global',
-      variantIdx: activeOverlay?.spec.id === spec.id ? (activeOverlay.variantIdx ?? 0) : 0,
+      variantIdx: activeOverlay?.spec.id === spec.id
+        ? (activeOverlay.variantIdx ?? 0)
+        : defaultGeoVariantIndex(spec),
       scenes: [],
       selectedSceneIdx: 0,
       captureIso: null,
@@ -1689,7 +1959,10 @@ export function initImagery({
             if (activeOverlay?.spec.id === spec.id) {
               clearGlobeOverlay();
             } else {
-              applyGlobeOverlay(spec, { dateMode: effectiveDateMode(spec, 'default'), variantIdx: 0 });
+              applyGlobeOverlay(spec, {
+                dateMode: effectiveDateMode(spec, 'default'),
+                variantIdx: defaultGeoVariantIndex(spec),
+              });
             }
           });
           browserGlobeButtons.set(spec.id, globeBtn);

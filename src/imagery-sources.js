@@ -145,15 +145,38 @@ export function gibsWmsPreviewUrl(
 }
 
 /**
- * EUMETSAT View GeoServer WMS 1.3.0 EPSG:4326 preview URL (BBOX: south,west,north,east).
+ * Convert a [south, west, north, east] EPSG:4326 degree bbox into an integer
+ * [minX, minY, maxX, maxY] EPSG:3857 WebMercator meter bbox.
+ */
+export function lonLatBboxToMercator3857(bbox4326 = [-72, -72, 72, 72]) {
+  const [rawS, rawW, rawN, rawE] = Array.isArray(bbox4326) && bbox4326.length >= 4
+    ? bbox4326.map(Number)
+    : [-72, -72, 72, 72];
+  const s = Math.max(-82, Math.min(82, Number.isFinite(rawS) ? rawS : -72));
+  const n = Math.max(-82, Math.min(82, Number.isFinite(rawN) ? rawN : 72));
+  const w = Math.max(-180, Math.min(180, Number.isFinite(rawW) ? rawW : -72));
+  const e = Math.max(-180, Math.min(180, Number.isFinite(rawE) ? rawE : 72));
+  const R = 20037508.342789244;
+  const toX = (lon) => Math.round((lon * R) / 180);
+  const toY = (lat) => Math.round((Math.log(Math.tan(((90 + lat) * Math.PI) / 360)) * R) / Math.PI);
+  return [toX(w), toY(s), toX(e), toY(n)];
+}
+
+/**
+ * EUMETSAT View GeoServer WMS 1.1.1 EPSG:3857 preview URL.
+ * Uses EPSG:3857 because EUMETSAT GeoServer cleanly projects full-disk layers
+ * in WebMercator (avoiding EPSG:4326 reprojection holes/blanks) and optional `timeIso`.
  */
 export function eumetsatWmsPreviewUrl(
   layer,
   bbox = [-72, -72, 72, 72],
   width = 640,
   height = 640,
+  timeIso = '',
 ) {
-  return `https://view.eumetsat.int/geoserver/wms?service=WMS&version=1.3.0&request=GetMap&layers=${encodeURIComponent(layer)}&styles=&crs=EPSG:4326&bbox=${bbox.join(',')}&width=${width}&height=${height}&format=image/png&transparent=true`;
+  const merc = lonLatBboxToMercator3857(bbox);
+  const timePart = timeIso ? `&time=${encodeURIComponent(timeIso)}` : '';
+  return `https://view.eumetsat.int/geoserver/wms?service=WMS&version=1.1.1&request=GetMap&layers=${encodeURIComponent(layer)}&styles=&srs=EPSG:3857&bbox=${merc.join(',')}&width=${width}&height=${height}&format=image/png&transparent=true${timePart}`;
 }
 
 /**
@@ -169,6 +192,58 @@ export function noaaStarFullDiskUrl(satCode, size = 678) {
 export function withCacheBust(url, token) {
   if (!url || !token) return url;
   return `${url}${url.includes('?') ? '&' : '?'}_t=${encodeURIComponent(String(token))}`;
+}
+
+/**
+ * Parse a SSEC RealEarth timestamp token `'YYYYMMDD.HHMMSS'` into its parts and
+ * UTC ISO string, or return null if invalid.
+ */
+export function parseRealEarthTimestamp(token) {
+  if (typeof token !== 'string') return null;
+  const m = /^(\d{4})(\d{2})(\d{2})\.(\d{2})(\d{2})(\d{2})$/.exec(token.trim());
+  if (!m) return null;
+  const [, yyyy, mm, dd, hh, min, ss] = m;
+  const iso = `${yyyy}-${mm}-${dd}T${hh}:${min}:${ss}Z`;
+  if (!Number.isFinite(Date.parse(iso))) return null;
+  return {
+    token: token.trim(),
+    datePart: `${yyyy}${mm}${dd}`,
+    timePart: `${hh}${min}${ss}`,
+    iso,
+  };
+}
+
+/**
+ * SSEC RealEarth available timestamps endpoint for a product ID.
+ */
+export function realEarthTimesUrl(product) {
+  return `https://realearth.ssec.wisc.edu/api/times?products=${encodeURIComponent(product)}`;
+}
+
+/**
+ * SSEC RealEarth WebMercator XYZ tile URL template (pinned to a scan timestamp
+ * when `parsedTs` is provided so tiles match the displayed capture time).
+ */
+export function realEarthTileUrl(product, parsedTs = null) {
+  const base = `https://realearth.ssec.wisc.edu/tiles/${encodeURIComponent(product)}`;
+  if (parsedTs?.datePart && parsedTs?.timePart) {
+    return `${base}/${parsedTs.datePart}/${parsedTs.timePart}/{z}/{x}/{y}.png`;
+  }
+  return `${base}/{z}/{x}/{y}.png`;
+}
+
+/**
+ * SSEC RealEarth static preview image URL centered on a GEO satellite's disk.
+ */
+export function realEarthPreviewUrl(
+  product,
+  centerLat = 0,
+  centerLon = 140,
+  zoom = 2,
+  width = 600,
+  height = 600,
+) {
+  return `https://realearth.ssec.wisc.edu/api/image?products=${encodeURIComponent(product)}&center=${centerLat},${centerLon}&zoom=${zoom}&width=${width}&height=${height}`;
 }
 
 /**
@@ -453,6 +528,7 @@ export const IMAGERY_SPECS = [
     norads: [60133, 41866],
     pattern: '^GOES[- ]?(19|16)\\b',
     noaaCode: 'GOES19',
+    realEarthProduct: 'G19-ABI-FD-geo-color',
     gibsLayer: 'GOES-East_ABI_GeoColor',
     matrixSet: 'GoogleMapsCompatible_Level7',
     ext: 'png',
@@ -460,7 +536,7 @@ export const IMAGERY_SPECS = [
     rectangle: [-81.3, -156.2, 81.3, 6.2],
     globeRect: [-156.2, -81.3, 6.2, 81.3],
     cadence: '~10 min',
-    attribution: 'NOAA NESDIS / NASA GIBS',
+    attribution: 'NOAA NESDIS / SSEC RealEarth / NASA GIBS',
     description: 'Latest full-disk GeoColor weather imagery over the Americas and Atlantic.',
   },
   {
@@ -472,6 +548,7 @@ export const IMAGERY_SPECS = [
     norads: [51850, 43226],
     pattern: '^GOES[- ]?(18|17)\\b',
     noaaCode: 'GOES18',
+    realEarthProduct: 'G18-ABI-FD-geo-color',
     gibsLayer: 'GOES-West_ABI_GeoColor',
     matrixSet: 'GoogleMapsCompatible_Level7',
     ext: 'png',
@@ -479,7 +556,7 @@ export const IMAGERY_SPECS = [
     rectangle: [-81.3, 143.0, 81.3, -55.0],
     globeRect: [143.0, -81.3, -55.0, 81.3],
     cadence: '~10 min',
-    attribution: 'NOAA NESDIS / NASA GIBS',
+    attribution: 'NOAA NESDIS / SSEC RealEarth / NASA GIBS',
     description: 'Latest full-disk GeoColor weather imagery over the Pacific and Western Americas.',
   },
   {
@@ -490,7 +567,10 @@ export const IMAGERY_SPECS = [
     kind: 'eumetsat-wms',
     norads: [54743],
     pattern: '^(METEOSAT-12|MTG-I)',
+    subSatLon: 0,
+    maxLevel: 7,
     bbox: [-72, -72, 72, 72],
+    globeRect: [-81.3, -77.4, 81.3, 77.4],
     variants: [
       { id: 'geocolour', label: 'GeoColor', layer: 'mtg_fd:rgb_geocolour' },
       { id: 'truecolour', label: 'True Color', layer: 'mtg_fd:rgb_truecolour' },
@@ -507,9 +587,13 @@ export const IMAGERY_SPECS = [
     kind: 'eumetsat-wms',
     norads: [40732, 38552],
     pattern: '^(METEOSAT-1[01]|MSG-[34])',
+    subSatLon: 0,
+    maxLevel: 7,
     bbox: [-72, -72, 72, 72],
+    globeRect: [-77.0, -77.0, 77.0, 77.0],
     variants: [
-      { id: 'natural', label: 'Natural RGB', layer: 'msg_fes:rgb_naturalenhncd' },
+      { id: 'natural', label: 'Natural RGB', layer: 'msg_fes:rgb_naturalenhncd', dayOnly: true },
+      { id: 'ir', label: 'IR 10.8μm', layer: 'msg_fes:ir108', isNightSafe: true },
     ],
     cadence: '~15 min',
     attribution: 'EUMETSAT View',
@@ -523,9 +607,13 @@ export const IMAGERY_SPECS = [
     kind: 'eumetsat-wms',
     norads: [28912],
     pattern: '^(METEOSAT-9|MSG-2)',
-    bbox: [-72, -26, 72, 117],
+    subSatLon: 45.5,
+    maxLevel: 7,
+    bbox: [-72, -30, 72, 115],
+    globeRect: [-35.5, -77.0, 118.5, 77.0],
     variants: [
-      { id: 'natural-iodc', label: 'Natural RGB', layer: 'msg_iodc:rgb_naturalenhncd' },
+      { id: 'natural-iodc', label: 'Natural RGB', layer: 'msg_iodc:rgb_naturalenhncd', dayOnly: true },
+      { id: 'ir-iodc', label: 'IR 10.8μm', layer: 'msg_iodc:ir108', isNightSafe: true },
     ],
     cadence: '~15 min',
     attribution: 'EUMETSAT View',
@@ -539,30 +627,50 @@ export const IMAGERY_SPECS = [
     kind: 'gibs-geo',
     norads: [41836, 40267],
     pattern: '^HIMAWARI[- ]?[89]\\b',
+    subSatLon: 140,
+    previewCenter: [0, 140],
     wmsBbox: [-60, 80, 60, 200],
     globeRect: [80.0, -60.0, -160.0, 60.0],
     variants: [
       {
-        id: 'vis',
-        label: 'Visible 1km',
+        id: 'truecolor',
+        label: 'True Color',
+        realEarthProduct: 'HIMAWARI-true-color',
+        realEarthMaxLevel: 7,
         layer: 'Himawari_AHI_Band3_Red_Visible_1km',
         matrixSet: 'GoogleMapsCompatible_Level7',
         ext: 'png',
         maxLevel: 7,
         wmsFormat: 'image/png',
+        dayOnly: true,
       },
       {
         id: 'ir',
         label: 'Clean IR',
+        realEarthProduct: 'HIMAWARI-B13',
+        realEarthMaxLevel: 7,
         layer: 'Himawari_AHI_Band13_Clean_Infrared',
         matrixSet: 'GoogleMapsCompatible_Level6',
         ext: 'png',
         maxLevel: 6,
         wmsFormat: 'image/png',
+        isNightSafe: true,
+      },
+      {
+        id: 'vis',
+        label: 'Visible 1km',
+        realEarthProduct: 'HIMAWARI-B03',
+        realEarthMaxLevel: 7,
+        layer: 'Himawari_AHI_Band3_Red_Visible_1km',
+        matrixSet: 'GoogleMapsCompatible_Level7',
+        ext: 'png',
+        maxLevel: 7,
+        wmsFormat: 'image/png',
+        dayOnly: true,
       },
     ],
     cadence: '~10 min',
-    attribution: 'JMA / NASA GIBS',
+    attribution: 'JMA / SSEC RealEarth / NASA GIBS',
     description: 'Latest JMA Himawari imagery over East Asia, Australia and the Western Pacific.',
   },
 
@@ -857,6 +965,22 @@ export const IMAGERY_CATALOG = {
   daily: IMAGERY_SPECS.filter((s) => s.group === 'daily'),
   scenes: IMAGERY_SPECS.filter((s) => s.group === 'scenes'),
 };
+
+/**
+ * Pick the best default variant index for a GEO imagery spec based on local
+ * solar time at its sub-satellite longitude (prefers IR over daytime-only
+ * visible/natural channels during local night).
+ */
+export function defaultGeoVariantIndex(spec, nowMs = Date.now()) {
+  if (!spec?.variants?.length || spec.variants.length < 2) return 0;
+  const irIdx = spec.variants.findIndex((v) => v?.isNightSafe);
+  if (irIdx < 0 || !spec.variants[0]?.dayOnly) return 0;
+  if (!Number.isFinite(spec.subSatLon)) return 0;
+  const d = new Date(nowMs);
+  const utcH = d.getUTCHours() + d.getUTCMinutes() / 60;
+  const localH = (((utcH + spec.subSatLon / 15) % 24) + 24) % 24;
+  return (localH >= 7.5 && localH <= 16.5) ? 0 : irIdx;
+}
 
 /**
  * Resolve an imagery specification for a catalog satellite object, or null if

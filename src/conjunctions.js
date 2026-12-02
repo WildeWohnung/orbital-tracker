@@ -24,7 +24,7 @@ const SCREEN_BAND_MARGIN_KM = 75;
 export function initConjunctions({
   viewer, conjLines, conjMarkers,
   getCatalog, getSelected, getLastBuf, getGen,
-  selectByIndex, holdAutoFollow,
+  selectByIndex, holdAutoFollow, disableAutoFollow, camera,
 }) {
   const $ = (id) => document.getElementById(id);
   const bufPos = (i) => { const b = getLastBuf(); return new Cartesian3(b[i * 3], b[i * 3 + 1], b[i * 3 + 2]); };
@@ -197,15 +197,20 @@ export function initConjunctions({
     if (!lastBuf) return;
     const a = bufPos(i), b = bufPos(j);
     const mid = Cartesian3.midpoint(a, b, new Cartesian3());
-    const range = Math.max(Cartesian3.distance(a, b) * 6, 100_000);
+    const range = Math.max(Cartesian3.distance(a, b) * 6, 160_000);
     const destination = Cartesian3.multiplyByScalar(
       Cartesian3.normalize(mid, new Cartesian3()),
       Cartesian3.magnitude(mid) + range,
       new Cartesian3(),
     );
-    holdAutoFollow(3000);   // don't let auto-follow cancel the flight
-    viewer.camera.flyTo({ destination, duration: flySeconds(1.6) });
     selectByIndex(i);
+    disableAutoFollow?.();
+    if (camera) {
+      camera.flyTo({ destination, duration: 1.6, holdMs: 5000 });
+    } else {
+      holdAutoFollow(5000);   // don't let auto-follow cancel the flight
+      viewer.camera.flyTo({ destination, duration: flySeconds(1.6) });
+    }
   }
 
   // ---- catalog screening (selected satellite → 24 h close-approach sweep) ----

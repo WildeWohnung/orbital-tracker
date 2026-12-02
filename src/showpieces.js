@@ -61,8 +61,8 @@ const SHOWPIECES = [
 ];
 
 // Build the showpiece entities and return the inspect / leave controls plus the
-// searchable list.  deps: { viewer, clearSelection, toast, holdAutoFollow(ms) }.
-export function initShowpieces({ viewer, clearSelection, toast, holdAutoFollow }) {
+// searchable list.  deps: { viewer, clearSelection, toast, holdAutoFollow(ms), camera }.
+export function initShowpieces({ viewer, clearSelection, toast, holdAutoFollow, camera }) {
   const SHOW_NEAR = new DistanceDisplayCondition(0, 5e8);   // visible only when you're inspecting it
   const turntable = new CallbackProperty((time, result) =>
     Quaternion.fromAxisAngle(Cartesian3.UNIT_Z, (JulianDate.toDate(time).getTime() / 1000 * 0.1) % (2 * Math.PI), result), false);
@@ -104,15 +104,20 @@ export function initShowpieces({ viewer, clearSelection, toast, holdAutoFollow }
       });
     }
     document.getElementById('infopanel').hidden = true;
-    holdAutoFollow(8000);
-    viewer.trackedEntity = sp.entity;
+    if (camera) {
+      camera.followEntity(sp.entity, { isShowpiece: true });
+    } else {
+      holdAutoFollow(8000);
+      viewer.trackedEntity = sp.entity;
+    }
     writeHash({ show: id });
     toast(`${sp.blurb} Scroll out or press Esc to leave.`, 11000);
   }
 
   function leave() {
     if (!viewer.trackedEntity || !SHOWPIECES.some((sp) => sp.entity === viewer.trackedEntity)) return false;
-    viewer.trackedEntity = undefined;
+    if (camera) camera.flyHome(1.2);
+    else viewer.trackedEntity = undefined;
     writeHash(null);
     return true;
   }

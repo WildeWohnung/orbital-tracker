@@ -108,6 +108,7 @@ function hide(earthViewer, onHide) {
 
   if (moonViewer) moonViewer.useDefaultRenderLoop = false;
   earthViewer.useDefaultRenderLoop = true;
+  earthViewer.resize();
   // The Earth satellite selection survives the round trip, so let main decide the
   // hash (restore #sat=… if one is selected) instead of blindly clearing it.
   if (onHide) onHide(); else writeHash(null);
