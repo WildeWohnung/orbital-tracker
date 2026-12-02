@@ -1214,6 +1214,7 @@ const conj = initConjunctions({
   getLastBuf: () => lastBuf,
   getGen: () => catalogGen,
   selectByIndex,
+  flyToSat,
   holdAutoFollow,
   disableAutoFollow,
   camera: cam,
@@ -1356,13 +1357,11 @@ $('catalog-toggle').addEventListener('click', () => { setLegendOpen(false); open
 $('catalog-close').addEventListener('click', () => closeModal(catalogUI));
 catalogUI.addEventListener('click', (e) => { if (e.target === catalogUI) closeModal(catalogUI); });   // backdrop tap
 
-// Fly the camera out to frame a satellite from a comfortable standoff (without
-// locking on — auto-follow is held off so the flight isn't yanked short).
+// Select (if needed), smoothly zoom into close-up range, and follow the satellite.
 function flyToSat(i) {
-  const sat = catalog[i];
-  if (!sat) return;
-  const satrec = selected?.index === i ? selected.satrec : satellite.twoline2satrec(sat.l1, sat.l2);
-  cam.flyToSatellite(satrec);
+  if (!catalog[i]) return;
+  if (selected?.index !== i) selectByIndex(i);
+  engageFollow({ smooth: true });
 }
 
 // Navigate to a view described by a deep-link state object — shared by the

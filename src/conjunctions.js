@@ -24,7 +24,7 @@ const SCREEN_BAND_MARGIN_KM = 75;
 export function initConjunctions({
   viewer, conjLines, conjMarkers,
   getCatalog, getSelected, getLastBuf, getGen,
-  selectByIndex, holdAutoFollow, disableAutoFollow, camera,
+  selectByIndex, flyToSat, holdAutoFollow, disableAutoFollow, camera,
 }) {
   const $ = (id) => document.getElementById(id);
   const bufPos = (i) => { const b = getLastBuf(); return new Cartesian3(b[i * 3], b[i * 3 + 1], b[i * 3 + 2]); };
@@ -286,7 +286,7 @@ export function initConjunctions({
         `<span class="cnames">${esc(sat.name)}</span>` +
         `<span class="ckm">${(r.missM / 1000).toFixed(2)} km</span></div>` +
         `<div class="conj-sub">${when}${sat.kind !== 'SAT' && KIND_LABEL[sat.kind] ? ` · ${KIND_LABEL[sat.kind]}` : ''}</div>`;
-      row.addEventListener('click', () => selectByIndex(r.i));
+      row.addEventListener('click', () => { selectByIndex(r.i); flyToSat?.(r.i); });
       listEl.appendChild(row);
     }
   }
