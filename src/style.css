@@ -1132,7 +1132,7 @@ body.tl-on:not(.system-mode):not(.moon-mode):not(.clip-mode) #tl-era { top: calc
 }
 
 /* left panel imagery browser */
-.imagery-browser-list { max-height: 220px; }
+.imagery-browser-list { max-height: none; overflow-y: visible; }
 .imagery-subhead {
   font-family: ui-monospace, monospace; font-size: 9.5px; letter-spacing: 0.14em;
   text-transform: uppercase; color: #5EC8E5; margin: 6px 0 3px;
