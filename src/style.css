@@ -771,6 +771,7 @@ body.system-mode #explore-menu, body.moon-mode #explore-menu { display: none; }
   padding: 4px 0; cursor: pointer; font-size: 13px;
 }
 .legend-row input { accent-color: #FFB454; }
+.legend-toggle-all { font-weight: 600; color: #E8EFF8; }
 .legend-title-sub { margin-top: 8px; }
 .welcome-data { margin-top: 2px; }
 .welcome-data:empty { display: none; }

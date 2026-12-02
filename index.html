@@ -339,6 +339,8 @@
     <details id="sec-satellites" class="legend-section" open>
       <summary class="legend-sec-head"><span>🛰 Satellites</span><span class="sec-chevron" aria-hidden="true">▾</span></summary>
       <div class="legend-sec-body">
+        <label class="legend-row legend-toggle-all" title="Show or hide all tracked objects on the globe"><input type="checkbox" id="toggle-all-sats" checked />All objects <span class="count" id="count-ALL"></span></label>
+        <div class="legend-divider"></div>
         <div class="legend-title">Active satellites <span class="legend-hint">by orbit</span></div>
         <label class="legend-row" title="Low Earth orbit — a few hundred km up, one lap every ~90 minutes (the ISS, Starlink)"><input type="checkbox" data-cat="LEO" checked /><span class="swatch leo"></span>LEO <span class="count" id="count-LEO"></span></label>
         <label class="legend-row" title="Medium Earth orbit — where the navigation constellations live (GPS, Galileo…)"><input type="checkbox" data-cat="MEO" checked /><span class="swatch meo"></span>MEO <span class="count" id="count-MEO"></span></label>

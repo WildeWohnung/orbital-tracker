@@ -64,6 +64,8 @@ export function initTimeline({ getCatalog, getSwarm, catVisible, catOf, passesGr
       if ((s.launchYear ?? 9999) <= year && passesGroup(s) && passesType(s)) { c[catOf(s)]++; total++; }
     }
     for (const k of Object.keys(c)) $(`count-${k}`).textContent = c[k].toLocaleString();
+    const allEl = $('count-ALL');
+    if (allEl) allEl.textContent = total.toLocaleString();
     $('tl-label').textContent = `${year} · ${total.toLocaleString()} tracked`;
     // The readout on the globe itself (the legend's own label is inside a closed
     // drawer on a phone).  Same honest wording as capture mode: the dots are
@@ -81,8 +83,11 @@ export function initTimeline({ getCatalog, getSwarm, catVisible, catOf, passesGr
     if (timelineYear !== null) { updateTimelineReadout(timelineYear); return; }
     const catalog = getCatalog();
     const c = zeroCounts();
-    for (const s of catalog) if (passesGroup(s) && passesType(s)) c[catOf(s)]++;
+    let total = 0;
+    for (const s of catalog) if (passesGroup(s) && passesType(s)) { c[catOf(s)]++; total++; }
     for (const k of Object.keys(c)) $(`count-${k}`).textContent = c[k].toLocaleString();
+    const allEl = $('count-ALL');
+    if (allEl) allEl.textContent = total.toLocaleString();
   }
 
   function setTimelineYear(year) {

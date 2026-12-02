@@ -864,12 +864,35 @@ const { inspect: inspectShowpiece, leave: leaveShowpiece } = showpieces;
 
 // ---------------------------------------------------------------- legend ----
 
-document.querySelectorAll('#legend input[data-cat]').forEach((box) => {
+const catBoxes = [...document.querySelectorAll('#legend input[data-cat]')];
+const allSatsBox = $('toggle-all-sats');
+
+function syncAllCatsCheckbox() {
+  if (!allSatsBox || !catBoxes.length) return;
+  const checkedCount = catBoxes.filter((b) => b.checked).length;
+  allSatsBox.checked = checkedCount === catBoxes.length;
+  allSatsBox.indeterminate = checkedCount > 0 && checkedCount < catBoxes.length;
+}
+
+catBoxes.forEach((box) => {
   box.addEventListener('change', () => {
     catVisible[box.dataset.cat] = box.checked;
+    syncAllCatsCheckbox();
     timeline.refreshVisibility();
   });
 });
+
+allSatsBox?.addEventListener('change', () => {
+  const on = allSatsBox.checked;
+  allSatsBox.indeterminate = false;
+  for (const box of catBoxes) {
+    box.checked = on;
+    catVisible[box.dataset.cat] = on;
+  }
+  timeline.refreshVisibility();
+});
+
+syncAllCatsCheckbox();
 
 // Control panel (#legend): collapsible on desktop via ☰ or ◂, slide-in drawer on phones.
 const drawerMq = window.matchMedia('(max-width: 760px)');
