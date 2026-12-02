@@ -1127,6 +1127,16 @@ body.tl-on:not(.system-mode):not(.moon-mode):not(.clip-mode) #tl-era { top: calc
   font-size: 11.5px; color: #8595A8; line-height: 1.4; margin-bottom: 6px;
 }
 .imagery-error { color: #FF9A9E; }
+.imagery-warn {
+  background: rgba(255, 180, 84, 0.1);
+  border: 1px solid rgba(255, 180, 84, 0.35);
+  border-radius: 5px;
+  padding: 7px 9px;
+  margin: 8px 0 2px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #FFD294;
+}
 .imagery-credit {
   margin-top: 7px; font-size: 10.5px; line-height: 1.4; color: #6F7E94;
 }
@@ -1175,6 +1185,7 @@ body.body-mode #imagery-hud, body.clip-mode #imagery-hud { display: none; }
   color: #9FE7FA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .im-hud-sub { font-size: 10.5px; color: #8595A8; white-space: nowrap; }
+.im-hud-warn { font-size: 10.5px; color: #FFB454; line-height: 1.3; margin-top: 2px; }
 .im-hud-dates { display: flex; gap: 4px; }
 .im-hud-opacity {
   display: flex; align-items: center; gap: 6px;

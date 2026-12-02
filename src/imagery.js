@@ -45,6 +45,13 @@ import {
 
 const CACHE_TTL_MS = 10 * 60_000;
 
+const HIRES_BLOCKED_PANEL_MSG =
+  '⚠ High-res zoom tiles from planetarycomputer.microsoft.com appear blocked (e.g. Firefox Enhanced Tracking Protection or a privacy/ad blocker). Showing overview imagery instead — allow planetarycomputer.microsoft.com or turn off Enhanced Tracking Protection for this site to sharpen resolution when zooming in.';
+const HIRES_BLOCKED_HUD_MSG =
+  '⚠ Overview only — high-res zoom blocked (check Firefox Tracking Protection / ad blocker)';
+const HIRES_BLOCKED_TITLE =
+  'Allow planetarycomputer.microsoft.com or disable Enhanced Tracking Protection for this site for full zoom resolution.';
+
 let emptyTileCanvas = null;
 function getEmptyTileCanvas() {
   if (!emptyTileCanvas) {
@@ -454,6 +461,9 @@ export function initImagery({
 
   function clearGlobeOverlay() {
     overlayToken++;
+    if (activeOverlay?.removeErrorListener) {
+      try { activeOverlay.removeErrorListener(); } catch { /* ignore */ }
+    }
     if (activeOverlay?.layer) {
       try { viewer.imageryLayers.remove(activeOverlay.layer, true); } catch { /* ignore */ }
     }
@@ -612,6 +622,8 @@ export function initImagery({
     let footprintEntities = [];
     let overviewPromise = null;
     let mosaicBbox = null;
+    let hiResBlocked = false;
+    let removeErrorListener = null;
 
     const bust = opts.cacheBust ?? 0;
 
@@ -669,6 +681,9 @@ export function initImagery({
 
         // Clean up prior overlay and begin flyTo + footprint rendering immediately
         // without waiting for mosaic registration or tile overview stitching.
+        if (activeOverlay?.removeErrorListener) {
+          try { activeOverlay.removeErrorListener(); } catch { /* ignore */ }
+        }
         if (activeOverlay?.layer) {
           try { viewer.imageryLayers.remove(activeOverlay.layer, true); } catch { /* ignore */ }
         }
@@ -721,8 +736,10 @@ export function initImagery({
             toast?.(`Couldn’t load ${spec.label} swath imagery`, 4000);
             return;
           }
+          hiResBlocked = true;
           label = spec.label;
           sublabel = `${scenes.length} tiles · Overview · ${formatCaptureTime(latestDt)}`;
+          toast?.('High-res zoom tiles from planetarycomputer.microsoft.com are unavailable — showing overview imagery (check Firefox Tracking Protection or ad blocker).', 6000);
         }
       } else if (spec.kind === 'stac' && scene) {
         const [west, south, east, north] = scene.bbox;
@@ -765,9 +782,34 @@ export function initImagery({
 
       if (myToken !== overlayToken) return;
 
+      const isMpcTiledProvider =
+        (spec.stacProvider === 'mpc-s2' || spec.stacProvider === 'mpc-landsat')
+        && provider instanceof UrlTemplateImageryProvider;
+
       const nextLayer = viewer.imageryLayers.addImageryProvider(provider);
       nextLayer.alpha = overlayOpacity;
 
+      if (isMpcTiledProvider && provider.errorEvent?.addEventListener) {
+        let tileErrCount = 0;
+        removeErrorListener = provider.errorEvent.addEventListener((err) => {
+          if (myToken !== overlayToken || hiResBlocked) return;
+          const status = err?.error?.statusCode;
+          tileErrCount++;
+          if (!status || tileErrCount >= 2) {
+            hiResBlocked = true;
+            if (activeOverlay && activeOverlay.layer === nextLayer) {
+              activeOverlay.hiResBlocked = true;
+              updateHud();
+              if (activeSpec?.id === spec.id) renderPanel();
+            }
+            toast?.('High-res zoom tiles from planetarycomputer.microsoft.com appear blocked (check Firefox Tracking Protection or ad blocker).', 6000);
+          }
+        });
+      }
+
+      if (activeOverlay?.removeErrorListener) {
+        try { activeOverlay.removeErrorListener(); } catch { /* ignore */ }
+      }
       if (activeOverlay?.layer) {
         try { viewer.imageryLayers.remove(activeOverlay.layer, true); } catch { /* ignore */ }
       }
@@ -800,6 +842,8 @@ export function initImagery({
         sublabel,
         layer: nextLayer,
         overviewLayer: null,
+        removeErrorListener,
+        hiResBlocked,
         footprintEntities,
         opacity: overlayOpacity,
         dateMode,
@@ -925,6 +969,14 @@ export function initImagery({
     sub.className = 'im-hud-sub';
     sub.textContent = activeOverlay.sublabel;
     info.append(title, sub);
+    if (activeOverlay.hiResBlocked) {
+      const warn = document.createElement('span');
+      warn.className = 'im-hud-warn';
+      warn.setAttribute('role', 'status');
+      warn.title = HIRES_BLOCKED_TITLE;
+      warn.textContent = HIRES_BLOCKED_HUD_MSG;
+      info.appendChild(warn);
+    }
     hud.appendChild(info);
 
     if (activeOverlay.spec.supportsDateToggle) {
@@ -1244,6 +1296,14 @@ export function initImagery({
         retry.addEventListener('click', () => loadStacForPanel(true));
         errBox.appendChild(retry);
         box.appendChild(errBox);
+        if ((spec.stacProvider === 'mpc-s2' || spec.stacProvider === 'mpc-landsat')
+          && /networkerror|failed to fetch|load failed/i.test(panelState.error)) {
+          const hint = document.createElement('div');
+          hint.className = 'imagery-warn';
+          hint.setAttribute('role', 'status');
+          hint.textContent = '⚠ Requests to planetarycomputer.microsoft.com appear blocked by your browser (e.g. Firefox Enhanced Tracking Protection or an ad/privacy blocker). Allow planetarycomputer.microsoft.com or disable Enhanced Tracking Protection for this site.';
+          box.appendChild(hint);
+        }
       } else if (!panelState.scenes.length) {
         const empty = document.createElement('div');
         empty.className = 'imagery-note';
@@ -1362,6 +1422,16 @@ export function initImagery({
           singleBtn.addEventListener('click', () => toggleOverlay(spec, { scene }));
           box.appendChild(singleBtn);
         }
+
+        const isHiResBlocked = (spec.supportsMosaic && !scene.tileUrl)
+          || (activeOverlay?.spec.id === spec.id && activeOverlay?.hiResBlocked);
+        if (isHiResBlocked) {
+          const warn = document.createElement('div');
+          warn.className = 'imagery-warn';
+          warn.setAttribute('role', 'status');
+          warn.textContent = HIRES_BLOCKED_PANEL_MSG;
+          box.appendChild(warn);
+        }
       }
 
       if (spec.globeOverlay) {
@@ -1464,8 +1534,16 @@ export function initImagery({
 
     const credit = document.createElement('div');
     credit.className = 'imagery-credit';
-    const resHint = spec.nativeResLabel ? `${spec.nativeResLabel.charAt(0).toUpperCase()}${spec.nativeResLabel.slice(1)}. ` : '';
-    credit.textContent = `${resHint}${spec.description} Source: ${spec.attribution}.`;
+    const activeStacScene = spec.kind === 'stac'
+      ? (panelState.scenes[panelState.selectedSceneIdx] || panelState.scenes[0] || null)
+      : null;
+    const isFallbackOverview = Boolean(spec.supportsMosaic && activeStacScene && !activeStacScene.tileUrl);
+    if (isFallbackOverview) {
+      credit.textContent = `Overview fallback via ${activeStacScene.sourceLabel}. ${spec.description}`;
+    } else {
+      const resHint = spec.nativeResLabel ? `${spec.nativeResLabel.charAt(0).toUpperCase()}${spec.nativeResLabel.slice(1)}. ` : '';
+      credit.textContent = `${resHint}${spec.description} Source: ${spec.attribution}.`;
+    }
     box.appendChild(credit);
   }
 
