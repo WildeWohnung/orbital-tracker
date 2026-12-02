@@ -1,72 +1,7 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-01T00:15:45.885Z",
+  "updatedAt": "2026-12-02T03:00:59.255Z",
   "launches": [
-    {
-      "id": "b0d27def-0a88-44c3-a947-1fd5b8503e2c",
-      "name": "Falcon 9 Block 5 | USSF-380",
-      "rocket": "Falcon 9 Block 5",
-      "provider": "SpaceX",
-      "mission": "USSF-380",
-      "missionDesc": "A classified mission for the United States Space Force. It is possibly a batch of classified LEO satellites based on SpaceX’s Starshield satellite bus, based on locations of rocket stage drop zones being exact fits with previous Starlink Group 15 launches.",
-      "orbitAbbrev": "LEO",
-      "orbitName": "Low Earth Orbit",
-      "targetInclination": 53.2,
-      "status": "Success",
-      "statusName": "Launch Successful",
-      "net": "2026-11-30T04:22:05Z",
-      "netPrecision": "SEC",
-      "netPrecisionName": "Second",
-      "windowStart": "2026-11-30T02:26:00Z",
-      "windowEnd": "2026-11-30T06:26:00Z",
-      "webcastLive": false,
-      "livestreams": [
-        {
-          "url": "https://www.youtube.com/watch?v=6l2g2CgK1nM",
-          "title": "SpaceX USSF-380"
-        },
-        {
-          "url": "https://www.youtube.com/watch?v=IwYSJ4ne7GM",
-          "title": "SpaceX Falcon 9 rocket launches U.S. Space Force satellites from Vandenberg, Cal"
-        },
-        {
-          "url": "https://x.com/i/broadcasts/2ybQqgpAAEJmBB",
-          "title": "USSF-380 Mission"
-        }
-      ],
-      "padName": "Space Launch Complex 4E",
-      "padLat": 34.632,
-      "padLon": -120.611,
-      "locationName": "Vandenberg SFB, CA, USA",
-      "siteId": "vsfb",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20260816171423.jpg"
-    },
-    {
-      "id": "8b46d360-6b3b-423f-9036-d5568e485624",
-      "name": "Kinetica 1 | Unknown Payload",
-      "rocket": "Kinetica 1",
-      "provider": "CAS Space",
-      "mission": "Unknown Payload",
-      "missionDesc": "Details TBD.",
-      "orbitAbbrev": "N/A",
-      "orbitName": "Unknown",
-      "targetInclination": 43,
-      "status": "Go",
-      "statusName": "Go for Launch",
-      "net": "2026-12-01T01:45:00Z",
-      "netPrecision": "HR",
-      "netPrecisionName": "Hour",
-      "windowStart": "2026-12-01T01:38:00Z",
-      "windowEnd": "2026-12-01T02:03:00Z",
-      "webcastLive": false,
-      "livestreams": [],
-      "padName": "South China Sea (launch location 4)",
-      "padLat": 21.133333,
-      "padLon": 112.683333,
-      "locationName": "Haiyang Oriental Spaceport",
-      "siteId": null,
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/zhongke-1a_image_20220912002218.png"
-    },
     {
       "id": "e2523821-9760-4cb4-ad1f-7ce2e30419bd",
       "name": "Kuaizhou 11 | Unknown Payload",
@@ -92,37 +27,6 @@
       "locationName": "Jiuquan Satellite Launch Center, People's Republic of China",
       "siteId": "jiuquan",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/kuaizhou_11_lif_image_20240520155835.jpg"
-    },
-    {
-      "id": "5591cfa3-6336-41ab-a37a-7c57aa28ab5f",
-      "name": "Falcon 9 Block 5 | NROL-132",
-      "rocket": "Falcon 9 Block 5",
-      "provider": "SpaceX",
-      "mission": "NROL-132",
-      "missionDesc": "Sixteenth batch of satellites for a reconnaissance satellite constellation built by SpaceX and Northrop Grumman for the National Reconnaissance Office to provide imaging and other reconnaissance capabilities.",
-      "orbitAbbrev": "LEO",
-      "orbitName": "Low Earth Orbit",
-      "targetInclination": 43,
-      "status": "Go",
-      "statusName": "Go for Launch",
-      "net": "2026-12-02T20:30:00Z",
-      "netPrecision": "MIN",
-      "netPrecisionName": "Minute",
-      "windowStart": "2026-12-02T20:30:00Z",
-      "windowEnd": "2026-12-02T23:30:00Z",
-      "webcastLive": false,
-      "livestreams": [
-        {
-          "url": "https://x.com/i/broadcasts/2kEmZgyAnXEyJk",
-          "title": "NROL-132 Mission"
-        }
-      ],
-      "padName": "Space Launch Complex 4E",
-      "padLat": 34.632,
-      "padLon": -120.611,
-      "locationName": "Vandenberg SFB, CA, USA",
-      "siteId": "vsfb",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_on_slc_image_20241024165956.jpg"
     },
     {
       "id": "8bf5f61e-a7e1-41e6-aede-7b87e4beebab",
@@ -154,6 +58,37 @@
       "locationName": "Cape Canaveral SFS, FL, USA",
       "siteId": "ksc",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_image_20230807133459.jpeg"
+    },
+    {
+      "id": "5591cfa3-6336-41ab-a37a-7c57aa28ab5f",
+      "name": "Falcon 9 Block 5 | NROL-132",
+      "rocket": "Falcon 9 Block 5",
+      "provider": "SpaceX",
+      "mission": "NROL-132",
+      "missionDesc": "Sixteenth batch of satellites for a reconnaissance satellite constellation built by SpaceX and Northrop Grumman for the National Reconnaissance Office to provide imaging and other reconnaissance capabilities.",
+      "orbitAbbrev": "LEO",
+      "orbitName": "Low Earth Orbit",
+      "targetInclination": 43,
+      "status": "Go",
+      "statusName": "Go for Launch",
+      "net": "2026-12-04T20:02:00Z",
+      "netPrecision": "MIN",
+      "netPrecisionName": "Minute",
+      "windowStart": "2026-12-04T20:02:00Z",
+      "windowEnd": "2026-12-04T23:02:00Z",
+      "webcastLive": false,
+      "livestreams": [
+        {
+          "url": "https://x.com/i/broadcasts/2kEmZgyAnXEyJk",
+          "title": "NROL-132 Mission"
+        }
+      ],
+      "padName": "Space Launch Complex 4E",
+      "padLat": 34.632,
+      "padLon": -120.611,
+      "locationName": "Vandenberg SFB, CA, USA",
+      "siteId": "vsfb",
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_on_slc_image_20241024165956.jpg"
     },
     {
       "id": "b0dc988c-ea4a-423f-81b6-6b0fbe7cc17c",
@@ -1073,6 +1008,58 @@
       "locationName": "Cape Canaveral SFS, FL, USA",
       "siteId": "ksc",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/atlas_v_n22_image_20210813082339.jpeg"
+    },
+    {
+      "id": "7149bbf6-bf27-4115-bb19-8c7c7b93fad9",
+      "name": "KAIROS | JSDF SDA Demonstration satellite",
+      "rocket": "Kii-based Advanced & Instant ROcket System",
+      "provider": "Space One",
+      "mission": "JSDF SDA Demonstration satellite",
+      "missionDesc": "Demonstration satellite for Space Domain Awareness (SDA) observations of objects in low and high Earth orbits for the Japanese Ministry of Defense.",
+      "orbitAbbrev": "SSO",
+      "orbitName": "Sun-Synchronous Orbit",
+      "targetInclination": 97.6,
+      "status": "Go",
+      "statusName": "Go for Launch",
+      "net": "2027-01-22T06:00:00Z",
+      "netPrecision": "MIN",
+      "netPrecisionName": "Minute",
+      "windowStart": "2027-01-22T06:00:00Z",
+      "windowEnd": "2027-01-22T06:20:00Z",
+      "webcastLive": false,
+      "livestreams": [],
+      "padName": "Space One Launch Pad",
+      "padLat": 33.544224,
+      "padLon": 135.889502,
+      "locationName": "Spaceport Kii, Japan",
+      "siteId": "kii",
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/kairos_image_20240216144656.jpeg"
+    },
+    {
+      "id": "0d6ad64c-3aed-4041-b095-e1d951bc6d29",
+      "name": "Electron | Aspera",
+      "rocket": "Electron",
+      "provider": "Rocket Lab",
+      "mission": "Aspera",
+      "missionDesc": "Aspera houses an ultraviolet telescope and will examine hot gas in the intergalactic medium, thought to be contributing to the birth of stars and planets. Aspera will be the first NASA astrophysics mission to gather and map these ultraviolet light signatures, potentially unlockin",
+      "orbitAbbrev": "LEO",
+      "orbitName": "Low Earth Orbit",
+      "targetInclination": 43,
+      "status": "TBD",
+      "statusName": "To Be Determined",
+      "net": "2027-01-29T00:00:00Z",
+      "netPrecision": "DAY",
+      "netPrecisionName": "Day",
+      "windowStart": "2027-01-29T00:00:00Z",
+      "windowEnd": "2027-01-29T00:00:00Z",
+      "webcastLive": false,
+      "livestreams": [],
+      "padName": "Unknown Pad",
+      "padLat": -39.260881,
+      "padLon": 177.865826,
+      "locationName": "Rocket Lab Launch Complex 1, Mahia Peninsula, New Zealand",
+      "siteId": "mahia",
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg"
     }
   ]
 }
