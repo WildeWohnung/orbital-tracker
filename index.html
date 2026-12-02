@@ -25,6 +25,7 @@
        Trek / ArcGIS globe imagery is only fetched when you open the Moon or a
        planet, so it gets the lighter dns-prefetch. -->
   <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
+  <link rel="preconnect" href="https://services.arcgisonline.com" crossorigin />
   <link rel="dns-prefetch" href="https://trek.nasa.gov" />
   <link rel="dns-prefetch" href="https://astro.arcgis.com" />
   <link rel="dns-prefetch" href="https://gibs.earthdata.nasa.gov" />
@@ -391,6 +392,16 @@
       </div>
     </details>
 
+    <details id="sec-earth" class="legend-section">
+      <summary class="legend-sec-head"><span>🌍 Earth Model <span class="count" id="earth-active-label">Satellite</span></span><span class="sec-chevron" aria-hidden="true">▾</span></summary>
+      <div class="legend-sec-body">
+        <div id="earth-style-list" class="earth-style-list" role="group" aria-label="Earth basemap style"></div>
+        <div class="legend-divider"></div>
+        <label class="legend-row earth-opt-row" id="earth-labels-row"><input type="checkbox" id="toggle-earth-labels" /><span id="earth-labels-text">Country borders &amp; labels</span></label>
+        <label class="legend-row"><input type="checkbox" id="toggle-earth-lighting" checked />Day / night shading</label>
+      </div>
+    </details>
+
     <details id="sec-imagery" class="legend-section">
       <summary class="legend-sec-head"><span>📷 Live Imagery <span class="count" id="imagery-count">—</span></span><span class="sec-chevron" aria-hidden="true">▾</span></summary>
       <div class="legend-sec-body">
@@ -443,7 +454,7 @@
 
     <div class="legend-foot" id="status" role="status">loading catalog…</div>
     <!-- Where the data comes from — on screen, not only at the foot of the guide. -->
-    <div class="legend-foot legend-credit" id="data-credit">Data: <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a> · <a href="https://thespacedevs.com/llapi" target="_blank" rel="noopener">LL2</a> · <a href="https://earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs" target="_blank" rel="noopener">NASA GIBS</a> · <a href="https://www.nesdis.noaa.gov/" target="_blank" rel="noopener">NOAA</a> · <a href="https://view.eumetsat.int/" target="_blank" rel="noopener">EUMETSAT</a></div>
+    <div class="legend-foot legend-credit" id="data-credit">Data: <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a> · <a href="https://thespacedevs.com/llapi" target="_blank" rel="noopener">LL2</a> · <a href="https://earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs" target="_blank" rel="noopener">NASA GIBS</a> · <a href="https://www.nesdis.noaa.gov/" target="_blank" rel="noopener">NOAA</a> · <a href="https://view.eumetsat.int/" target="_blank" rel="noopener">EUMETSAT</a> · <a href="https://www.esri.com/" target="_blank" rel="noopener">Esri</a></div>
   </aside>
 
   <aside id="infopanel" class="detail-panel" hidden aria-label="Satellite details">

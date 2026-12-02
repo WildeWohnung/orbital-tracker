@@ -1,9 +1,8 @@
 // main.js — scene setup, render loop, and UI wiring.
 
 import {
-  Viewer, ImageryLayer, UrlTemplateImageryProvider, ArcGisMapServerImageryProvider,
-  DiscardMissingTileImagePolicy, EllipsoidTerrainProvider,
-  Credit, Cartesian3, Cartesian2, PointPrimitiveCollection, JulianDate,
+  Viewer, EllipsoidTerrainProvider,
+  Cartesian3, PointPrimitiveCollection, JulianDate,
   ScreenSpaceEventHandler, ScreenSpaceEventType, Moon, defined,
   PolylineCollection, DistanceDisplayCondition, Quaternion,
   CallbackProperty, LabelCollection,
@@ -36,6 +35,7 @@ import { initLaunches } from './launches.js';
 import { initPayload } from './payload.js';
 import { initImagery } from './imagery.js';
 import { initMapScale } from './map-scale.js';
+import { createInitialEarthLayer, initEarthModel } from './earth-model.js';
 import { esc } from './esc.js';
 import { initAnalytics, track, trackedEvents } from './analytics.js';
 import { initClip, clipMode } from './clip.js';
@@ -48,45 +48,13 @@ initRecovery();    // count failures; recover from a lost graphics context (reco
 
 // ---------------------------------------------------------------- scene ----
 
-// Esri World Imagery: global high-resolution satellite imagery, street-level
-// (~0.3 m/px) in populated areas, served keylessly with attribution.  Swap in
-// Cesium Ion's Bing Aerial + World Terrain here if you ever add an Ion token.
-const ESRI_WORLD_IMAGERY_URL = 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer';
-const ESRI_CREDIT = new Credit('Imagery © Esri — Maxar, Earthstar Geographics, and the GIS User Community');
-
-function createFallbackEsriProvider() {
-  return new UrlTemplateImageryProvider({
-    url: `${ESRI_WORLD_IMAGERY_URL}/tile/{z}/{y}/{x}`,
-    maximumLevel: 19,
-    credit: ESRI_CREDIT,
-    tileDiscardPolicy: new DiscardMissingTileImagePolicy({
-      missingImageUrl: `${ESRI_WORLD_IMAGERY_URL}/tile/19/0/0`,
-      pixelsToCheck: [
-        new Cartesian2(0, 0),
-        new Cartesian2(200, 20),
-        new Cartesian2(20, 200),
-        new Cartesian2(80, 110),
-        new Cartesian2(160, 130),
-      ],
-      disableCheckIfAllPixelsAreTransparent: true,
-    }),
-  });
-}
-
-// ArcGisMapServerImageryProvider automatically attaches DiscardMissingTileImagePolicy
-// so Esri's "Map data not yet available" tiles over oceans/rural areas are discarded
-// and Cesium smoothly oversamples the highest available imagery level instead.
-const ESRI_BASE_LAYER = ImageryLayer.fromProviderAsync(
-  ArcGisMapServerImageryProvider.fromUrl(ESRI_WORLD_IMAGERY_URL, {
-    enablePickFeatures: false,
-  }).catch(() => createFallbackEsriProvider()),
-);
+const initialEarth = createInitialEarthLayer();
 
 // How close the camera may get to the globe when not inspecting a satellite.
 const MIN_ZOOM_GROUND_M = 80;
 
 const viewer = new Viewer('cesiumContainer', {
-  baseLayer: ESRI_BASE_LAYER,
+  baseLayer: initialEarth.baseLayer,
   terrainProvider: new EllipsoidTerrainProvider(),
   baseLayerPicker: false, geocoder: false, homeButton: false,
   sceneModePicker: false, navigationHelpButton: false, animation: false,
@@ -100,6 +68,11 @@ viewer.scene.globe.enableLighting = true;
 viewer.scene.screenSpaceCameraController.minimumZoomDistance = MIN_ZOOM_GROUND_M;
 viewer.clock.shouldAnimate = true;
 viewer.clock.multiplier = 1;
+const earthModel = initEarthModel({
+  viewer,
+  initialBaseLayer: initialEarth.baseLayer,
+  initialPrefs: initialEarth.prefs,
+});
 
 // The "◐ Moon" toggle flies to a separate lunar globe (LRO imagery on the
 // Moon ellipsoid) you can zoom into; see src/moon.js.
@@ -1605,6 +1578,7 @@ window.__orbital = {
   launches,                                                 // debug: spaceports & upcoming launches
   payload,                                                  // debug: payload specs & 3D FOV/swath
   imagery,                                                  // debug: live & recent satellite imagery
+  earthModel,                                               // debug: Earth basemap & lighting switcher
   mapScale,                                                 // debug: dynamic geodesic map scale bar
   tour,                                                     // debug: the guided tour
   starter,                                                  // debug: the first-visit card

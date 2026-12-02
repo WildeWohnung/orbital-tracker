@@ -761,6 +761,31 @@ body.system-mode #explore-menu, body.moon-mode #explore-menu { display: none; }
 .sub-item-tag { font-family: ui-monospace, monospace; font-size: 10px; color: #FFB454; flex-shrink: 0; }
 .sub-item-sub { font-size: 10.5px; color: #8595A8; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gs-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+
+/* ---- Earth model switcher ---- */
+.earth-style-list { display: flex; flex-direction: column; gap: 4px; }
+.earth-style-btn {
+  display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+  padding: 6px 8px; border-radius: 5px; cursor: pointer;
+  background: rgba(17, 25, 38, 0.72); border: 1px solid #192434; color: #C9D4E3;
+  transition: border-color 0.15s, background 0.15s;
+}
+.earth-style-btn:hover, .earth-style-btn.active {
+  border-color: #FFB454; background: rgba(255, 180, 84, 0.11);
+}
+.earth-swatch {
+  width: 22px; height: 22px; border-radius: 50%; flex: none;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.45);
+}
+.earth-style-btn.active .earth-swatch { border-color: #FFB454; }
+.earth-style-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.earth-style-name { font-size: 12px; font-weight: 600; color: #E8EFF8; line-height: 1.2; }
+.earth-style-sub {
+  font-size: 10.5px; color: #8595A8; line-height: 1.25;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.earth-opt-row.disabled { opacity: 0.55; cursor: default; }
 .legend-title {
   font-family: ui-monospace, monospace; font-size: 10px;
   letter-spacing: 0.2em; text-transform: uppercase; color: #8595A8;
@@ -1397,6 +1422,7 @@ body.body-mode #map-scale, body.clip-mode #map-scale { display: none; }
 
   /* Marquee touch controls at real finger sizes (44px guideline, ≥34px min). */
   .group-chip { min-height: 34px; padding: 6px 12px; }
+  .earth-style-btn { min-height: 40px; padding: 7px 9px; }
   #pass-setloc, #pass-geoloc { min-height: 36px; padding: 7px 12px; }
   #pass-minel, #conj-range, #tl-speed { min-height: 34px; }
   /* no legend in the system / moon scenes, so no button either */
