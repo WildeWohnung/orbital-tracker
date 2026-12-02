@@ -24,6 +24,7 @@ import {
   withCacheBust,
   unionBboxes,
   filterLatestBurst,
+  stacGetSearchUrl,
   normalizeStacItem,
 } from '../src/imagery-sources.js';
 
@@ -234,7 +235,7 @@ describe('normalizeStacItem', () => {
       platform: 'sentinel-2b',
       cloudCover: 5.4,
       noDataPct: null,
-      tileCode: '',
+      tileCode: '36UXA',
       bbox: [34.5, 50.3, 35.9, 50.5],
       centerLon: 35.2,
       centerLat: 50.4,
@@ -376,5 +377,38 @@ describe('spatial pruning and overview canvas helpers', () => {
       width: 200,
       height: 200,
     });
+  });
+
+  it('extracts grid:code MGRS tile codes on EarthSearch Sentinel-2 items', () => {
+    const item = normalizeStacItem({
+      id: 'S2C_6VUJ_20261201_0_L2A',
+      bbox: [-144, 60, -142, 61],
+      properties: {
+        datetime: '2026-12-01T21:19:17Z',
+        platform: 'sentinel-2c',
+        'grid:code': 'MGRS-10SFG',
+      },
+      assets: { thumbnail: { href: 'https://sentinel-cogs.s3.us-west-2.amazonaws.com/preview.jpg' } },
+    }, 'earthsearch-s2');
+    expect(item?.tileCode).toBe('10SFG');
+  });
+
+  it('builds preflight-free STAC GET search URLs', () => {
+    const url = stacGetSearchUrl('https://planetarycomputer.microsoft.com/api/stac/v1/search', {
+      collections: ['sentinel-2-l2a'],
+      limit: 200,
+      sortby: '-properties.datetime',
+      datetime: '2026-12-01T13:12:41.025000Z',
+      query: { platform: { eq: 'Sentinel-2C' } },
+      fields: '-assets,+id',
+    });
+    const parsed = new URL(url);
+    expect(parsed.origin + parsed.pathname).toBe('https://planetarycomputer.microsoft.com/api/stac/v1/search');
+    expect(parsed.searchParams.get('collections')).toBe('sentinel-2-l2a');
+    expect(parsed.searchParams.get('limit')).toBe('200');
+    expect(parsed.searchParams.get('sortby')).toBe('-properties.datetime');
+    expect(parsed.searchParams.get('datetime')).toBe('2026-12-01T13:12:41.025000Z');
+    expect(JSON.parse(parsed.searchParams.get('query'))).toEqual({ platform: { eq: 'Sentinel-2C' } });
+    expect(parsed.searchParams.get('fields')).toBe('-assets,+id');
   });
 });

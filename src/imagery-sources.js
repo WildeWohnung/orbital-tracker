@@ -341,6 +341,33 @@ export function stacEndpointFor(providerKey) {
 }
 
 /**
+ * Build a preflight-free STAC API GET search URL (`collection(s)`, `limit`,
+ * `sortby`, `datetime`, JSON `query`, and optional `fields` filter).
+ */
+export function stacGetSearchUrl(endpoint, {
+  collections,
+  limit,
+  sortby,
+  datetime,
+  query,
+  fields,
+} = {}) {
+  const sp = new URLSearchParams();
+  if (Array.isArray(collections) && collections.length) {
+    sp.set('collections', collections.join(','));
+  } else if (typeof collections === 'string' && collections) {
+    sp.set('collections', collections);
+  }
+  if (Number.isFinite(limit)) sp.set('limit', String(limit));
+  if (sortby) sp.set('sortby', sortby);
+  if (datetime) sp.set('datetime', datetime);
+  if (query && typeof query === 'object') sp.set('query', JSON.stringify(query));
+  if (fields) sp.set('fields', fields);
+  const qs = sp.toString();
+  return qs ? `${endpoint}?${qs}` : endpoint;
+}
+
+/**
  * Normalize a STAC GeoJSON Feature into a compact scene record, or return null
  * if it lacks a valid HTTPS preview URL or 4-number [west, south, east, north] bbox.
  */
@@ -383,6 +410,10 @@ export function normalizeStacItem(feature, providerKey) {
     );
     thumbUrl = previewUrl;
     fullUrl = previewUrl;
+    if (providerKey === 'earthsearch-s2') {
+      const gridCode = String(props['grid:code'] || '').replace(/^MGRS-/i, '');
+      tileCode = gridCode || (/^S2[A-Z]_([0-9]{1,2}[A-Z]{3})_/.exec(String(feature.id))?.[1] || '');
+    }
   }
   if (!/^https:\/\//i.test(previewUrl)) return null;
 

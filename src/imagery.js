@@ -39,6 +39,7 @@ import {
   unionBboxes,
   filterLatestBurst,
   stacEndpointFor,
+  stacGetSearchUrl,
   normalizeStacItem,
 } from './imagery-sources.js';
 
@@ -206,7 +207,7 @@ export function initImagery({
     const cached = headAgeCache.get(url);
     if (!force && cached && Date.now() - cached.ts < CACHE_TTL_MS) return cached.lastModifiedMs;
     try {
-      const res = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(8000) });
+      const res = await fetch(url, { method: 'HEAD', credentials: 'omit', signal: AbortSignal.timeout(8000) });
       if (!res.ok) return null;
       const lm = res.headers.get('last-modified');
       const ms = lm ? Date.parse(lm) : NaN;
@@ -225,7 +226,7 @@ export function initImagery({
     try {
       const base = `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${encodeURIComponent(layer)}/default/${encodeURIComponent(dateStr)}/${encodeURIComponent(matrixSet)}/0/0/0.${ext}`;
       const url = force ? withCacheBust(base, Date.now()) : base;
-      const res = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(8000) });
+      const res = await fetch(url, { method: 'HEAD', credentials: 'omit', signal: AbortSignal.timeout(8000) });
       if (!res.ok) return null;
       const iso = res.headers.get('layer-time-actual') || '';
       if (!Number.isFinite(Date.parse(iso))) return null;
@@ -243,7 +244,7 @@ export function initImagery({
     try {
       const base = 'https://view.eumetsat.int/geoserver/wms?service=WMS&request=GetCapabilities';
       const url = force ? withCacheBust(base, Date.now()) : base;
-      const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      const res = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(8000) });
       if (!res.ok) return null;
       const xml = await res.text();
       const map = parseEumetsatLayerTimes(xml);
@@ -283,6 +284,7 @@ export function initImagery({
   async function postStacSearch(endpoint, body) {
     const res = await fetch(endpoint, {
       method: 'POST',
+      credentials: 'omit',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(12_000),
@@ -292,29 +294,91 @@ export function initImagery({
     return Array.isArray(data?.features) ? data.features : [];
   }
 
+  async function getStacSearch(endpoint, params) {
+    const url = stacGetSearchUrl(endpoint, params);
+    const res = await fetch(url, {
+      credentials: 'omit',
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    return Array.isArray(data?.features) ? data.features : [];
+  }
+
+  async function queryEarthSearchSentinel2(spec) {
+    const esEndpoint = stacEndpointFor('earthsearch-s2');
+    const platform = String(spec.platform || '').toLowerCase();
+    const headFeatures = await getStacSearch(esEndpoint, {
+      collections: [spec.collection],
+      limit: 1,
+      sortby: '-properties.datetime',
+      query: { platform: { eq: platform } },
+    });
+    const latestDt = headFeatures[0]?.properties?.datetime;
+    if (!latestDt) return [];
+    const ms = Date.parse(latestDt);
+    const datetimeWindow = Number.isFinite(ms)
+      ? `${new Date(ms - 10 * 60_000).toISOString()}/${new Date(ms + 60_000).toISOString()}`
+      : latestDt;
+    const allFeatures = await getStacSearch(esEndpoint, {
+      collections: [spec.collection],
+      limit: 100,
+      datetime: datetimeWindow,
+      query: { platform: { eq: platform } },
+    });
+    const items = allFeatures.map((f) => normalizeStacItem(f, 'earthsearch-s2')).filter(Boolean);
+    items.sort((a, b) => (b.centerLat - a.centerLat) || (a.centerLon - b.centerLon));
+    return items;
+  }
+
   async function queryStac(spec, withCloudFilter = true) {
     const endpoint = stacEndpointFor(spec.stacProvider);
     if (!endpoint) throw new Error('Unknown STAC provider');
 
-    if (spec.fetchAllLatestTimestamp) {
-      const headFeatures = await postStacSearch(endpoint, {
-        collections: [spec.collection],
-        limit: 1,
-        sortby: [{ field: 'properties.datetime', direction: 'desc' }],
-        query: { platform: { eq: spec.platform } },
-      });
-      const latestDt = headFeatures[0]?.properties?.datetime;
-      if (!latestDt) return [];
+    if (spec.fetchAllLatestTimestamp && spec.stacProvider === 'mpc-s2') {
+      try {
+        const headFeatures = await getStacSearch(endpoint, {
+          collections: [spec.collection],
+          limit: 1,
+          sortby: '-properties.datetime',
+          query: { platform: { eq: spec.platform } },
+          fields: '-assets,-links,-stac_extensions,+id,+properties.datetime',
+        });
+        const latestDt = headFeatures[0]?.properties?.datetime;
+        if (!latestDt) return [];
 
-      const allFeatures = await postStacSearch(endpoint, {
+        const allFeatures = await getStacSearch(endpoint, {
+          collections: [spec.collection],
+          limit: 200,
+          datetime: latestDt,
+          query: { platform: { eq: spec.platform } },
+          fields: '-assets,-links,-stac_extensions,+id,+bbox,+properties.datetime,+properties.platform,+properties.eo:cloud_cover,+properties.s2:mgrs_tile,+properties.s2:nodata_pixel_percentage',
+        });
+        const items = allFeatures.map((f) => normalizeStacItem(f, spec.stacProvider)).filter(Boolean);
+        items.sort((a, b) => (b.centerLat - a.centerLat) || (a.centerLon - b.centerLon));
+        return items;
+      } catch (mpcErr) {
+        try {
+          const fallbackItems = await queryEarthSearchSentinel2(spec);
+          if (fallbackItems.length) return fallbackItems;
+        } catch { /* fall through to primary error */ }
+        throw mpcErr;
+      }
+    }
+
+    if (spec.stacProvider === 'mpc-landsat') {
+      const query = { platform: { eq: spec.platform } };
+      if (withCloudFilter && Number.isFinite(spec.maxCloud)) {
+        query['eo:cloud_cover'] = { lte: spec.maxCloud };
+      }
+      const features = await getStacSearch(endpoint, {
         collections: [spec.collection],
-        limit: 200,
-        datetime: latestDt,
-        query: { platform: { eq: spec.platform } },
+        limit: 12,
+        sortby: '-properties.datetime',
+        query,
+        fields: '-assets,-links,-stac_extensions,+id,+bbox,+properties.datetime,+properties.platform,+properties.eo:cloud_cover',
       });
-      const items = allFeatures.map((f) => normalizeStacItem(f, spec.stacProvider)).filter(Boolean);
-      items.sort((a, b) => (b.centerLat - a.centerLat) || (a.centerLon - b.centerLon));
-      return items;
+      return features.map((f) => normalizeStacItem(f, spec.stacProvider)).filter(Boolean);
     }
 
     const body = {
@@ -346,6 +410,7 @@ export function initImagery({
 
     const res = await fetch('https://planetarycomputer.microsoft.com/api/data/v1/mosaic/register', {
       method: 'POST',
+      credentials: 'omit',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         collections: [spec.collection],
@@ -634,11 +699,31 @@ export function initImagery({
           () => myToken !== overlayToken,
         ).catch(() => null);
 
-        const searchId = await registerMpcMosaic(spec, latestDt, !!bust);
-        if (myToken !== overlayToken) return;
-        provider = createPrunedMosaicProvider(searchId, spec, scenes, rect);
-        label = spec.label;
-        sublabel = `${scenes.length} tiles · 10 m/px · ${formatCaptureTime(latestDt)}`;
+        let searchId = null;
+        if (scenes.some((s) => s.tileUrl)) {
+          try {
+            searchId = await registerMpcMosaic(spec, latestDt, !!bust);
+          } catch {
+            searchId = null;
+          }
+          if (myToken !== overlayToken) return;
+        }
+        if (searchId) {
+          provider = createPrunedMosaicProvider(searchId, spec, scenes, rect);
+          label = spec.label;
+          sublabel = `${scenes.length} tiles · 10 m/px · ${formatCaptureTime(latestDt)}`;
+        } else {
+          provider = await overviewPromise;
+          overviewPromise = null;
+          if (myToken !== overlayToken) return;
+          if (!provider) {
+            removeFootprintEntities(footprintEntities);
+            toast?.(`Couldn’t load ${spec.label} swath imagery`, 4000);
+            return;
+          }
+          label = spec.label;
+          sublabel = `${scenes.length} tiles · Overview · ${formatCaptureTime(latestDt)}`;
+        }
       } else if (spec.kind === 'stac' && scene) {
         const [west, south, east, north] = scene.bbox;
         const rect = Rectangle.fromDegrees(west, south, east, north);
@@ -1405,7 +1490,7 @@ export function initImagery({
       });
       panelState.selectedSceneIdx = bestIdx;
       renderPanel();
-      if (activeSpec.supportsMosaic && items.length > 1 && items[0]?.datetime) {
+      if (activeSpec.supportsMosaic && items.length > 1 && items[0]?.datetime && items[0]?.tileUrl) {
         registerMpcMosaic(activeSpec, items[0].datetime, force).catch(() => {});
       }
     } catch (err) {
