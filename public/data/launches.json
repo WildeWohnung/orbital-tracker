@@ -1,50 +1,7 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-05T08:03:24.858Z",
+  "updatedAt": "2026-12-05T20:40:57.333Z",
   "launches": [
-    {
-      "id": "8bf5f61e-a7e1-41e6-aede-7b87e4beebab",
-      "name": "Falcon 9 Block 5 | CHORUS",
-      "rocket": "Falcon 9 Block 5",
-      "provider": "SpaceX",
-      "mission": "CHORUS",
-      "missionDesc": "CHORUS is MDA's next generation Earth observation constellation, consisting of 2 radar satellites (C-band SAR and X-band SAR), in a 53.5 degree 600 km altitude LEO, with the X-band trailing the C-band by 60 minutes. A collaborative multi-sensor constellation, CHORUS will bring to",
-      "orbitAbbrev": "LEO",
-      "orbitName": "Low Earth Orbit",
-      "targetInclination": 43,
-      "status": "Success",
-      "statusName": "Launch Successful",
-      "net": "2026-12-04T12:55:00Z",
-      "netPrecision": "MIN",
-      "netPrecisionName": "Minute",
-      "windowStart": "2026-12-04T12:55:00Z",
-      "windowEnd": "2026-12-04T13:24:00Z",
-      "webcastLive": false,
-      "livestreams": [
-        {
-          "url": "https://www.youtube.com/watch?v=jH1r8hpNY78",
-          "title": "SpaceX CHORUS"
-        },
-        {
-          "url": "https://www.youtube.com/watch?v=Mn8S3YsgJXU",
-          "title": "Watch Live: SpaceX Falcon 9 rocket launches radar-imaging satellite for MDA Spac"
-        },
-        {
-          "url": "https://www.youtube.com/watch?v=95gIKH_Bk4A",
-          "title": "SpaceX Launches Falcon 9 with CHORUS & Others"
-        },
-        {
-          "url": "https://x.com/i/broadcasts/2VNlrbYvYNmMgM",
-          "title": "MDA Space – MDA CHORUS Mission"
-        }
-      ],
-      "padName": "Space Launch Complex 40",
-      "padLat": 28.56194122,
-      "padLon": -80.57735736,
-      "locationName": "Cape Canaveral SFS, FL, USA",
-      "siteId": "ksc",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_image_20230807133459.jpeg"
-    },
     {
       "id": "5591cfa3-6336-41ab-a37a-7c57aa28ab5f",
       "name": "Falcon 9 Block 5 | NROL-132",
@@ -57,16 +14,20 @@
       "targetInclination": 43,
       "status": "Go",
       "statusName": "Go for Launch",
-      "net": "2026-12-05T19:48:00Z",
+      "net": "2026-12-05T21:00:00Z",
       "netPrecision": "MIN",
       "netPrecisionName": "Minute",
       "windowStart": "2026-12-05T19:48:00Z",
-      "windowEnd": "2026-12-05T22:48:00Z",
-      "webcastLive": false,
+      "windowEnd": "2026-12-05T23:48:00Z",
+      "webcastLive": true,
       "livestreams": [
         {
           "url": "https://www.youtube.com/watch?v=ojZZHkUU55g",
           "title": "GO! - SpaceX - Falcon 9 - NROL-132 - SLC-4E - Vandenberg Space Force Base, CA - "
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=616dSPCHYio",
+          "title": "Live: SpaceX Falcon 9 rocket launches satellites for U.S. spy satellite agency f"
         },
         {
           "url": "https://x.com/i/broadcasts/2kEmZgyAnXEyJk",
@@ -1086,6 +1047,32 @@
       "locationName": "Cape Canaveral SFS, FL, USA",
       "siteId": "ksc",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/atlas_v_n22_image_20210813082339.jpeg"
+    },
+    {
+      "id": "7149bbf6-bf27-4115-bb19-8c7c7b93fad9",
+      "name": "KAIROS | JSDF SDA Demonstration satellite",
+      "rocket": "Kii-based Advanced & Instant ROcket System",
+      "provider": "Space One",
+      "mission": "JSDF SDA Demonstration satellite",
+      "missionDesc": "Demonstration satellite for Space Domain Awareness (SDA) observations of objects in low and high Earth orbits for the Japanese Ministry of Defense.",
+      "orbitAbbrev": "SSO",
+      "orbitName": "Sun-Synchronous Orbit",
+      "targetInclination": 97.6,
+      "status": "Go",
+      "statusName": "Go for Launch",
+      "net": "2027-01-22T06:00:00Z",
+      "netPrecision": "MIN",
+      "netPrecisionName": "Minute",
+      "windowStart": "2027-01-22T06:00:00Z",
+      "windowEnd": "2027-01-22T06:20:00Z",
+      "webcastLive": false,
+      "livestreams": [],
+      "padName": "Space One Launch Pad",
+      "padLat": 33.544224,
+      "padLon": 135.889502,
+      "locationName": "Spaceport Kii, Japan",
+      "siteId": "kii",
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/kairos_image_20240216144656.jpeg"
     }
   ]
 }
