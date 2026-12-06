@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-05T20:40:57.333Z",
+  "updatedAt": "2026-12-06T07:47:27.269Z",
   "launches": [
     {
       "id": "5591cfa3-6336-41ab-a37a-7c57aa28ab5f",
@@ -12,18 +12,18 @@
       "orbitAbbrev": "LEO",
       "orbitName": "Low Earth Orbit",
       "targetInclination": 43,
-      "status": "Go",
-      "statusName": "Go for Launch",
+      "status": "Success",
+      "statusName": "Launch Successful",
       "net": "2026-12-05T21:00:00Z",
       "netPrecision": "MIN",
       "netPrecisionName": "Minute",
       "windowStart": "2026-12-05T19:48:00Z",
       "windowEnd": "2026-12-05T23:48:00Z",
-      "webcastLive": true,
+      "webcastLive": false,
       "livestreams": [
         {
-          "url": "https://www.youtube.com/watch?v=ojZZHkUU55g",
-          "title": "GO! - SpaceX - Falcon 9 - NROL-132 - SLC-4E - Vandenberg Space Force Base, CA - "
+          "url": "https://www.youtube.com/watch?v=z-838WHey7A",
+          "title": "SpaceX NROL-132"
         },
         {
           "url": "https://www.youtube.com/watch?v=616dSPCHYio",
@@ -39,7 +39,7 @@
       "padLon": -120.611,
       "locationName": "Vandenberg SFB, CA, USA",
       "siteId": "vsfb",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_on_slc_image_20241024165956.jpg"
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_on_slc_image_20261205204358.jpg"
     },
     {
       "id": "b0dc988c-ea4a-423f-81b6-6b0fbe7cc17c",
