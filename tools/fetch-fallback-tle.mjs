@@ -5,10 +5,10 @@
 // from (tools/prepare-data.mjs), what the image tools use, and the app's last
 // resort if its data/ folder cannot be read.
 //
-// It is copied from the LIVE SITE's own data/active.tle — which the deploy
-// refreshes from CelesTrak every four hours (tools/fetch-data.mjs) — so this
-// makes no request to CelesTrak at all.  Run every Monday by
-// .github/workflows/refresh-snapshot.yml.
+// It is copied from public/data/active.tle (refreshed every 6 hours by
+// .github/workflows/update-data.yml) — or from ORBITAL_SITE_BASE/data/active.tle
+// if ORBITAL_SITE_BASE is set — so this makes no request to CelesTrak at all.
+// Run every Monday by .github/workflows/refresh-snapshot.yml.
 //
 // The result is validated first (tools/tle-snapshot.mjs): an error page, a
 // partial file or stale data writes nothing and exits non-zero, leaving the
@@ -20,33 +20,40 @@
 // mirror's catalog is not the active list — it included thousands of debris
 // fragments and rocket bodies, which the app then showed as satellites.)
 
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateSnapshot } from './tle-snapshot.mjs';
 
-const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'fallback', 'active.tle');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = join(ROOT, 'public', 'fallback', 'active.tle');
+const LOCAL_ACTIVE = join(ROOT, 'public', 'data', 'active.tle');
 const SITE_BASE = (process.env.ORBITAL_SITE_BASE || '').replace(/\/$/, '');
-if (!SITE_BASE) {
-  console.error('ORBITAL_SITE_BASE is not set — set it to your deployed site URL to refresh fallback/active.tle');
-  process.exit(1);
-}
-const URL_ACTIVE = `${SITE_BASE}/data/active.tle?t=${Date.now()}`;
 
-const controller = new AbortController();
-const timer = setTimeout(() => controller.abort(), 120_000);
 let text;
-try {
-  const res = await fetch(URL_ACTIVE, {
-    signal: controller.signal,
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  text = await res.text();
-} catch (err) {
-  console.error(`the live site's data/active.tle could not be read (${err.message}) — keeping the existing snapshot`);
-  process.exit(1);
-} finally {
-  clearTimeout(timer);
+if (SITE_BASE) {
+  const URL_ACTIVE = `${SITE_BASE}/data/active.tle?t=${Date.now()}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 120_000);
+  try {
+    const res = await fetch(URL_ACTIVE, {
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    text = await res.text();
+  } catch (err) {
+    console.error(`the live site's data/active.tle could not be read (${err.message}) — keeping the existing snapshot`);
+    process.exit(1);
+  } finally {
+    clearTimeout(timer);
+  }
+} else {
+  try {
+    text = await readFile(LOCAL_ACTIVE, 'utf8');
+  } catch (err) {
+    console.error(`public/data/active.tle could not be read (${err.message}) — keeping the existing snapshot`);
+    process.exit(1);
+  }
 }
 
 const { problems, count, medianEpochMs } = validateSnapshot(text);

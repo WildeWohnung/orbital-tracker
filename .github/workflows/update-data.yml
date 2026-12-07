@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: update-data
@@ -42,6 +43,8 @@ jobs:
       - name: Verify data integrity with unit tests
         run: npm test
       - name: Commit updated public/data if changed
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if git diff --quiet public/data/ && [ -z "$(git ls-files --others --exclude-standard public/data/)" ]; then
             echo "No changes in public/data/"
@@ -52,3 +55,4 @@ jobs:
           git add public/data/
           git commit -m "chore(data): refresh orbital, launch & payload catalogs"
           git push
+          gh workflow run "Deploy to GitHub Pages" --ref main

@@ -1,8 +1,8 @@
 // clip.js — capture mode, for recording the launch timeline as a shareable
 // clip.  Open the app with ?clip on the URL:
 //
-//   https://jerredcook.github.io/orbital/?clip          (≈40 s)
-//   …/orbital/?clip=60                                  (stretch it to ≈60 s)
+//   https://wildewohnung.github.io/orbital-tracker/?clip   (≈40 s)
+//   …/?clip=60                                             (stretch it to ≈60 s)
 //
 // Every panel and button is hidden, leaving the globe, a large year + object
 // count, the era banners and a small wordmark + address.  Start your screen

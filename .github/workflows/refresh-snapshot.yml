@@ -4,8 +4,9 @@ name: Refresh satellite snapshot
 # repository: what laptop builds, forks and the test suites are built from, and
 # the app's last resort.  Left alone it goes stale (it had drifted five months
 # by November 2026), so once a week it is replaced with the copy the live site
-# is serving (data/active.tle, which the deploy refreshes from CelesTrak every
-# four hours).  This job makes no request to CelesTrak.
+# is serving (data/active.tle, refreshed every 6 hours by update-data.yml, or
+# ORBITAL_SITE_BASE/data/active.tle if configured).  This job makes no request
+# to CelesTrak.
 # The copy is validated first; if it is not a current, well-formed active list
 # nothing is written, the job fails and the old snapshot stays.
 # A push made with GITHUB_TOKEN does not trigger the deploy workflow, so it is

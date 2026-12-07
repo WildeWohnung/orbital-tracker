@@ -1,6 +1,6 @@
 // serve-dist.mjs — a deliberately dumb static server for the production build,
 // used by the CI smoke gate (and local prod smokes).  Serves dist/ under the
-// same /orbital/ base GitHub Pages uses.  Exists because `vite preview` was
+// base path configured via VITE_BASE_PATH (default '/').  Exists because `vite preview` was
 // observed 404-ing real assets when the request carried browser Accept-Encoding
 // headers (falling back to the SPA index), which broke headless runs; this does
 // nothing clever: read file, set MIME, send bytes.

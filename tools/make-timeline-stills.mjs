@@ -26,7 +26,10 @@ if (snap.problems.length && !process.env.ALLOW_BAD_SNAPSHOT) {
   process.exit(1);
 }
 
-const SITE = process.env.SMOKE_URL || `http://localhost:${process.env.PORT || '4173'}/orbital/`;
+const rawBase = process.env.VITE_BASE_PATH || '/';
+const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+const SITE = process.env.SMOKE_URL || `http://localhost:${process.env.PORT || '4173'}${base}`;
+const SITE_LABEL = process.env.ORBITAL_SITE_LABEL || 'wildewohnung.github.io/orbital-tracker';
 const OUT = resolve(process.argv[2] || 'timeline-stills');
 const YEARS = (process.argv[3] || '2000,2010,2018,2026').split(',').map(Number);
 const PANEL = 900;   // CSS px, rendered at 2×
@@ -118,7 +121,7 @@ const sheet = `<style>${css}</style><div class="sheet" id="shot">
   <p class="sub">Each dot is one of the ${fmt(last.count)} satellites active as of ${dateLabel}, at its real position. A panel shows only those already launched by the end of that year. Dead satellites and debris are not included.</p>
   ${legend}
   <div class="grid">${panels.map((q) => `<div class="cell"><img src="${uri(q.png)}">${tag(q)}</div>`).join('')}</div>
-  <div class="foot"><span>${source}</span><span>jerredcook.github.io/orbital</span></div>
+  <div class="foot"><span>${source}</span><span>${SITE_LABEL}</span></div>
 </div>`;
 const c = await b.newPage({ viewport: { width: 1200, height: 1400 }, deviceScaleFactor: 2 });
 await c.setContent(sheet, { waitUntil: 'load' });
@@ -127,7 +130,7 @@ for (const q of panels) {
   await c.setViewportSize({ width: 900, height: 900 });
   await c.setContent(`<style>${css}</style><div class="single" id="shot"><img src="${uri(q.png)}">
     <div class="cap">Today’s active satellites that had been launched by the end of ${q.year}</div>${legend}${tag(q)}
-    <div class="src">${source} · jerredcook.github.io/orbital</div></div>`, { waitUntil: 'load' });
+    <div class="src">${source} · ${SITE_LABEL}</div></div>`, { waitUntil: 'load' });
   await c.locator('#shot').screenshot({ path: q.file, type: 'png' });
 }
 await b.close();
