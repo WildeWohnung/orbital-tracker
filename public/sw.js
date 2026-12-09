@@ -32,7 +32,7 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-const HEAVY = (path) => path.includes('/models/') || path.includes('/textures/') || path.includes('/fallback/')
+const HEAVY = (path) => path.includes('/models/') || path.includes('/textures/') || path.includes('/fallback/') || path.includes('/galaxy/')
   // The satellite data (data/*.tle, satcat.json, meta.json): data.js keeps its
   // own copy and decides when to ask for newer — a second copy here would be
   // 4 MB of waste, and a cached meta.json would hide new data.

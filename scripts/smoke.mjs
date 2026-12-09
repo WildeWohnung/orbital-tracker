@@ -173,6 +173,23 @@ try {
   await p.evaluate(() => window.__orbital.systemView.focus('Pluto')); await sleep(1200);
   await p.evaluate(() => window.__orbital.systemView.focus('Cassini')); await sleep(1200);
   check('systemFocus', await p.evaluate(() => !!window.__orbital.systemView.visible));
+  // The sky behind the planets: Gaia's stars are drawn, and the camera can see as far as the sky
+  // (it once could not, and Cesium's plain star box showed in its place for months).
+  {
+    const t0 = Date.now(); let sky = null;
+    while (Date.now() - t0 < 15000) { sky = await p.evaluate(() => ({ stars: window.__orbital.systemView.skyStarCount, inSight: window.__orbital.systemView.skyInSight })); if (sky.stars) break; await sleep(250); }
+    check('systemSkyHasGaiaStars', sky.stars > 40000 && sky.stars < 80000);
+    check('systemSkyIsInSight', sky.inSight === true);
+    check('systemStarsOverTheSky', await p.evaluate(() => window.__orbital.systemView.skyStarsOnTop));
+    await p.locator('#system-scale input').check(); await sleep(1500);
+    check('systemSkyInSightAtTrueScale', await p.evaluate(() => window.__orbital.systemView.skyInSight));
+    // …and after the change of scale the stars are still drawn over the sky picture, not under it
+    const top = async () => { const t1 = Date.now(); let ok = false; while (Date.now() - t1 < 8000 && !ok) { ok = await p.evaluate(() => window.__orbital.systemView.skyStarsOnTop && window.__orbital.systemView.skyStarCount > 40000); if (!ok) await sleep(250); } return ok; };
+    check('systemStarsOverTheSkyAtTrueScale', await top());
+    await p.locator('#system-scale input').uncheck(); await sleep(1500);
+    check('systemStarsOverTheSkyBackAtReadableScale', await top());
+    R._systemSky = sky;
+  }
 
   // --- spacecraft arrival timeline (sys-probes.js): toggle, scrub, era flash ---
   const ptl = await p.evaluate(async () => {
@@ -225,6 +242,26 @@ try {
     document.getElementById('tour-next').click();   // → GPS + coverage
     await nap(1200);
     const s3 = { group: O.groups.activeId(), coverage: document.getElementById('toggle-coverage').checked };
+    // The GPS stop must actually show GPS satellites: the camera has to back off
+    // far enough to have the shell in view (it once stayed inside it — an empty globe).
+    await nap(2600);   // the 1.5 s flight, and a frame or two
+    {
+      const scene = O.viewer.scene, w = scene.canvas.clientWidth, h = scene.canvas.clientHeight;
+      let shown = 0, onScreen = 0;
+      for (let i = 0; i < O.catalog.length; i++) {
+        if (!O.swarm._visible[i] || !Number.isFinite(O.lastBuf[3 * i])) continue;
+        shown++;
+        const P = { x: O.lastBuf[3 * i], y: O.lastBuf[3 * i + 1], z: O.lastBuf[3 * i + 2] };
+        const at = scene.cartesianToCanvasCoordinates(P);
+        if (!at || at.x < 0 || at.x > w || at.y < 0 || at.y > h) continue;
+        // …and not behind the Earth: the sight line from the camera must clear the globe.
+        const C = O.viewer.camera.positionWC, d = { x: P.x - C.x, y: P.y - C.y, z: P.z - C.z };
+        const t = Math.max(0, Math.min(1, -(C.x * d.x + C.y * d.y + C.z * d.z) / (d.x * d.x + d.y * d.y + d.z * d.z)));
+        if (Math.hypot(C.x + t * d.x, C.y + t * d.y, C.z + t * d.z) > 6.4e6) onScreen++;
+      }
+      const c = O.viewer.camera.positionWC;
+      s3.gps = { shown, onScreen, cameraKm: Math.round(Math.hypot(c.x, c.y, c.z) / 1000) };
+    }
     O.tour.end();
     await nap(600);
     const done = {
@@ -238,6 +275,7 @@ try {
   check('tourStarts', tourRes.s1.cardShown && /^1 \/ 12$/.test(tourRes.s1.step) && tourRes.s1.issSelected);
   check('tourAdvances', tourRes.s2.group === 'starlink' && /^2 \/ 12$/.test(tourRes.s2.step)
     && tourRes.s3.group === 'gps' && tourRes.s3.coverage);
+  check('tourGpsStopShowsTheSatellites', tourRes.s3.gps.shown >= 20 && tourRes.s3.gps.onScreen >= tourRes.s3.gps.shown * 0.5 && tourRes.s3.gps.cameraKm > 40000);
   check('tourEndsClean', tourRes.done.cardHidden && tourRes.done.groupCleared && tourRes.done.coverageOff && !tourRes.done.active);
   R._tour = tourRes;
   await p.evaluate(() => { document.getElementById('info-close')?.click(); });   // drop the tour's ISS selection
@@ -290,6 +328,7 @@ try {
   // unusable: the overlay rendered without its fixed/scroll chrome, so nothing
   // below the fold was reachable by a human, while DOM-level checks passed.
   const mi = {};
+  await p.click('#explore-toggle');
   await p.click('#missions-toggle');                              // real topbar click
   await p.locator('#missions .mi-card').first().waitFor({ state: 'visible', timeout: 8000 });
   mi.cards = await p.locator('#missions .mi-card').count();
@@ -349,6 +388,7 @@ try {
   //     real scroll of the virtual list). All rows must be browsable but only a
   //     window rendered; filter/regime/Enter-to-fly must all work. ---
   const cb = {};
+  await p.click('#explore-toggle');
   await p.click('#catalog-toggle');
   await p.locator('#catalog .cat-row').first().waitFor({ state: 'visible', timeout: 8000 });
   cb.renderedRows = await p.locator('#catalog .cat-row').count();     // virtual: a small window, not 17k
@@ -580,14 +620,34 @@ try {
       const pick = (kind) => o.catalog.findIndex((s, i) => s.kind === kind && Number.isFinite(o.lastBuf[3 * i]) && s.norad < 900000000);
       const label = async (kind) => { const i = pick(kind); if (i < 0) return null; o.selectByIndex(i); await nap(500); const t = document.getElementById('info-regime').textContent; document.getElementById('info-close').click(); await nap(200); return t; };
       out.labels = { SAT: await label('SAT'), DEAD: await label('DEAD'), RB: await label('RB'), DEB: await label('DEB') };
-      // Switching a row off hides exactly that kind.
+      // The globe opens on the working satellites; the other three kinds are
+      // unticked.  A row switches exactly its own kind on and off.
       const shown = (kind) => { let n = 0; const v = o.swarm._visible; for (let i = 0; i < o.catalog.length; i++) if (o.catalog[i].kind === kind && v[i]) n++; return n; };
       const box = document.querySelector('input[data-cat="DEAD"]');
-      const before = { DEAD: shown('DEAD'), SAT: shown('SAT') };
+      const debBox = document.querySelector('input[data-cat="DEB"]');
+      const ticks = (cats) => cats.map((c) => document.querySelector(`input[data-cat="${c}"]`).checked);
+      out.opening = { orbits: ticks(['LEO', 'MEO', 'GEO', 'HEO']), others: ticks(['DEAD', 'RB', 'DEB']), SAT: shown('SAT'), DEAD: shown('DEAD'), RB: shown('RB'), DEB: shown('DEB') };
+      // A group chip's number counts the kinds that are ticked, so it matches the dots the chip shows.
+      const chipNum = (id) => { const el = document.querySelector(`.group-chip[data-id=${id}]`); return el && !el.hidden ? Number(el.querySelector('.g-count').textContent.replace(/\D/g, '')) : null; };
+      const members = (test, kinds) => o.catalog.filter((s) => kinds.includes(s.kind) && test(s)).length;
+      const isUs = (s) => s.meta?.owner === 'US', isStarlink = (s) => s.name.toUpperCase().startsWith('STARLINK');
+      out.chips = { us: chipNum('us'), starlink: chipNum('starlink'), usWant: members(isUs, ['SAT']), starlinkWant: members(isStarlink, ['SAT']), usAll: members(isUs, ['SAT', 'DEAD', 'RB', 'DEB']) };
       box.click(); await nap(300);
-      out.toggle = { before, offDead: shown('DEAD'), offSat: shown('SAT') };
+      out.toggle = { onDead: shown('DEAD'), onSat: shown('SAT'), onDeb: shown('DEB'), saved: localStorage.getItem('orbital.show') };
+      out.chips.usWithDead = chipNum('us'); out.chips.usWithDeadWant = members(isUs, ['SAT', 'DEAD']);
       box.click(); await nap(300);
-      out.toggle.backOn = shown('DEAD');
+      out.toggle.backOff = shown('DEAD');
+      out.chips.usAfter = chipNum('us');
+      out.toggle.savedAfter = localStorage.getItem('orbital.show');
+      // Also test toggling DEB (present in CelesTrak catalogs where DEAD may be 0).
+      debBox.click(); await nap(300);
+      out.toggle.debOn = shown('DEB');
+      out.chips.usWithDeb = chipNum('us'); out.chips.usWithDebWant = members(isUs, ['SAT', 'DEB']);
+      debBox.click(); await nap(300);
+      out.toggle.debBackOff = shown('DEB');
+      // An object of a hidden kind can still be picked from search or the catalog, and is drawn on its own.
+      const deb = pick('DEB');
+      if (deb >= 0) { o.selectByIndex(deb); await nap(600); out.hiddenKindSelected = { panel: !document.getElementById('infopanel').hidden, dotHidden: !o.swarm._visible[deb], selected: o.selected?.index === deb }; document.getElementById('info-close').click(); await nap(200); }
       return out;
     });
     R._categories = { by: cats.by, legend: cats.legend, labels: cats.labels };
@@ -595,7 +655,16 @@ try {
     check('legendCountsMatchTheCatalogue', cats.legend.active === (cats.by.SAT || 0) && cats.legend.DEAD === (cats.by.DEAD || 0) && cats.legend.RB === (cats.by.RB || 0) && cats.legend.DEB === (cats.by.DEB || 0));
     check('labelsSayWhatAnObjectIs', /NORAD catalog$/.test(cats.labels.SAT || '') && (cats.labels.DEAD === null || /^INACTIVE SATELLITE · /.test(cats.labels.DEAD))
       && (cats.labels.RB === null || /^ROCKET BODY · /.test(cats.labels.RB)) && (cats.labels.DEB === null || /^(DEBRIS|UNIDENTIFIED OBJECT) · /.test(cats.labels.DEB)));
-    check('legendRowHidesItsOwnKindOnly', cats.toggle.offDead === 0 && cats.toggle.offSat === cats.toggle.before.SAT && cats.toggle.backOn === cats.toggle.before.DEAD);
+    R._opening = cats.opening;
+    check('globeOpensOnWorkingSatellitesOnly', cats.opening.orbits.every(Boolean) && !cats.opening.others.some(Boolean)
+      && cats.opening.SAT === (cats.by.SAT || 0) && cats.opening.DEAD === 0 && cats.opening.RB === 0 && cats.opening.DEB === 0);
+    check('legendRowShowsItsOwnKindOnly', cats.toggle.onDead === (cats.by.DEAD || 0) && cats.toggle.onSat === cats.opening.SAT && cats.toggle.onDeb === 0 && cats.toggle.backOff === 0
+      && cats.toggle.debOn === (cats.by.DEB || 0) && cats.toggle.debBackOff === 0);
+    R._chips = cats.chips;
+    check('groupChipCountsWhatIsTicked', cats.chips.starlink === cats.chips.starlinkWant && cats.chips.starlink > 1000
+      && (cats.chips.us === null ? cats.chips.usAll === 0 : cats.chips.us === cats.chips.usWant && cats.chips.usWithDead === cats.chips.usWithDeadWant && cats.chips.usWithDeb === cats.chips.usWithDebWant && cats.chips.usAfter === cats.chips.usWant));
+    check('legendChoiceIsRemembered', cats.toggle.saved === '{"DEAD":true,"RB":false,"DEB":false}' && cats.toggle.savedAfter === '{"DEAD":false,"RB":false,"DEB":false}');
+    check('hiddenKindCanStillBeSelected', !cats.hiddenKindSelected || (cats.hiddenKindSelected.panel && cats.hiddenKindSelected.dotHidden && cats.hiddenKindSelected.selected));
   }
 
   // "What is this?" — the About section of the detail panel (src/about.js):

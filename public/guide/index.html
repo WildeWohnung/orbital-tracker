@@ -143,34 +143,34 @@
   <ul>
     <li><b>Drag</b> to spin the world · <b>pinch or scroll</b> to zoom · <b>tap</b> anything to learn about it.</li>
     <li><b>Esc</b> (or the on-screen ✕) always steps <em>back one level</em> — out of a close-up, a planet, a view.</li>
-    <li>The top bar takes you between the worlds: <b>☉ System</b> (the solar system) and <b>◐ Moon</b> (the lunar globe). The <b>?</b> reopens the welcome card.</li>
+    <li>The top bar takes you between views via <b>✦ Explore</b> (<b>☉ Solar System</b>, <b>◐ Moon</b>, <b>✦ Missions</b>, <b>▦ Catalog</b>) and reopens the welcome card with <b>? Help</b>.</li>
     <li>On a phone, the control desk is behind the <b>☰</b> button. On a computer it's the panel on the left, and <kbd>/</kbd> jumps to search.</li>
     <li>Everything moves in <b>real time</b> — those dots really are up there, right now, where the map says they are.</li>
     <li><b>▦ Catalog</b> (top bar) is the full reference: every tracked object, searchable by name or <b>NORAD ID</b> (partial IDs work — type <kbd>255</kbd> to find the ISS), filterable by orbit type. Tap any row to fly to it. You can also search by NORAD ID straight from the top-bar search box.</li>
     <li><b>✦ Missions</b> (top bar) is the story of spaceflight itself — every milestone from Sputnik to this week as an illustrated timeline, with “Fly to it” buttons into the live sky, and a final section that <em>updates itself</em> as new launches happen.</li>
-    <li><b>New here? Take the 🚀 guided tour</b> — the button on the welcome card (the <b>?</b> reopens it, or share <code style="font-family:ui-monospace,monospace;color:var(--geo)">…/#tour</code>). Twelve narrated stops: the ISS up close, the Starlink shell, why GPS always works, the orbit that stands still, seventy years of launches in twenty seconds, the Moon, Jupiter's dancing moons, Saturn, Pluto's heart, an interstellar visitor, and Voyager 1 — each with the story of what you're seeing.</li>
+    <li><b>New here? Take the 🚀 guided tour</b> — the button on the welcome card (<b>? Help</b> reopens it, or share <code style="font-family:ui-monospace,monospace;color:var(--geo)">…/#tour</code>). Twelve narrated stops: the ISS up close, the Starlink shell, why GPS always works, the orbit that stands still, seventy years of launches in twenty seconds, the Moon, the solar system, Jupiter's dancing moons, Saturn, Pluto's heart, an interstellar visitor, and Voyager 1 — each with the story of what you're seeing.</li>
   </ul>
   <figure>
-    <img src="img/earth.jpg" alt="The opening view: Earth surrounded by thousands of coloured satellite dots, with the control panel on the left" loading="lazy" />
-    <figcaption>The opening view — every active satellite in the public catalog, live. The colours are orbit families (next section).</figcaption>
+    <img src="img/earth.jpg" alt="The opening view: Earth surrounded by thousands of coloured satellite dots, the control panel on the left and a small starter card at the lower right" loading="lazy" />
+    <figcaption>The opening view — every working satellite in the public catalog, live, with the first-visit card at the lower right. The colours are orbit families (next section).</figcaption>
   </figure>
 </section>
 
 <section id="tracker">
   <span class="eyebrow">02 · Around Earth</span>
   <h2>The live satellite tracker</h2>
-  <p>Each dot is a real object flown from its current tracking data. The colour tells you how high it lives:</p>
+  <p>Each dot is a real object flown from its current tracking data. The globe opens on the working satellites; tick <b>Inactive</b>, <b>Rocket bodies</b> or <b>Debris</b> in the legend to add the rest, and untick any row to declutter. Your choice of those three is remembered. The colour tells you how high a satellite lives:</p>
   <ul>
     <li><span class="sw" style="background:var(--leo)"></span><b>LEO</b> — low Earth orbit, a few hundred km up, circling in ~90 minutes. The ISS, Starlink, most of everything.</li>
     <li><span class="sw" style="background:var(--meo)"></span><b>MEO</b> — medium orbits, where the navigation constellations (GPS, Galileo…) live.</li>
     <li><span class="sw" style="background:var(--geo)"></span><b>GEO</b> — geostationary, ~35,800 km up, orbiting exactly as fast as Earth turns so they hover over one spot. TV and weather satellites.</li>
     <li><span class="sw" style="background:var(--heo)"></span><b>HEO</b> — highly-elliptical orbits that swing far out and dive back in.</li>
-    <li><span class="sw" style="background:var(--deb)"></span><b>Debris</b> — tracked fragments from breakups. Untick any of these in the legend to declutter.</li>
+    <li><span class="sw" style="background:var(--deb)"></span><b>Debris</b> — tracked fragments from breakups.</li>
   </ul>
   <p><b>Tap a dot</b> (or search a name / NORAD number) to select it: the panel shows live altitude and speed, its orbit draws as a ring, and Orbital follows it. Zoom right in on the famous ones — the ISS, Hubble, Tiangong and a dozen more carry their <b>real NASA 3D models</b>; everything else gets a class-appropriate stand-in.</p>
   <figure>
-    <img src="img/select.jpg" alt="The real ISS 3D model above Earth with a live readout panel showing altitude 420 km and speed 7.66 km/s" loading="lazy" />
-    <figcaption>The ISS — the real published model, flying its real orbit at 7.66 km/s. “Stop following” hands the camera back.</figcaption>
+    <img src="img/select.jpg" alt="The real ISS 3D model above Earth, with a panel showing its photo, what it is, and its live altitude and speed" loading="lazy" />
+    <figcaption>The ISS — the real published model, flying its real orbit at about 7.66 km/s. The panel says what it is and shows a photo. “Stop following” hands the camera back.</figcaption>
   </figure>
   <div class="tip"><b>Try it:</b> search <b>ISS</b>, then just scroll in. The camera locks on automatically once you're close — a satellite at 7.6 km/s would outrun a free camera in seconds.</div>
 </section>
@@ -178,10 +178,10 @@
 <section id="groups">
   <span class="eyebrow">03 · Focus</span>
   <h2>Groups — and who can see the sky</h2>
-  <p>The <b>Focus a group</b> chips isolate one slice of the sky at a time: a constellation (Starlink, OneWeb, Iridium, GPS, Galileo, GLONASS, BeiDou…) or an operator — the USA's, China's, or Russia's whole fleets. Counts are live; tap again to show everything.</p>
+  <p>The <b>Focus a group</b> chips isolate one slice of the sky at a time: a constellation (Starlink, OneWeb, Iridium, GPS, Galileo, GLONASS, BeiDou…) or an operator — the USA's, China's, or Russia's whole fleets. Each chip's number counts the kinds ticked in the legend, so it matches the dots you get; tap the chip again to show everything.</p>
   <figure>
     <img src="img/groups.jpg" alt="Earth wrapped in the Starlink shell — thousands of dots in orbital planes, with the Starlink chip active" loading="lazy" />
-    <figcaption>Starlink isolated — 8,000+ satellites in their shells. This link is shareable: the address bar becomes <code>#group=starlink</code>.</figcaption>
+    <figcaption>Starlink isolated — thousands of working satellites in their shells. This link is shareable: the address bar becomes <code>#group=starlink</code>.</figcaption>
   </figure>
   <p><b>“In view” coverage:</b> tick the coverage toggle and Orbital paints, for every point on Earth, <em>how many satellites of the focused group are above the horizon mask right now</em> — computed live from the actual positions. Orange = thin, teal = dense.</p>
   <figure>
@@ -207,8 +207,8 @@
     <li><b>The “passes ≥ 10°” selector</b> sets how high a pass must climb to count — raise it to 25° or 50° to keep only the good, overhead ones (low passes hug the horizon and hide behind buildings).</li>
   </ul>
   <figure>
-    <img src="img/station.jpg" alt="The control panel with a ground station set: pass list with times and elevations, and a circular overhead sky chart" loading="lazy" />
-    <figcaption>The control desk with a station set — upcoming passes (👁 = visible to the eye) and the live overhead sky chart.</figcaption>
+    <img src="img/station.jpg" alt="The control panel with conjunctions and a ground station switched on: a list of close approaches, a circular overhead sky chart, and a pass list with elevations" loading="lazy" />
+    <figcaption>The control desk with conjunctions and a station switched on — close approaches, the live overhead sky chart, and upcoming passes (👁 = visible to the eye).</figcaption>
   </figure>
   <div class="tip"><b>Your spot is remembered</b> on your device (nothing is uploaded anywhere), so the passes and sky chart come straight back on your next visit.</div>
 </section>
@@ -225,8 +225,8 @@
   <h2>Replay the Space Age</h2>
   <p>Switch on the <b>Launch timeline</b> and drag the year slider — the sky rebuilds to show only what had launched by then. Press ▶ and watch seven decades unfold: Sputnik alone in 1957, the Cold War build-up, GPS arriving, and the Starlink explosion after 2019. Milestones flash as the play-head crosses them.</p>
   <figure>
-    <img src="img/timeline.jpg" alt="Earth in 1978 with only a sparse shell of satellites, timeline controls at the bottom" loading="lazy" />
-    <figcaption>1978: a few hundred objects. Scrub to today and it's ~18,000 — most of the difference is the last five years.</figcaption>
+    <img src="img/timeline.jpg" alt="Earth in 1978 with a sparse shell of dots, many of them debris; the year readout is at the top" loading="lazy" />
+    <figcaption>1978, with debris ticked: hundreds of objects in orbit today were already up. Scrub to today and most of the working satellites arrived in the last five years.</figcaption>
   </figure>
 </section>
 
@@ -253,8 +253,8 @@
     <figcaption>Mars, 2006, on the spacecraft timeline — Global Surveyor's era ending just as MRO arrives. Orange craft are re-entering; dim ones are derelicts.</figcaption>
   </figure>
   <figure>
-    <img src="img/pluto.jpg" alt="Pluto showing its heart-shaped Tombaugh Regio beside its large moon Charon" loading="lazy" />
-    <figcaption>Pluto &amp; Charon — a true binary, with the real New Horizons maps. The heart is right where it should be.</figcaption>
+    <img src="img/pluto.jpg" alt="Pluto beside its large moon Charon, both wearing their New Horizons surface maps, with a small moon nearby" loading="lazy" />
+    <figcaption>Pluto &amp; Charon — a true binary, with the real New Horizons maps. Drag to swing round to Pluto's heart.</figcaption>
   </figure>
 </section>
 
@@ -274,7 +274,7 @@
   <p>Some celebrated spacecraft never appear in the tracker because they don't orbit Earth. Search for them and fly out: <b>James Webb</b> at L2, <b>SOHO</b>, <b>DSCOVR</b> and <b>ACE</b> at L1 — and the deep-space legends: <b>Voyager 1 &amp; 2</b>, <b>Pioneer 10</b>, <b>New Horizons</b>, each shown in its true direction with its real distance on the card (billions of km — far too far to draw to scale).</p>
   <figure>
     <img src="img/jwst.jpg" alt="The James Webb Space Telescope model with its gold mirror, floating in dark space" loading="lazy" />
-    <figcaption>James Webb, ~1.5 million km out on Earth's night side. Scroll out or press Esc to come home.</figcaption>
+    <figcaption>James Webb, ~1.5 million km out on Earth's night side, turning slowly so you see every side. Scroll out or press Esc to come home.</figcaption>
   </figure>
 </section>
 
@@ -321,7 +321,7 @@
     <li><b>The cheats:</b> planet sizes and moon spacings are exaggerated by default so things are visible (flip <b>True scale</b> for reality); probe orbits keep their real tilt and shape-character but are gently eased to stay in frame; the system view is lit for viewing, so day/night lines out there aren't physical; and which side of a planet faces you at a given hour is illustrative (the spin <em>rate</em> and axis are real).</li>
   </ul>
   <div class="foot">
-    <p>Live orbital data: <a href="https://celestrak.org/">CelesTrak</a> (Dr. T.S. Kelso) · planet &amp; moon ephemerides: NASA/JPL Horizons · Earth imagery © Esri · planet &amp; Moon maps © Solar System Scope (CC BY 4.0) · other moon, Pluto &amp; Ceres maps S. Albers / B. Jónsson (NASA/JPL/USGS data) · Mars/Mercury/Ceres/Moon surface tiles: NASA Solar System Treks · star sky: NASA SVS / ESA Gaia · spacecraft models: NASA 3D Resources.</p>
+    <p>Live orbital data: <a href="https://celestrak.org/">CelesTrak</a> (Dr. T.S. Kelso) · planet &amp; moon ephemerides: NASA/JPL Horizons · Earth imagery © Esri · planet &amp; Moon maps © Solar System Scope (CC BY 4.0) · other moon, Pluto &amp; Ceres maps S. Albers / B. Jónsson (NASA/JPL/USGS data) · Mars/Mercury/Ceres/Moon surface tiles: NASA Solar System Treks · star sky: ESA/Gaia/DPAC (CC BY-SA 3.0 IGO) · spacecraft models: NASA 3D Resources.</p>
     <p style="margin-top:10px">Orbital is a non-commercial labour of love — a free page for family and friends. Clear skies! 🌌 &nbsp; <a href="../">← Back to Orbital</a></p>
   </div>
 </section>

@@ -132,6 +132,19 @@ export function initCameraController({ viewer, onReleaseFollow } = {}) {
     viewer.camera.flyHome(dur);
   }
 
+  function flyOut(km, duration = 1.5) {
+    const from = viewer.camera.positionWC;
+    const dir = Cartesian3.magnitude(from) > 1
+      ? Cartesian3.normalize(from, new Cartesian3())
+      : new Cartesian3(1, 0, 0);
+    const dest = Cartesian3.multiplyByScalar(dir, km * 1000, new Cartesian3());
+    flyTo({
+      destination: dest,
+      duration,
+      holdMs: Math.max(2500, flySeconds(duration) * 1000 + 1000),
+    });
+  }
+
   function flyToRectangle(box, { duration = 1.4, holdMs = 5000 } = {}) {
     if (!box) return;
     const rect = Rectangle.fromDegrees(box.west, box.south, box.east, box.north);
@@ -242,6 +255,7 @@ export function initCameraController({ viewer, onReleaseFollow } = {}) {
     stopTracking,
     flyTo,
     flyHome,
+    flyOut,
     flyToRectangle,
     flyToSatellite,
     followEntity,

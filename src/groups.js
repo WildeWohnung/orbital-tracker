@@ -30,19 +30,37 @@ const OWNERS = [
   { id: 'jpn', label: '🇯🇵 Japan', codes: ['JPN'] },
 ];
 
-export function initGroups({ getCatalog, onChange }) {
+const GROUPS = [
+  ...CONSTELLATIONS.map((g) => ({ ...g, kind: 'con', match: (s) => g.test(s.name.toUpperCase()) })),
+  ...OWNERS.map((g) => { const set = new Set(g.codes); return { ...g, kind: 'own', match: (s) => set.has(s.meta?.owner) }; }),
+];
+
+/**
+ * How many objects each group has: `all` in the whole catalog, and `shown`
+ * among the kinds ticked in the legend.  The chip's number is `shown`, so it
+ * matches the dots that appear when the chip is clicked (with only working
+ * satellites ticked, "USA" does not count American debris).  `all` decides
+ * whether the chip is offered at all.
+ */
+export function tallyGroups(catalog, isShown = () => true) {
+  const all = Object.fromEntries(GROUPS.map((g) => [g.id, 0]));
+  const shown = { ...all };
+  for (const s of catalog) {
+    const on = isShown(s);
+    for (const g of GROUPS) if (g.match(s)) { all[g.id]++; if (on) shown[g.id]++; }
+  }
+  return { all, shown };
+}
+
+export function initGroups({ getCatalog, onChange, isShown }) {
   const $ = (id) => document.getElementById(id);
-  const GROUPS = [
-    ...CONSTELLATIONS.map((g) => ({ ...g, kind: 'con', match: (s) => g.test(s.name.toUpperCase()) })),
-    ...OWNERS.map((g) => { const set = new Set(g.codes); return { ...g, kind: 'own', match: (s) => set.has(s.meta?.owner) }; }),
-  ];
   const byId = Object.fromEntries(GROUPS.map((g) => [g.id, g]));
   let active = null;
 
   const passes = (sat) => !active || (byId[active] ? byId[active].match(sat) : true);
 
   const root = $('group-filter');
-  const counts = {};
+  let counts = {};     // every member in the catalog, whatever the legend shows
   const chipEls = {};
 
   function build() {
@@ -79,15 +97,15 @@ export function initGroups({ getCatalog, onChange }) {
     onChange();
   }
 
-  // Tally each group's membership once per catalog (18k × ~15 tests), and hide
-  // chips for groups with nothing in today's catalog so the panel stays honest.
+  // Tally each group's membership (33k × ~15 tests) when the catalog changes or
+  // a legend row is ticked, and hide chips for groups with nothing in today's
+  // catalog so the panel stays honest.
   function recount() {
-    const catalog = getCatalog();
-    for (const g of GROUPS) counts[g.id] = 0;
-    for (const s of catalog) for (const g of GROUPS) if (g.match(s)) counts[g.id]++;
+    const tally = tallyGroups(getCatalog(), isShown);
+    counts = tally.all;
     for (const g of GROUPS) {
       const el = chipEls[g.id]; if (!el) continue;
-      el.querySelector('.g-count').textContent = counts[g.id] ? counts[g.id].toLocaleString() : '';
+      el.querySelector('.g-count').textContent = counts[g.id] ? tally.shown[g.id].toLocaleString() : '';
       el.hidden = counts[g.id] === 0;
     }
     // If the active group vanished from the catalog, drop the filter.

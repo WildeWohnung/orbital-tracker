@@ -39,9 +39,17 @@ const TYPE_CODE = { PAYLOAD: 'PAY', 'ROCKET BODY': 'R/B', DEBRIS: 'DEB' };   // 
 
 // Space-Track's own element lines when they are well formed (they are the
 // authoritative text, Alpha-5 numbers included); otherwise written from the OMM fields.
+//
+// "Well formed" includes the launch designator (columns 10-17): "26264B  ", or
+// blank.  For an object catalogued too recently to have one, Space-Track writes
+// the placeholder "20   -26" there (first seen 30 November 2026, on a batch of
+// new Kuiper satellites).  The app reads the launch year from those columns and
+// would say 2020, so such a line is rewritten from the fields, which leaves the
+// designator blank until Space-Track assigns one.
+const DESIGNATOR = /^(?:\d{5}[A-Z][A-Z ]{2}| {8})$/;
 function linesOf(row, norad) {
   const [l1, l2] = [row.TLE_LINE1 ?? '', row.TLE_LINE2 ?? ''];
-  if (l1.length === 69 && l2.length === 69 && LINE1.test(l1) && LINE2.test(l2)
+  if (l1.length === 69 && l2.length === 69 && LINE1.test(l1) && LINE2.test(l2) && DESIGNATOR.test(l1.slice(9, 17))
     && alpha5ToNumber(l1.slice(2, 7)) === norad && alpha5ToNumber(l2.slice(2, 7)) === norad) return [l1, l2];
   const r = ommToTle(row);
   return r.lines ? [r.lines[1], r.lines[2]] : null;

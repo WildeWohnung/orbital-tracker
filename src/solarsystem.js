@@ -25,6 +25,7 @@ import {
   VertexFormat, MaterialAppearance, Material, Matrix3, SceneTransforms,
   Geometry, GeometryAttribute, ComponentDatatype, PrimitiveType, BlendingState,
   PolylineGlowMaterialProperty, PolylineDashMaterialProperty, Math as CMath,
+  PointPrimitiveCollection, BillboardCollection, BlendOption,
 } from 'cesium';
 import {
   BODIES, PLANETS, planetPosition, orbitSamples, centuriesSinceJ2000,
@@ -48,6 +49,8 @@ import { MOONS, MOON_FACTS, MOON_TEX, MOON_TEX_DIR } from './moon-data.js';
 import { PROBES, PROBE_FACTS } from './probe-data.js';
 import { initProbes, nowYear } from './sys-probes.js';
 import { watchViewer } from './recover.js';
+import { SKY_SPHERE, columnMajor, galacticToEcliptic, starLook } from './sky-frame.js';
+import { decodeStars, tint } from './galaxy-data.js';
 
 // Planets with a solid surface to descend onto (the rest show their cloud tops).
 const ROCKY = new Set(['Mercury', 'Venus', 'Mars', 'Ceres']);
@@ -57,11 +60,9 @@ const $ = (id) => document.getElementById(id);
 // (/orbital/) as well as at the dev-server root.
 const BASE = import.meta.env.BASE_URL;
 const TEX = (file) => `${BASE}textures/planets/${file}`;
-const SKY_TEX = `${BASE}textures/starmap.jpg`;
+const SKY_TEX = `${BASE}galaxy/sky.jpg`;          // ESA's all-sky picture from Gaia
+const SKY_STARS = `${BASE}galaxy/sky-stars.bin`;  // the stars brighter than magnitude 8, drawn over it as points
 
-// Obliquity of the ecliptic — the star map is in equatorial coordinates, so we
-// tilt it by this to sit correctly relative to the planets' (ecliptic) plane.
-const OBLIQUITY = 23.43928 * Math.PI / 180;
 // The celestial sphere sits well outside the planets; the camera's zoom-out is
 // capped just inside it so you approach the stars but never fly through them.
 // Capped in absolute terms so true scale (where the system is ~4.6e12 m across)
@@ -78,7 +79,9 @@ const moonInfo = {};        // moon name -> { planet, entity, realR, periodDays,
 const spheres = {};         // body name -> textured sphere Primitive
 const moonSpheres = {};     // moon name -> textured sphere Primitive (textured moons only)
 let orbitEntities = [];     // { name, entity } for rebuild on scale toggle
-let skyPrimitive = null;    // the NASA star-map celestial sphere
+let skyPrimitive = null;    // the Gaia sky picture, on a celestial sphere
+let skyStars = null;        // { points, glows }: Gaia's stars, drawn over the picture
+let skyStarData = null;     // sky-stars.bin once decoded
 let ringPrimitive = null;   // Saturn's rings
 let belt = null;            // the asteroid-belt swarm controller
 let trojans = null;         // Jupiter L4/L5 Trojan swarm controller
@@ -616,14 +619,24 @@ function rebuildOrbits() {
   }
 }
 
-// The night sky: NASA's Deep Star Map 2020 (real Tycho + Gaia star positions and
-// colours, the Milky Way, the Magellanic Clouds) wrapped on a huge sphere
-// centred on the Sun and tilted by the obliquity so it sits correctly relative
-// to the planets' ecliptic plane.  It's a *finite* sphere, not an infinite
+// The night sky, in two layers:
+//   • ESA's all-sky picture from Gaia (the Milky Way, its dust lanes, the
+//     Magellanic Clouds) wrapped on a huge sphere centred on the Sun.  The
+//     picture is in galactic coordinates, so the sphere is turned into the
+//     planets' ecliptic frame (sky-frame.js) and the galaxy's band crosses
+//     the planets' plane at its real 60° angle.
+//   • over it, the 56,000 stars brighter than magnitude 8, each a sharp point
+//     in its real direction, colour and brightness — the picture alone is soft
+//     when it fills a screen.
+// It's a *finite* sphere, not an infinite
 // skybox, so the imagery gains detail as you zoom out toward it — and the
 // camera's zoom-out is capped just inside it (see createViewer / the toggle).
 function buildSky() {
   const r = skyRadius();
+  // The camera must be able to see that far.  Cesium's default far limit is
+  // 10 million km, and the sphere is several times that across: left alone, the
+  // whole sky is clipped away and Cesium's own low-detail star box shows instead.
+  viewer.camera.frustum.far = Math.max(1e10, r * 2.5);
   // Drop the previous sphere up front (not inside onload): on a scale toggle the
   // camera flies to the new framing immediately, and a stale-radius sphere left
   // in the scene during that fly is what intermittently wedged the render loop.
@@ -634,12 +647,10 @@ function buildSky() {
   const img = new Image();
   img.onload = () => {
     if (!viewer) return;
-    // −ε: Cesium's fromRotationX(θ) sends +Z to (0, −sinθ, cosθ), and the
-    // celestial north pole belongs at ecliptic (0, +sinε, cosε) — the +ε form
-    // mirrored the whole sky, putting Polaris on the wrong side of the ecliptic
-    // (and disagreeing with the bodies' real IAU poles).
+    // Galactic → ecliptic, with the mirror a picture seen from inside needs
+    // (sky-frame.js; tests/sky-frame.test.js checks it against known stars).
     const tilt = Matrix4.fromRotationTranslation(
-      Matrix3.fromRotationX(-OBLIQUITY), Cartesian3.ZERO, new Matrix4());
+      Matrix3.fromArray(columnMajor(SKY_SPHERE)), Cartesian3.ZERO, new Matrix4());
     const sky = new Primitive({
       geometryInstances: new GeometryInstance({
         geometry: new EllipsoidGeometry({
@@ -650,18 +661,67 @@ function buildSky() {
         modelMatrix: tilt,
       }),
       appearance: new MaterialAppearance({
-        material: Material.fromType('Image', { image: SKY_TEX }),
+        material: Material.fromType('Image', { image: SKY_TEX, color: new Color(0.85, 0.85, 0.85, 1) }),
         flat: true, translucent: false,
         // Cull nothing, so the *inside* of the sphere is what we see; keep depth
         // testing so the (nearer) planets and orbit rings draw in front of it.
-        renderState: { cull: { enabled: false }, depthTest: { enabled: true }, depthMask: true },
+        // It writes no depth of its own: nothing is ever behind the sky, and the
+        // stars drawn just inside it are, at true scale, too far for the depth
+        // buffer to tell from it — they vanished, and their glows cut dark holes.
+        renderState: { cull: { enabled: false }, depthTest: { enabled: true }, depthMask: false },
       }),
       asynchronous: false,
     });
     if (skyPrimitive) viewer.scene.primitives.remove(skyPrimitive);
     skyPrimitive = viewer.scene.primitives.add(sky);
+    starsOnTop();
   };
   img.src = SKY_TEX;
+  buildSkyStars();
+}
+
+// The picture and the stars load separately and either can arrive first, and
+// the one added to the scene later is drawn over the other.  The stars go last.
+function starsOnTop() {
+  if (!skyStars) return;
+  viewer.scene.primitives.raiseToTop(skyStars.points);
+  viewer.scene.primitives.raiseToTop(skyStars.glows);
+}
+
+// The stars over the picture, just inside the sphere.  Rebuilt at the new size
+// when the scale is toggled: moving them with a model matrix left Cesium's
+// idea of where they are (which decides when they are drawn) at the old size,
+// and at true scale the sky picture was then painted over them.
+function buildSkyStars() {
+  const got = skyStarData ? Promise.resolve(skyStarData)
+    : fetch(SKY_STARS).then((r) => { if (!r.ok) throw new Error(`sky stars: HTTP ${r.status}`); return r.arrayBuffer(); }).then(decodeStars);
+  got.then((s) => {
+    skyStarData = s;
+    if (!viewer) return;
+    const r = skyRadius() * 0.985;
+    if (skyStars) {
+      if (skyStars.radius === r) return;
+      viewer.scene.primitives.remove(skyStars.points); viewer.scene.primitives.remove(skyStars.glows); skyStars = null;
+    }
+    const points = new PointPrimitiveCollection({ blendOption: BlendOption.TRANSLUCENT });
+    // (OPAQUE_AND_TRANSLUCENT: Cesium's translucent-only billboards write depth, and a glow must not hide the stars beside it.)
+    const glows = new BillboardCollection({ scene: viewer.scene, blendOption: BlendOption.OPAQUE_AND_TRANSLUCENT });
+    // a soft round glow for the couple of hundred brightest
+    const sprite = document.createElement('canvas'); sprite.width = sprite.height = 64;
+    const g = sprite.getContext('2d'), grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,255,255,0.9)'); grad.addColorStop(0.18, 'rgba(255,255,255,0.45)'); grad.addColorStop(0.5, 'rgba(255,255,255,0.1)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+    for (let i = 0; i < s.count; i++) {
+      const x = s.pos[3 * i], y = s.pos[3 * i + 1], z = s.pos[3 * i + 2], d = Math.hypot(x, y, z);
+      if (!(d > 0)) continue;
+      const e = galacticToEcliptic([x / d, y / d, z / d]), position = new Cartesian3(e[0] * r, e[1] * r, e[2] * r);
+      const look = starLook(s.mag[i] + 5 * Math.log10(d) - 5), c = tint(s.ci[i]);
+      points.add({ position, pixelSize: look.size, color: new Color(c[0], c[1], c[2], look.alpha) });
+      if (look.glow) glows.add({ position, image: sprite, width: look.glow, height: look.glow, color: new Color(c[0], c[1], c[2], 0.8) });
+    }
+    skyStars = { points: viewer.scene.primitives.add(points), glows: viewer.scene.primitives.add(glows), count: points.length, radius: r };
+    starsOnTop();
+  }).catch(() => { /* the picture alone is still a sky */ });
 }
 
 // ------------------------------------------------------------ info & select ----
@@ -1014,6 +1074,10 @@ function createViewer() {
     globe: false,                 // no body to stand on out here — fly free
     baseLayer: false,
     skyBox: SkyBox.createEarthSkyBox(),
+    // This scene is only ever 3D.  Saying so skips Cesium's flat-map copy of every
+    // shape — and that step, which assumes an Earth-sized world, tore the sky
+    // sphere to shards at true scale (30 billion km across).
+    scene3DOnly: true,
     baseLayerPicker: false, geocoder: false, homeButton: false,
     sceneModePicker: false, navigationHelpButton: false, animation: false,
     timeline: false, fullscreenButton: false, infoBox: false,
@@ -1081,7 +1145,11 @@ function createViewer() {
   const pickPad = window.matchMedia?.('(pointer: coarse)').matches ? 22 : 6;
   const handler = new ScreenSpaceEventHandler(v.scene.canvas);
   handler.setInputAction(({ position }) => {
+    // The stars are not for picking: with 56,000 of them, one is always near a
+    // click, and it would take the click meant for a moon beside it.
+    if (skyStars) { skyStars.points.show = false; skyStars.glows.show = false; }
     const picked = v.scene.pick(position, pickPad, pickPad);
+    if (skyStars) { skyStars.points.show = true; skyStars.glows.show = true; }
     const id = picked && picked.id;
     const name = typeof id === 'string' ? id : (id && id.name);
     if (name && (moonInfo[name] || probeInfo[name] || entities[name])) focusByName(name);
@@ -1239,6 +1307,10 @@ export function initSystemView(earthViewer, moonView, onReturn) {
       ...INTERSTELLARS.map((name) => ({ name, kind: 'interstellar' })),
     ],
     get viewer() { return viewer; },
+    // for the test suites: how many stars are drawn, and whether the camera can see as far as the sky
+    get skyStarCount() { return skyStars ? skyStars.count : 0; },
+    get skyStarsOnTop() { const P = viewer.scene.primitives; let sky = -1, pts = -1; for (let i = 0; i < P.length; i++) { if (P.get(i) === skyPrimitive) sky = i; if (skyStars && P.get(i) === skyStars.points) pts = i; } return sky >= 0 && pts > sky; },
+    get skyInSight() { return !!viewer && !!skyPrimitive && viewer.camera.frustum.far > skyRadius() + Cartesian3.magnitude(viewer.camera.positionWC); },
     select: (name) => selectBody(name),     // debug
     get bodies() { return entities; },        // debug
     screenOf: (name) => {                      // debug

@@ -35,6 +35,7 @@ in vec3 positionLow;
 in vec4 color;
 in float size;
 in vec4 pickColor;
+uniform float u_scale;   // SatSwarm.scale
 out vec4 v_color;
 out vec4 v_pickColor;
 
@@ -53,7 +54,7 @@ void main() {
   // Same feel as the old scaleByDistance NearFarScalar(2.0e6, 2.2, 6.0e7, 1.0):
   // size is the far-distance pixel size, scaled up 2.2x when the camera is close.
   float t = clamp((length(positionEC.xyz) - 2.0e6) / (6.0e7 - 2.0e6), 0.0, 1.0);
-  gl_PointSize = size * mix(2.2, 1.0, t) * czm_pixelRatio;
+  gl_PointSize = size * mix(2.2, 1.0, t) * u_scale * czm_pixelRatio;
 
   v_color = color;
   v_pickColor = pickColor;
@@ -94,6 +95,8 @@ export class SatSwarm {
     this._sp = null;
     this._command = null;
     this._pickIds = [];
+    /** Every dot's size, multiplied: 1 normally; larger when a few dots must be seen from far off (the tour's GPS stop). */
+    this.scale = 1;
   }
 
   /** Base color (Cesium Color) and pixel size for one point. Init-time only. */
@@ -228,6 +231,7 @@ export class SatSwarm {
       owner: this,
       count: n,
       pickId: 'v_pickColor',
+      uniformMap: { u_scale: () => this.scale },
     });
   }
 

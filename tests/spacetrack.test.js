@@ -161,6 +161,28 @@ describe('what it refuses', () => {
     expect(split.dropped).toBe(2);
     expect(split.skipped.join(' ')).toMatch(/HST \(20580\)/);
   });
+  // What Space-Track sent on 30 November 2026 for satellites catalogued too
+  // recently to have a designator.  It failed the weekly snapshot check, and the
+  // app would have read the launch year as 2020.
+  it('a placeholder where the launch designator belongs is left blank, not passed on', () => {
+    const sum = (l) => String([...l].reduce((s, ch) => s + (ch === '-' ? 1 : (ch >= '0' && ch <= '9' ? Number(ch) : 0)), 0) % 10);
+    for (const objectId of ['', '2026-', 'UNKNOWN']) {
+      const odd = rows.map((r) => ({ ...r }));
+      const body = `${rows[4].TLE_LINE1.slice(0, 9)}20   -26${rows[4].TLE_LINE1.slice(17, 68)}`;
+      odd[4].TLE_LINE1 = body + sum(body); odd[4].OBJECT_ID = objectId;
+      const sat = parseTLEs(splitCatalogue(odd, { activeIds: new Set([101111]), activeListAt: NOW, now: NOW }).active)[0];
+      expect(sat.norad).toBe(101111);
+      expect(sat.l1.slice(9, 17)).toBe('        ');
+      expect(sat.l1[68]).toBe(sum(sat.l1.slice(0, 68)));                  // the checksum is right for the line as written
+      expect(sat.l1.slice(18, 32)).toBe(rows[4].TLE_LINE1.slice(18, 32)); // same date
+      expect(sat.l2.slice(8, 63)).toBe(rows[4].TLE_LINE2.slice(8, 63));   // same orbit
+      expect(sat.launchYear).toBe(null);
+      expect(orbitFromElements(sat.l1, sat.l2).intlDes).toBe('');
+    }
+    // A proper designator, and Space-Track's own line is kept as it came.
+    const kept = parseTLEs(splitCatalogue(rows, { activeIds: new Set([101111]), activeListAt: NOW, now: NOW }).active)[0];
+    expect(kept.l1).toBe(rows[4].TLE_LINE1);
+  });
   it('an element line for a different object than the row says', () => {
     const wrong = rows.map((r) => ({ ...r }));
     wrong[1].TLE_LINE1 = rows[3].TLE_LINE1; wrong[1].TLE_LINE2 = rows[3].TLE_LINE2;   // the ISS row carrying Hubble's lines

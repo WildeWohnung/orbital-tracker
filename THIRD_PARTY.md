@@ -13,8 +13,9 @@ personal, non-commercial use only**.
 | Pluto, Ceres maps (`public/textures/planets/`), most moon maps (`public/textures/moons/`) | [Steve Albers' planetary maps](https://stevealbers.net/albers/sos/sos.html), compiled from public-domain NASA / JPL / USGS spacecraft imagery (Voyager, Galileo, Cassini, New Horizons, Dawn) | personal, **non-commercial** use |
 | Callisto map | [Björn Jónsson](https://bjj.mmedia.is/) | personal, **non-commercial** use |
 | Our Moon's map | Solar System Scope | CC BY 4.0 |
-| Star map (`public/textures/starmap.jpg`) | [NASA SVS Deep Star Map 2020](https://svs.gsfc.nasa.gov/4851) (Tycho / Gaia DR2 data, ESA) | NASA media guidelines (public domain w/ attribution) |
 | Spacecraft 3D models (`public/models/`) | [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources), [science.nasa.gov](https://science.nasa.gov/3d-resources/), and NASA/JPL mission portals ([SMAP](https://smap.jpl.nasa.gov/), [SWOT](https://swot.jpl.nasa.gov/), [Sea Level / Jason-3](https://sealevel.jpl.nasa.gov/), [GRACE-FO](https://gracefo.jpl.nasa.gov/)) | public domain / NASA media guidelines (normalized & recompressed: Draco + WebP) |
+| Solar system & Earth view stars (`public/galaxy/sky-stars.bin`) | [ESA Gaia](https://www.cosmos.esa.int/web/gaia) Data Release 4 (via [ARI Heidelberg](https://gaia.ari.uni-heidelberg.de/)); star names and ~2,150 stars from the [HYG 4.1 catalog](https://github.com/astronexus/HYG-Database) | Gaia data: credit ESA/Gaia/DPAC. HYG: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) — **share-alike**: a changed copy of this file must carry the same license |
+| Gaia all-sky picture (`public/galaxy/sky.jpg`) | [ESA/Gaia/DPAC](https://www.esa.int/ESA_Multimedia/Missions/Gaia) | [CC BY-SA 3.0 IGO](https://creativecommons.org/licenses/by-sa/3.0/igo/) — **share-alike** (resized and re-saved as JPEG here) |
 | Fallback element set (`public/fallback/active.tle`) | [CelesTrak](https://celestrak.org/) | CelesTrak data, credit Dr. T.S. Kelso |
 | Asteroid / Trojan / Hilda / family orbits (`public/*.json`) | JPL Small-Body Database / Horizons | public domain, credit NASA/JPL |
 

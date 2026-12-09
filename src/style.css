@@ -566,12 +566,17 @@ body:not(.system-mode) #system-legend { display: none; }
 body.system-mode #legend-toggle, body.moon-mode #legend-toggle,
 body.system-mode #explore-menu, body.moon-mode #explore-menu { display: none; }
 
+/* The way back to the welcome card, the tour and the guide.  It was a bare "?"
+   in a 28 px circle; labelled "? Help" matches the buttons beside it. */
 #help-toggle {
-  background: rgba(13,19,29,0.9); border: 1px solid #1E2A3A; border-radius: 50%;
-  color: #C9D4E3; font-size: 13px; line-height: 1; width: 28px; height: 28px;
-  cursor: pointer; flex: none;
+  pointer-events: auto; padding: 7px 12px; flex: none;
+  background: rgba(13,19,29,0.9); color: #C9D4E3;
+  border: 1px solid #1E2A3A; border-radius: 4px;
+  font-family: ui-monospace, monospace; font-size: 12px;
+  letter-spacing: 0.08em; line-height: normal; cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
 }
-#help-toggle:hover { border-color: #FFB454; color: #FFB454; }
+#help-toggle:hover { border-color: #FFB454; color: #E8EFF8; }
 
 /* First-run welcome / how-to (also re-openable from the ? button) */
 #welcome {

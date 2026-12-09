@@ -8,6 +8,13 @@
 // Copy rules: plain text (rendered with textContent), short, concrete, and only
 // facts we'd defend — this is the teaching surface of the app.
 
+// Far enough back to see the GPS shell (26,600 km from Earth's centre) across
+// the longer side of any screen, with Earth still a good part of the view.
+// From there a few dozen ordinary dots are lost among the stars, so this stop
+// draws them larger.
+const GPS_VIEW_KM = 55_000;
+const GPS_DOT_SCALE = 2.4;
+
 const STOPS = [
   {
     title: 'The station overhead',
@@ -22,7 +29,9 @@ const STOPS = [
   {
     title: 'You used space today',
     story: 'These are the GPS satellites — just a few dozen, but flying high at 20,200 km so each one sees a third of the planet. The glow shows how many are in view from every point on Earth: everywhere is covered, which is why your phone always knows where it is. Their atomic clocks even correct for Einstein’s relativity — without that, GPS would drift by kilometres a day.',
-    go: (d) => { d.tidy(); d.ensureEarth(); d.clearSelection(); d.focusGroup('gps'); d.setCoverage(true); d.flyHome(); },
+    // (flyOut, not flyHome: the home view sits inside the GPS shell — every GPS
+    // satellite was off-screen without pulling out and scaling up the dots.)
+    go: (d) => { d.tidy(); d.ensureEarth(); d.clearSelection(); d.focusGroup('gps'); d.setCoverage(true); d.setDotScale(GPS_DOT_SCALE); d.flyOut(GPS_VIEW_KM); },
   },
   {
     title: 'The orbit that stands still',
