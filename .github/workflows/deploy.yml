@@ -94,3 +94,61 @@ jobs:
           timeout: 600000
           error_count: 25
           reporting_interval: 10000
+
+  deploy-cloudflare:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - id: cf_check
+        name: Check Cloudflare Pages credentials
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT_ID" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping Cloudflare Pages deploy — add CLOUDFLARE_API_TOKEN secret and CLOUDFLARE_ACCOUNT_ID variable to enable."
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.cf_check.outputs.enabled == 'true'
+
+      - uses: actions/setup-node@v7
+        if: steps.cf_check.outputs.enabled == 'true'
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+        if: steps.cf_check.outputs.enabled == 'true'
+
+      - name: Build production bundle for Cloudflare Pages root path
+        if: steps.cf_check.outputs.enabled == 'true'
+        run: npm run build
+        env:
+          VITE_BASE_PATH: /
+
+      - name: Sanity check Cloudflare Pages bundle
+        if: steps.cf_check.outputs.enabled == 'true'
+        run: |
+          grep -q '"/assets/' dist/index.html
+          test -s dist/_headers
+          for f in meta.json ground-stations.json launches.json launch-sites.json payloads.json; do
+            test -s "dist/data/$f" || { echo "Missing or empty dist/data/$f"; exit 1; }
+          done
+
+      - name: Deploy to Cloudflare Pages
+        if: steps.cf_check.outputs.enabled == 'true'
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=orbital-live --branch=main
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
