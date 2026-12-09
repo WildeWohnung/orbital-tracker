@@ -84,32 +84,47 @@ in vec3 direction;
 in vec4 color;
 in vec2 size;
 out vec4 v_color;
-out float v_coreFrac;
-out float v_hasGlow;
+out float v_drawPx;
+out float v_coreRad;
+out float v_glowRad;
 
 void main() {
-  vec3 p = czm_viewRotation * (czm_temeToPseudoFixed * (czm_entireFrustum.y * 0.5 * direction));
-  gl_Position = czm_projection * vec4(p, 1.0);
-  float maxPx = max(size.x, size.y);
-  gl_PointSize = maxPx * czm_pixelRatio;
+  vec3 dirEC = czm_viewRotation * (czm_temeToPseudoFixed * direction);
+  gl_Position = czm_projection * vec4(dirEC * (czm_entireFrustum.y * 0.5), 1.0);
+  float coreRad = 0.5 * size.x * czm_pixelRatio;
+  float glowRad = 0.5 * size.y * czm_pixelRatio;
+  float drawPx = max(max(coreRad * 2.0 + 3.0, 4.0), glowRad * 2.0);
+  gl_PointSize = drawPx;
   v_color = color;
-  v_coreFrac = maxPx > 0.0 ? size.x / maxPx : 1.0;
-  v_hasGlow = size.y > 0.0 ? 1.0 : 0.0;
+  v_drawPx = drawPx;
+  v_coreRad = coreRad;
+  v_glowRad = glowRad;
 }
 `;
 
 const STARS_FS = /* glsl */ `
 uniform float u_starAlpha;
 in vec4 v_color;
-in float v_coreFrac;
-in float v_hasGlow;
+in float v_drawPx;
+in float v_coreRad;
+in float v_glowRad;
 
 void main() {
-  float r = length(gl_PointCoord - vec2(0.5)) * 2.0;
-  if (r > 1.0) discard;
-  float core = 1.0 - smoothstep(max(0.0, v_coreFrac * 0.45), max(0.02, v_coreFrac), r);
-  float glow = exp(-4.5 * r * r) * 0.45 * (1.0 - r);
-  float intensity = clamp(core + v_hasGlow * glow, 0.0, 1.0);
+  float distPx = length(gl_PointCoord - vec2(0.5)) * v_drawPx;
+  if (distPx > v_drawPx * 0.5) discard;
+  float core;
+  if (v_coreRad < 0.75) {
+    const float sigma = 0.65;
+    core = exp(-0.5 * (distPx / sigma) * (distPx / sigma)) * min(1.0, (v_coreRad / sigma) * 1.15);
+  } else {
+    core = 1.0 - smoothstep(v_coreRad - 0.65, v_coreRad + 0.65, distPx);
+  }
+  float glow = 0.0;
+  if (v_glowRad > 0.0) {
+    float gr = distPx / v_glowRad;
+    if (gr < 1.0) glow = exp(-4.5 * gr * gr) * 0.45 * (1.0 - gr);
+  }
+  float intensity = clamp(core + glow, 0.0, 1.0);
   out_FragColor = vec4(v_color.rgb, v_color.a * intensity * u_starAlpha);
 }
 `;
