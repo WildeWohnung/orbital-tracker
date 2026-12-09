@@ -19,9 +19,17 @@ const transpose = (A) => [0, 1, 2].map((i) => [0, 1, 2].map((j) => A[j][i]));
 /** Galactic → ecliptic, as rows. */
 export const GAL_TO_ECL = mul(EQ_TO_ECL, transpose(EQ_TO_GAL));
 
+/** Galactic → J2000 equatorial (ICRF), as rows. */
+export const GAL_TO_EQ = transpose(EQ_TO_GAL);
+
 /** A galactic vector [x, y, z] → the same vector in the ecliptic frame. */
 export function galacticToEcliptic(v) {
   return GAL_TO_ECL.map((row) => row[0] * v[0] + row[1] * v[1] + row[2] * v[2]);
+}
+
+/** A galactic vector [x, y, z] → the same vector in the J2000 equatorial frame. */
+export function galacticToEquatorial(v) {
+  return GAL_TO_EQ.map((row) => row[0] * v[0] + row[1] * v[1] + row[2] * v[2]);
 }
 
 /**

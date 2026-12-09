@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   DEFAULT_EARTH_MODEL_ID,
+  GAIA_SKY_BRIGHTNESS,
+  GAIA_STAR_ALPHA,
   EARTH_MODELS,
   BORDERS_OVERLAY,
   getEarthModel,
@@ -52,6 +54,8 @@ describe('normalizeEarthPrefs', () => {
       satLighting: true,
       mapLighting: false,
       bordersAboveImagery: false,
+      gaiaSky: false,
+      gaiaStars: true,
     };
     expect(normalizeEarthPrefs(null)).toEqual(defaults);
     expect(normalizeEarthPrefs(undefined)).toEqual(defaults);
@@ -63,6 +67,8 @@ describe('normalizeEarthPrefs', () => {
       satLighting: null,
       mapLighting: 1,
       bordersAboveImagery: 'true',
+      gaiaSky: 'yes',
+      gaiaStars: 'no',
     })).toEqual(defaults);
   });
 
@@ -74,6 +80,8 @@ describe('normalizeEarthPrefs', () => {
       satLighting: false,
       mapLighting: true,
       bordersAboveImagery: true,
+      gaiaSky: true,
+      gaiaStars: false,
     })).toEqual({
       id: 'dark',
       satBorders: true,
@@ -81,7 +89,16 @@ describe('normalizeEarthPrefs', () => {
       satLighting: false,
       mapLighting: true,
       bordersAboveImagery: true,
+      gaiaSky: true,
+      gaiaStars: false,
     });
+  });
+});
+
+describe('Gaia sky constants', () => {
+  it('uses dimmed backdrop 0.40 and 56k stars alpha 0.55', () => {
+    expect(GAIA_SKY_BRIGHTNESS).toBe(0.40);
+    expect(GAIA_STAR_ALPHA).toBe(0.55);
   });
 });
 

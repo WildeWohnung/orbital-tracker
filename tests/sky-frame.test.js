@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { GAL_TO_ECL, galacticToEcliptic, SKY_SPHERE, columnMajor, pictureToEcliptic, starLook } from '../src/sky-frame.js';
+import { GAL_TO_ECL, GAL_TO_EQ, galacticToEcliptic, galacticToEquatorial, SKY_SPHERE, columnMajor, pictureToEcliptic, starLook } from '../src/sky-frame.js';
 import { decodeStars } from '../src/galaxy-data.js';
 
 const DEG = Math.PI / 180;
@@ -93,5 +93,34 @@ describe('the stars of the System view’s sky (public/galaxy/sky-stars.bin)', (
     const [lon, lat] = lonLat(galacticToEcliptic([s.pos[3 * best], s.pos[3 * best + 1], s.pos[3 * best + 2]]));
     expect(lon).toBeCloseTo(104.1, 0);
     expect(lat).toBeCloseTo(-39.6, 0);
+  });
+});
+
+describe('galactic → J2000 equatorial (for Earth view)', () => {
+  it('is a pure rotation', () => {
+    expect(det(GAL_TO_EQ)).toBeCloseTo(1, 6);
+    const v = galacticToEquatorial([0.3, -0.5, 0.81]);
+    expect(Math.hypot(...v)).toBeCloseTo(Math.hypot(0.3, -0.5, 0.81), 9);
+  });
+
+  it('places the galactic centre and north pole at their J2000 RA/Dec', () => {
+    const [gcRa, gcDec] = lonLat(galacticToEquatorial(gal(0, 0)));
+    expect(gcRa).toBeCloseTo(266.4, 0);
+    expect(gcDec).toBeCloseTo(-28.9, 0);
+
+    const [gnpRa, gnpDec] = lonLat(galacticToEquatorial(gal(0, 90)));
+    expect(gnpRa).toBeCloseTo(192.9, 0);
+    expect(gnpDec).toBeCloseTo(27.1, 0);
+  });
+
+  it('places Sirius at RA 101.3°, Dec −16.7°', () => {
+    const bin = readFileSync(new URL('../public/galaxy/sky-stars.bin', import.meta.url));
+    const s = decodeStars(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
+    const seen = (i) => s.mag[i] + 5 * Math.log10(Math.hypot(s.pos[3 * i], s.pos[3 * i + 1], s.pos[3 * i + 2])) - 5;
+    let best = 0;
+    for (let i = 1; i < s.count; i++) if (seen(i) < seen(best)) best = i;
+    const [ra, dec] = lonLat(galacticToEquatorial([s.pos[3 * best], s.pos[3 * best + 1], s.pos[3 * best + 2]]));
+    expect(ra).toBeCloseTo(101.3, 0);
+    expect(dec).toBeCloseTo(-16.7, 0);
   });
 });

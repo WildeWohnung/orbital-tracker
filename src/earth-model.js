@@ -19,6 +19,7 @@ import {
   effectiveLighting,
   shouldShowTopBorders,
 } from './earth-model-config.js';
+import { initEarthGaiaSky } from './earth-sky.js';
 import { track } from './analytics.js';
 import { esc } from './esc.js';
 
@@ -85,8 +86,12 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
   const labelsText = $('earth-labels-text');
   const bordersAboveToggle = $('toggle-earth-borders-above');
   const lightingToggle = $('toggle-earth-lighting');
+  const gaiaSkyToggle = $('toggle-earth-gaia-sky');
+  const gaiaStarsRow = $('earth-gaia-stars-row');
+  const gaiaStarsToggle = $('toggle-earth-gaia-stars');
 
   const prefs = normalizeEarthPrefs(initialPrefs);
+  const gaiaSky = initEarthGaiaSky(viewer);
   let baseLayer = initialBaseLayer;
   let overlayLayer = null;
   let switchToken = 0;
@@ -133,6 +138,12 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     if (labelsRow) labelsRow.classList.toggle('disabled', !ov.supported);
     if (bordersAboveToggle) bordersAboveToggle.checked = Boolean(prefs.bordersAboveImagery);
     if (lightingToggle) lightingToggle.checked = effectiveLighting(model, prefs);
+    if (gaiaSkyToggle) gaiaSkyToggle.checked = Boolean(prefs.gaiaSky);
+    if (gaiaStarsToggle) {
+      gaiaStarsToggle.checked = Boolean(prefs.gaiaStars);
+      gaiaStarsToggle.disabled = !prefs.gaiaSky;
+    }
+    if (gaiaStarsRow) gaiaStarsRow.classList.toggle('disabled', !prefs.gaiaSky);
   }
 
   function applySceneAppearance(model) {
@@ -264,6 +275,22 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     await syncTopBorders();
   }
 
+  function setGaiaSky(on) {
+    prefs.gaiaSky = Boolean(on);
+    saveEarthPrefs(prefs);
+    syncUi();
+    gaiaSky.setEnabled(prefs.gaiaSky);
+    track('use/earth-gaia-sky');
+  }
+
+  function setGaiaStars(on) {
+    prefs.gaiaStars = Boolean(on);
+    saveEarthPrefs(prefs);
+    syncUi();
+    gaiaSky.setStarsEnabled(prefs.gaiaStars);
+    track('use/earth-gaia-stars');
+  }
+
   function onBordersAboveImageryChange(fn) {
     topBordersListeners.add(fn);
     return () => topBordersListeners.delete(fn);
@@ -288,9 +315,19 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     setLighting(lightingToggle.checked);
   });
 
+  gaiaSkyToggle?.addEventListener('change', () => {
+    setGaiaSky(gaiaSkyToggle.checked);
+  });
+
+  gaiaStarsToggle?.addEventListener('change', () => {
+    setGaiaStars(gaiaStarsToggle.checked);
+  });
+
   const initialModel = getEarthModel(prefs.id);
   syncUi();
   applySceneAppearance(initialModel);
+  gaiaSky.setStarsEnabled(prefs.gaiaStars);
+  if (prefs.gaiaSky) gaiaSky.setEnabled(true);
   const initOv = effectiveOverlayState(initialModel, prefs);
   if (initOv.supported && initOv.checked) {
     void mountOverlay(initialModel, ++switchToken);
@@ -301,6 +338,8 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     setOverlay,
     setLighting,
     setBordersAboveImagery,
+    setGaiaSky,
+    setGaiaStars,
     setImageryActive,
     onBordersAboveImageryChange,
     getState: () => ({
@@ -309,6 +348,7 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
       overlayActive: !!overlayLayer,
       bordersAboveImagery: Boolean(prefs.bordersAboveImagery),
       topBordersActive: !!topBordersLayer,
+      gaiaSky: gaiaSky.getState(),
       models: EARTH_MODELS.map((m) => m.id),
     }),
   };

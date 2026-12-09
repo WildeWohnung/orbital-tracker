@@ -1,0 +1,434 @@
+// earth-sky.js — optional Gaia all-sky backdrop and 56k star field for the Earth view.
+//
+// Renders inside viewer.scene.skyBox (Pass.ENVIRONMENT) so Earth's atmosphere,
+// Sun, Moon, globe, satellites, and deep-space showpieces always draw cleanly
+// on top with zero picking interference and negligible GPU cost.
+
+import {
+  BlendingState,
+  BoxGeometry,
+  Buffer,
+  BufferUsage,
+  Cartesian3,
+  ComponentDatatype,
+  DrawCommand,
+  GeometryPipeline,
+  Pass,
+  PixelDatatype,
+  PixelFormat,
+  PrimitiveType,
+  RenderState,
+  Sampler,
+  SceneMode,
+  ShaderProgram,
+  ShaderSource,
+  Texture,
+  TextureMagnificationFilter,
+  TextureMinificationFilter,
+  TextureWrap,
+  VertexArray,
+  VertexFormat,
+} from 'cesium';
+import { decodeStars, tint } from './galaxy-data.js';
+import { galacticToEquatorial, starLook } from './sky-frame.js';
+import { GAIA_SKY_BRIGHTNESS, GAIA_STAR_ALPHA } from './earth-model-config.js';
+
+const BASE = import.meta.env.BASE_URL;
+const SKY_TEX_URL = `${BASE}galaxy/sky.jpg`;
+const SKY_STARS_URL = `${BASE}galaxy/sky-stars.bin`;
+
+const BACKDROP_VS = /* glsl */ `
+in vec3 position;
+out vec3 v_dir;
+
+void main() {
+  vec3 p = czm_viewRotation * (czm_temeToPseudoFixed * (czm_entireFrustum.y * 0.5 * position));
+  gl_Position = czm_projection * vec4(p, 1.0);
+  v_dir = position;
+}
+`;
+
+// EQ_TO_GAL from src/sky-frame.js, column-major for GLSL mat3.
+const BACKDROP_FS = /* glsl */ `
+uniform sampler2D u_skyTex;
+uniform float u_skyBrightness;
+in vec3 v_dir;
+
+const mat3 EQ_TO_GAL = mat3(
+  -0.0548755604,  0.4941094279, -0.8676661490,
+  -0.8734370902, -0.4448296300, -0.1980763734,
+  -0.4838350155,  0.7469822445,  0.4559837762
+);
+
+const float TWO_PI = 6.28318530718;
+const float PI = 3.14159265359;
+
+void main() {
+  vec3 g = normalize(EQ_TO_GAL * normalize(v_dir));
+  float l = atan(g.y, g.x);
+  float b = asin(clamp(g.z, -1.0, 1.0));
+  vec2 uv = vec2(fract(0.5 - l / TWO_PI), 0.5 + b / PI);
+  vec4 color = texture(u_skyTex, uv);
+  out_FragColor = vec4(czm_gammaCorrect(color.rgb) * u_skyBrightness, czm_morphTime);
+}
+`;
+
+const STAR_ATTRS = {
+  direction: 0,
+  color: 1,
+  size: 2,
+};
+
+const STARS_VS = /* glsl */ `
+in vec3 direction;
+in vec4 color;
+in vec2 size;
+out vec4 v_color;
+out float v_coreFrac;
+out float v_hasGlow;
+
+void main() {
+  vec3 p = czm_viewRotation * (czm_temeToPseudoFixed * (czm_entireFrustum.y * 0.5 * direction));
+  gl_Position = czm_projection * vec4(p, 1.0);
+  float maxPx = max(size.x, size.y);
+  gl_PointSize = maxPx * czm_pixelRatio;
+  v_color = color;
+  v_coreFrac = maxPx > 0.0 ? size.x / maxPx : 1.0;
+  v_hasGlow = size.y > 0.0 ? 1.0 : 0.0;
+}
+`;
+
+const STARS_FS = /* glsl */ `
+uniform float u_starAlpha;
+in vec4 v_color;
+in float v_coreFrac;
+in float v_hasGlow;
+
+void main() {
+  float r = length(gl_PointCoord - vec2(0.5)) * 2.0;
+  if (r > 1.0) discard;
+  float core = 1.0 - smoothstep(max(0.0, v_coreFrac * 0.45), max(0.02, v_coreFrac), r);
+  float glow = exp(-4.5 * r * r) * 0.45 * (1.0 - r);
+  float intensity = clamp(core + v_hasGlow * glow, 0.0, 1.0);
+  out_FragColor = vec4(v_color.rgb, v_color.a * intensity * u_starAlpha);
+}
+`;
+
+function prepareStars(decoded) {
+  const dirs = new Float32Array(decoded.count * 3);
+  const colors = new Uint8Array(decoded.count * 4);
+  const sizes = new Float32Array(decoded.count * 2);
+  let count = 0;
+
+  for (let i = 0; i < decoded.count; i++) {
+    const x = decoded.pos[3 * i];
+    const y = decoded.pos[3 * i + 1];
+    const z = decoded.pos[3 * i + 2];
+    const d = Math.hypot(x, y, z);
+    if (!(d > 0)) continue;
+
+    const eq = galacticToEquatorial([x / d, y / d, z / d]);
+    const look = starLook(decoded.mag[i] + 5 * Math.log10(d) - 5);
+    const col = tint(decoded.ci[i]);
+
+    dirs[3 * count] = eq[0];
+    dirs[3 * count + 1] = eq[1];
+    dirs[3 * count + 2] = eq[2];
+    colors[4 * count] = Math.round(col[0] * 255);
+    colors[4 * count + 1] = Math.round(col[1] * 255);
+    colors[4 * count + 2] = Math.round(col[2] * 255);
+    colors[4 * count + 3] = Math.round(look.alpha * 255);
+    sizes[2 * count] = look.size;
+    sizes[2 * count + 1] = look.glow;
+    count++;
+  }
+
+  return {
+    count,
+    dirs: dirs.subarray(0, count * 3),
+    colors: colors.subarray(0, count * 4),
+    sizes: sizes.subarray(0, count * 2),
+  };
+}
+
+class GaiaSkyBox {
+  constructor(defaultSkyBox) {
+    this._defaultSkyBox = defaultSkyBox;
+    this.show = true;
+
+    this._image = null;
+    this._stars = null;
+    this._starsEnabled = true;
+
+    this._skyTex = null;
+    this._backdropCmd = null;
+    this._backdropAttrs = null;
+    this._useHdr = undefined;
+
+    this._starsCmd = null;
+    this._starsCount = 0;
+
+    const self = this;
+    this._wrapperCmd = {
+      derivedCommands: {},
+      execute(context, passState) {
+        if (self._backdropCmd) self._backdropCmd.execute(context, passState);
+        if (self._starsEnabled && self._starsCmd && self._starsCount > 0) self._starsCmd.execute(context, passState);
+      },
+    };
+  }
+
+  get _cubeMap() {
+    return this._defaultSkyBox?._cubeMap;
+  }
+
+  setSkyImage(img) {
+    this._image = img;
+    if (this._skyTex) {
+      this._skyTex.destroy();
+      this._skyTex = null;
+    }
+  }
+
+  setStars(prepared) {
+    this._stars = prepared;
+    if (this._starsCmd) {
+      this._starsCmd.vertexArray?.destroy();
+      this._starsCmd = null;
+    }
+    this._starsCount = prepared ? prepared.count : 0;
+  }
+
+  setStarsEnabled(on) {
+    this._starsEnabled = Boolean(on);
+  }
+
+  get skyLoaded() { return !!this._image; }
+  get starsLoaded() { return !!this._stars; }
+  get starCount() { return this._starsCount; }
+
+  _ensureBackdrop(context, useHdr) {
+    if (!this._image) return false;
+    if (!this._skyTex) {
+      this._skyTex = new Texture({
+        context,
+        source: this._image,
+        pixelFormat: PixelFormat.RGB,
+        pixelDatatype: PixelDatatype.UNSIGNED_BYTE,
+        flipY: true,
+        sampler: new Sampler({
+          wrapS: TextureWrap.REPEAT,
+          wrapT: TextureWrap.CLAMP_TO_EDGE,
+          minificationFilter: TextureMinificationFilter.LINEAR,
+          magnificationFilter: TextureMagnificationFilter.LINEAR,
+        }),
+      });
+    }
+
+    if (!this._backdropCmd) {
+      const geometry = BoxGeometry.createGeometry(
+        BoxGeometry.fromDimensions({
+          dimensions: new Cartesian3(2.0, 2.0, 2.0),
+          vertexFormat: VertexFormat.POSITION_ONLY,
+        }),
+      );
+      this._backdropAttrs = GeometryPipeline.createAttributeLocations(geometry);
+      const va = VertexArray.fromGeometry({
+        context,
+        geometry,
+        attributeLocations: this._backdropAttrs,
+        bufferUsage: BufferUsage.STATIC_DRAW,
+      });
+      const self = this;
+      this._backdropCmd = new DrawCommand({
+        vertexArray: va,
+        renderState: RenderState.fromCache({
+          depthTest: { enabled: false },
+          depthMask: false,
+          blending: BlendingState.ALPHA_BLEND,
+        }),
+        primitiveType: PrimitiveType.TRIANGLES,
+        pass: Pass.ENVIRONMENT,
+        uniformMap: {
+          u_skyTex: () => self._skyTex,
+          u_skyBrightness: () => GAIA_SKY_BRIGHTNESS,
+        },
+        owner: this,
+      });
+    }
+
+    if (!this._backdropCmd.shaderProgram || this._useHdr !== useHdr) {
+      const fs = new ShaderSource({
+        defines: [useHdr ? 'HDR' : ''],
+        sources: [BACKDROP_FS],
+      });
+      this._backdropCmd.shaderProgram = ShaderProgram.fromCache({
+        context,
+        vertexShaderSource: BACKDROP_VS,
+        fragmentShaderSource: fs,
+        attributeLocations: this._backdropAttrs,
+      });
+      this._useHdr = useHdr;
+    }
+    return true;
+  }
+
+  _ensureStars(context) {
+    if (!this._starsEnabled || !this._stars || this._stars.count === 0) return;
+    if (!this._starsCmd) {
+      const { dirs, colors, sizes, count } = this._stars;
+      const va = new VertexArray({
+        context,
+        attributes: [
+          {
+            index: STAR_ATTRS.direction,
+            vertexBuffer: Buffer.createVertexBuffer({ context, typedArray: dirs, usage: BufferUsage.STATIC_DRAW }),
+            componentsPerAttribute: 3,
+            componentDatatype: ComponentDatatype.FLOAT,
+          },
+          {
+            index: STAR_ATTRS.color,
+            vertexBuffer: Buffer.createVertexBuffer({ context, typedArray: colors, usage: BufferUsage.STATIC_DRAW }),
+            componentsPerAttribute: 4,
+            componentDatatype: ComponentDatatype.UNSIGNED_BYTE,
+            normalize: true,
+          },
+          {
+            index: STAR_ATTRS.size,
+            vertexBuffer: Buffer.createVertexBuffer({ context, typedArray: sizes, usage: BufferUsage.STATIC_DRAW }),
+            componentsPerAttribute: 2,
+            componentDatatype: ComponentDatatype.FLOAT,
+          },
+        ],
+      });
+      const sp = ShaderProgram.fromCache({
+        context,
+        vertexShaderSource: STARS_VS,
+        fragmentShaderSource: STARS_FS,
+        attributeLocations: STAR_ATTRS,
+      });
+      this._starsCmd = new DrawCommand({
+        vertexArray: va,
+        shaderProgram: sp,
+        renderState: RenderState.fromCache({
+          depthTest: { enabled: false },
+          depthMask: false,
+          blending: BlendingState.ADDITIVE_BLEND,
+        }),
+        primitiveType: PrimitiveType.POINTS,
+        pass: Pass.ENVIRONMENT,
+        count,
+        uniformMap: {
+          u_starAlpha: () => GAIA_STAR_ALPHA,
+        },
+        owner: this,
+      });
+    }
+  }
+
+  update(frameState, useHdr) {
+    if (!this.show) return undefined;
+    if (frameState.mode !== SceneMode.SCENE3D && frameState.mode !== SceneMode.MORPHING) return undefined;
+    if (!frameState.passes.render) return undefined;
+
+    if (!this._image) {
+      return this._defaultSkyBox?.update(frameState, useHdr);
+    }
+
+    const ready = this._ensureBackdrop(frameState.context, useHdr);
+    if (!ready) return this._defaultSkyBox?.update(frameState, useHdr);
+    this._ensureStars(frameState.context);
+    return this._wrapperCmd;
+  }
+
+  isDestroyed() {
+    return false;
+  }
+
+  destroy() {
+    if (this._skyTex) {
+      this._skyTex.destroy();
+      this._skyTex = null;
+    }
+    if (this._backdropCmd) {
+      this._backdropCmd.vertexArray?.destroy();
+      this._backdropCmd = null;
+    }
+    if (this._starsCmd) {
+      this._starsCmd.vertexArray?.destroy();
+      this._starsCmd = null;
+    }
+    return undefined;
+  }
+}
+
+/**
+ * Initialize the optional Gaia all-sky backdrop and 56k star field for an Earth Viewer.
+ * Assets are fetched lazily when activated and swapped cleanly into scene.skyBox.
+ */
+export function initEarthGaiaSky(viewer) {
+  const defaultSkyBox = viewer.scene.skyBox;
+  const gaiaSkyBox = new GaiaSkyBox(defaultSkyBox);
+  let enabled = false;
+  let starsEnabled = true;
+  let skyLoadStarted = false;
+  let starsLoadStarted = false;
+
+  function ensureSkyLoaded() {
+    if (skyLoadStarted) return;
+    skyLoadStarted = true;
+    const img = new Image();
+    img.onload = () => {
+      gaiaSkyBox.setSkyImage(img);
+      viewer.scene.requestRender();
+    };
+    img.src = SKY_TEX_URL;
+  }
+
+  function ensureStarsLoaded() {
+    if (starsLoadStarted) return;
+    starsLoadStarted = true;
+    fetch(SKY_STARS_URL)
+      .then((r) => {
+        if (!r.ok) throw new Error(`earth sky stars: HTTP ${r.status}`);
+        return r.arrayBuffer();
+      })
+      .then(decodeStars)
+      .then((decoded) => {
+        gaiaSkyBox.setStars(prepareStars(decoded));
+        viewer.scene.requestRender();
+      })
+      .catch(() => { /* sky picture still renders without star points */ });
+  }
+
+  function setEnabled(on) {
+    enabled = Boolean(on);
+    if (enabled) {
+      ensureSkyLoaded();
+      if (starsEnabled) ensureStarsLoaded();
+      viewer.scene.skyBox = gaiaSkyBox;
+    } else {
+      viewer.scene.skyBox = defaultSkyBox;
+    }
+    viewer.scene.requestRender();
+  }
+
+  function setStarsEnabled(on) {
+    starsEnabled = Boolean(on);
+    gaiaSkyBox.setStarsEnabled(starsEnabled);
+    if (enabled && starsEnabled) ensureStarsLoaded();
+    viewer.scene.requestRender();
+  }
+
+  return {
+    setEnabled,
+    setStarsEnabled,
+    getState: () => ({
+      enabled,
+      starsEnabled,
+      skyLoaded: gaiaSkyBox.skyLoaded,
+      starsLoaded: gaiaSkyBox.starsLoaded,
+      starCount: gaiaSkyBox.starCount,
+    }),
+  };
+}

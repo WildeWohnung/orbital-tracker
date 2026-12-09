@@ -791,6 +791,10 @@ body.system-mode #explore-menu, body.moon-mode #explore-menu { display: none; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .earth-opt-row.disabled { opacity: 0.55; cursor: default; }
+.earth-gaia-row {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.earth-gaia-row .legend-row { margin-bottom: 0; }
 .legend-title {
   font-family: ui-monospace, monospace; font-size: 10px;
   letter-spacing: 0.2em; text-transform: uppercase; color: #8595A8;

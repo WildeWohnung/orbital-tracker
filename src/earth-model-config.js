@@ -1,6 +1,8 @@
 // earth-model-config.js — pure Earth basemap catalog and preference helpers (no Cesium imports).
 
 export const DEFAULT_EARTH_MODEL_ID = 'satellite';
+export const GAIA_SKY_BRIGHTNESS = 0.40;
+export const GAIA_STAR_ALPHA = 0.55;
 export const STORAGE_KEY = 'orbital.earthModel';
 
 export const BORDERS_OVERLAY = {
@@ -98,6 +100,8 @@ const DEFAULT_PREFS = {
   satLighting: true,
   mapLighting: false,
   bordersAboveImagery: false,
+  gaiaSky: false,
+  gaiaStars: true,
 };
 
 /** Look up an Earth basemap configuration by ID, defaulting to Satellite. */
@@ -117,6 +121,8 @@ export function normalizeEarthPrefs(raw) {
     bordersAboveImagery: typeof obj.bordersAboveImagery === 'boolean'
       ? obj.bordersAboveImagery
       : DEFAULT_PREFS.bordersAboveImagery,
+    gaiaSky: typeof obj.gaiaSky === 'boolean' ? obj.gaiaSky : DEFAULT_PREFS.gaiaSky,
+    gaiaStars: typeof obj.gaiaStars === 'boolean' ? obj.gaiaStars : DEFAULT_PREFS.gaiaStars,
   };
 }
 
