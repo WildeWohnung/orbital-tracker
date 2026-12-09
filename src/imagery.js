@@ -29,6 +29,7 @@ import {
   IMAGERY_CATALOG,
   resolveImagerySpec,
   defaultGeoVariantIndex,
+  resolveResolutionLabel,
   utcDateString,
   defaultGibsDate,
   formatRelativeAge,
@@ -78,6 +79,7 @@ function getEmptyTileCanvas() {
 
 export function initImagery({
   viewer,
+  earthModel,
   getCatalog,
   selectByIndex,
   flyToSat,
@@ -586,6 +588,7 @@ export function initImagery({
     }
     removeFootprintEntities(activeOverlay?.footprintEntities);
     activeOverlay = null;
+    earthModel?.setImageryActive?.(false);
     updateHud();
     syncBrowserActiveButtons();
     if (activeSpec && !syncPanelOverlayButtons()) renderPanel();
@@ -852,6 +855,7 @@ export function initImagery({
           ? await fetchRealEarthLatestTime(spec.realEarthProduct, !!bust)
           : null;
         if (myToken !== overlayToken) return;
+        const goRes = resolveResolutionLabel(spec);
         if (reTime) {
           const url = withCacheBust(realEarthTileUrl(spec.realEarthProduct, reTime), bust);
           provider = new UrlTemplateImageryProvider({
@@ -862,7 +866,7 @@ export function initImagery({
             credit: new Credit('NOAA NESDIS / SSEC RealEarth'),
           });
           overlayActualIso = reTime.iso;
-          sublabel = `${spec.sensorShort} · ${formatCaptureTime(reTime.iso)}`;
+          sublabel = [spec.sensorShort, goRes, formatCaptureTime(reTime.iso)].filter(Boolean).join(' · ');
         } else {
           const url = withCacheBust(gibsWmtsUrl(spec.gibsLayer, 'default', spec.matrixSet, spec.ext), bust);
           provider = new UrlTemplateImageryProvider({
@@ -873,10 +877,11 @@ export function initImagery({
             credit: new Credit(spec.attribution),
           });
           usedGibsFallback = true;
-          sublabel = `${spec.sensorShort} · NASA GIBS`;
+          sublabel = [spec.sensorShort, goRes, 'NASA GIBS'].filter(Boolean).join(' · ');
         }
       } else if (spec.kind === 'gibs-geo') {
         const v = currentVariant(spec, variantIdx);
+        const geoRes = resolveResolutionLabel(spec, { variantIdx });
         const reTime = v?.realEarthProduct
           ? await fetchRealEarthLatestTime(v.realEarthProduct, !!bust)
           : null;
@@ -891,7 +896,7 @@ export function initImagery({
             credit: new Credit('JMA / SSEC RealEarth'),
           });
           overlayActualIso = reTime.iso;
-          sublabel = `${v.label} · ${formatCaptureTime(reTime.iso)}`;
+          sublabel = [v.label, geoRes, formatCaptureTime(reTime.iso)].filter(Boolean).join(' · ');
         } else {
           const url = withCacheBust(gibsWmtsUrl(v.layer, 'default', v.matrixSet, v.ext), bust);
           provider = new UrlTemplateImageryProvider({
@@ -902,10 +907,11 @@ export function initImagery({
             credit: new Credit(spec.attribution),
           });
           usedGibsFallback = true;
-          sublabel = `${v.label} · Live`;
+          sublabel = [v.label, geoRes, 'Live'].filter(Boolean).join(' · ');
         }
       } else if (spec.kind === 'gibs-daily') {
         const dateStr = currentDateStr(spec, dateMode);
+        const dailyRes = resolveResolutionLabel(spec);
         const url = withCacheBust(gibsWmtsUrl(spec.gibsLayer, dateStr, spec.matrixSet, spec.ext), bust);
         provider = new UrlTemplateImageryProvider({
           url,
@@ -913,9 +919,12 @@ export function initImagery({
           maximumLevel: spec.maxLevel,
           credit: new Credit(spec.attribution),
         });
-        sublabel = dateStr === 'default' ? 'Latest Mosaic' : `Mosaic · ${dateStr}`;
+        sublabel = dateStr === 'default'
+          ? ['Latest Mosaic', dailyRes].filter(Boolean).join(' · ')
+          : ['Mosaic', dailyRes, dateStr].filter(Boolean).join(' · ');
       } else if (spec.kind === 'eumetsat-wms') {
         const v = currentVariant(spec, variantIdx);
+        const eumRes = resolveResolutionLabel(spec, { variantIdx });
         const eumTime = await fetchEumetsatLayerTime(v.layer, !!bust);
         if (myToken !== overlayToken) return;
         provider = new WebMapServiceImageryProvider({
@@ -934,9 +943,9 @@ export function initImagery({
         });
         if (eumTime) {
           overlayActualIso = eumTime;
-          sublabel = `${v.label} · ${formatCaptureTime(eumTime)}`;
+          sublabel = [v.label, eumRes, formatCaptureTime(eumTime)].filter(Boolean).join(' · ');
         } else {
-          sublabel = `${v.label} · Live`;
+          sublabel = [v.label, eumRes, 'Live'].filter(Boolean).join(' · ');
         }
       } else if (spec.kind === 'stac' && mosaicAll && scenes?.length && spec.supportsSwathDrape) {
         const latestDt = scenes[0]?.datetime;
@@ -1007,7 +1016,10 @@ export function initImagery({
         provider = built[0];
         extraProviders = built.slice(1);
         label = spec.label;
-        sublabel = `${scenes.length} granules · SAR${latestDt ? ` · ${formatCaptureTime(latestDt)}` : ''}`;
+        const sarRes = resolveResolutionLabel(spec, { scene: scenes[0] });
+        sublabel = [`${scenes.length} granules`, sarRes || 'SAR', latestDt ? formatCaptureTime(latestDt) : '']
+          .filter(Boolean)
+          .join(' · ');
       } else if (spec.kind === 'stac' && mosaicAll && scenes?.length) {
         const latestDt = scenes[0]?.datetime;
         const bbox = unionBboxes(scenes);
@@ -1087,7 +1099,8 @@ export function initImagery({
           }
           hiResBlocked = true;
           label = spec.label;
-          sublabel = `${scenes.length} tiles · Overview · ${formatCaptureTime(latestDt)}`;
+          const ovRes = resolveResolutionLabel(spec, { scene: scenes[0], hiResBlocked: true });
+          sublabel = [`${scenes.length} tiles`, ovRes, formatCaptureTime(latestDt)].filter(Boolean).join(' · ');
           toast?.('High-res zoom tiles from planetarycomputer.microsoft.com are unavailable — showing overview imagery (check Firefox Tracking Protection or ad blocker).', 6000);
         }
       } else if (spec.kind === 'stac' && scene) {
@@ -1125,8 +1138,8 @@ export function initImagery({
         if (myToken !== overlayToken) return;
         label = `${spec.label}`;
         const dtStr = scene.datetime ? scene.datetime.slice(0, 16).replace('T', ' ') + 'Z' : '';
-        const resTag = scene.tileUrl ? (spec.stacProvider === 'mpc-s2' ? '10 m/px' : '30 m/px') : 'Scene';
-        sublabel = dtStr ? `${resTag} · ${dtStr}` : resTag;
+        const resTag = resolveResolutionLabel(spec, { scene, hiResBlocked });
+        sublabel = [resTag || 'Scene', dtStr].filter(Boolean).join(' · ');
       } else if (spec.kind === 'stac' && spec.globeOverlay?.type === 'eumetsat-wms') {
         const olciTime = await fetchEumetsatLayerTime(spec.globeOverlay.layer, !!bust);
         if (myToken !== overlayToken) return;
@@ -1144,11 +1157,12 @@ export function initImagery({
           credit: new Credit(spec.globeOverlay.attribution),
         });
         label = spec.globeOverlay.label || spec.label;
+        const olciRes = resolveResolutionLabel(spec, { isGlobeOverlay: true });
         if (olciTime) {
           overlayActualIso = olciTime;
-          sublabel = `Daily OLCI · ${formatCaptureTime(olciTime)}`;
+          sublabel = ['Daily OLCI', olciRes, formatCaptureTime(olciTime)].filter(Boolean).join(' · ');
         } else {
-          sublabel = 'Daily Global OLCI';
+          sublabel = ['Daily Global OLCI', olciRes].filter(Boolean).join(' · ');
         }
       } else {
         return;
@@ -1265,6 +1279,7 @@ export function initImagery({
         mosaicAll,
         scenes,
       };
+      earthModel?.setImageryActive?.(true);
       updateHud();
       syncBrowserActiveButtons();
       if (activeSpec) {
@@ -1299,7 +1314,11 @@ export function initImagery({
           const prefix = spec.kind === 'gibs-daily'
             ? 'Mosaic'
             : (spec.kind === 'stac' ? 'Daily OLCI' : (currentVariant(spec, variantIdx)?.label || spec.sensorShort));
-          activeOverlay.sublabel = `${prefix} · ${formatted}`;
+          const tsRes = resolveResolutionLabel(spec, {
+            variantIdx,
+            isGlobeOverlay: spec.kind === 'stac' && !!spec.globeOverlay,
+          });
+          activeOverlay.sublabel = [prefix, tsRes, formatted].filter(Boolean).join(' · ');
           updateHud();
         });
       }
@@ -1443,6 +1462,22 @@ export function initImagery({
     opWrap.append(opLabel, slider);
     hud.appendChild(opWrap);
 
+    if (earthModel) {
+      const bordersBtn = document.createElement('button');
+      bordersBtn.type = 'button';
+      const on = Boolean(earthModel.getState().bordersAboveImagery);
+      bordersBtn.className = `im-pill im-hud-borders${on ? ' active' : ''}`;
+      bordersBtn.id = 'imagery-hud-borders';
+      bordersBtn.setAttribute('aria-pressed', String(on));
+      bordersBtn.title = 'Show country borders and place labels on top of draped satellite imagery';
+      bordersBtn.textContent = 'Borders';
+      bordersBtn.addEventListener('click', () => {
+        const next = !earthModel.getState().bordersAboveImagery;
+        void earthModel.setBordersAboveImagery(next);
+      });
+      hud.appendChild(bordersBtn);
+    }
+
     const refreshBtn = document.createElement('button');
     refreshBtn.type = 'button';
     refreshBtn.className = 'im-hud-refresh';
@@ -1492,13 +1527,20 @@ export function initImagery({
     if (activeSpec.kind === 'stac' && modalContext.scene) {
       const s = modalContext.scene;
       const dims = bboxDimensionsKm(s.bbox);
+      const previewNatW = $('imagery-preview-img')?.naturalWidth || 0;
+      const modalRes = resolveResolutionLabel(activeSpec, {
+        scene: s,
+        hiResBlocked: activeOverlay?.spec.id === activeSpec.id && !!activeOverlay?.hiResBlocked,
+        widthKm: dims?.widthKm || 0,
+        naturalWidth: previewNatW,
+      });
       const parts = [
         s.datetime ? `Captured: ${formatCaptureTime(s.datetime)}` : '',
         formatRelativeAge(s.datetime),
         s.cloudCover != null ? `${Math.round(s.cloudCover)}% cloud` : '',
         dims ? `~${dims.widthKm} × ${dims.heightKm} km` : '',
         `${s.centerLat}°, ${s.centerLon}°`,
-        activeSpec.nativeResLabel || '',
+        modalRes,
       ].filter(Boolean);
       metaEl.textContent = parts.join(' · ');
     } else if (activeSpec.kind === 'gibs-daily') {
@@ -1506,11 +1548,17 @@ export function initImagery({
       const resolvedDate = panelState.captureIso
         ? formatCaptureTime(panelState.captureIso, { dateOnly: true })
         : (dateStr === 'default' ? 'Latest global mosaic' : dateStr);
-      metaEl.textContent = `Mosaic date: ${resolvedDate} · ${panelState.previewScope === 'nadir' ? 'Sub-satellite region' : 'Global view'}`;
+      const dailyRes = resolveResolutionLabel(activeSpec);
+      metaEl.textContent = [
+        `Mosaic date: ${resolvedDate}`,
+        panelState.previewScope === 'nadir' ? 'Sub-satellite region' : 'Global view',
+        dailyRes,
+      ].filter(Boolean).join(' · ');
     } else {
       const v = currentVariant(activeSpec, panelState.variantIdx);
       const cap = panelState.captureIso ? `Captured: ${formatCaptureTime(panelState.captureIso)}` : '';
-      metaEl.textContent = [v ? v.label : '', cap, activeSpec.description].filter(Boolean).join(' · ');
+      const geoRes = resolveResolutionLabel(activeSpec, { variantIdx: panelState.variantIdx });
+      metaEl.textContent = [v ? v.label : '', geoRes, cap, activeSpec.description].filter(Boolean).join(' · ');
     }
 
     creditEl.textContent = `Source: ${activeSpec.attribution}`;
@@ -1558,7 +1606,7 @@ export function initImagery({
     }
   }
 
-  function renderPreviewBlock(container, spec, url, altText, onRetry, { deferSrc = false, fallbackUrl = '', flipY = false } = {}) {
+  function renderPreviewBlock(container, spec, url, altText, onRetry, { deferSrc = false, fallbackUrl = '', flipY = false, onLoad = null } = {}) {
     const wrap = document.createElement('div');
     wrap.className = 'imagery-preview-wrap';
 
@@ -1577,6 +1625,7 @@ export function initImagery({
     img.addEventListener('load', () => {
       status.hidden = true;
       img.classList.add('loaded');
+      onLoad?.(img);
     });
     img.addEventListener('error', () => {
       if (!triedFallback && fallbackUrl && img.src !== fallbackUrl) {
@@ -1749,15 +1798,9 @@ export function initImagery({
         const age = formatRelativeAge(scene.datetime);
         if (age) pill.textContent = age;
 
-        renderPreviewBlock(
-          box,
-          spec,
-          scene.previewUrl,
-          `Recent capture from ${spec.label}`,
-          () => loadStacForPanel(true),
-          { flipY: !!scene.flipPreviewY },
-        );
-
+        const dims = bboxDimensionsKm(scene.bbox);
+        const dimStr = dims ? ` · ~${dims.widthKm} × ${dims.heightKm} km` : '';
+        const isSceneHiResBlocked = activeOverlay?.spec.id === spec.id && !!activeOverlay?.hiResBlocked;
         const meta = document.createElement('div');
         meta.className = 'imagery-scene-meta';
         const tileTag = scene.tileCode ? `T${scene.tileCode} · ` : '';
@@ -1766,9 +1809,36 @@ export function initImagery({
           : '';
         const dt = scene.datetime ? `Captured: ${formatCaptureTime(scene.datetime)}` : 'Recent';
         const cloud = scene.cloudCover != null ? ` · ${Math.round(scene.cloudCover)}% cloud` : '';
-        const dims = bboxDimensionsKm(scene.bbox);
-        const dimStr = dims ? ` · ~${dims.widthKm} × ${dims.heightKm} km` : '';
-        meta.textContent = `${tileTag}${orbitLabel}${dt}${cloud}${dimStr} · ${scene.centerLat}°, ${scene.centerLon}°`;
+        const initialRes = resolveResolutionLabel(spec, {
+          scene,
+          hiResBlocked: isSceneHiResBlocked,
+          widthKm: dims?.widthKm || 0,
+        });
+        const formatStacMeta = (resText) => `${tileTag}${orbitLabel}${dt}${cloud}${dimStr} · ${scene.centerLat}°, ${scene.centerLon}°${resText ? ` · ${resText}` : ''}`;
+
+        renderPreviewBlock(
+          box,
+          spec,
+          scene.previewUrl,
+          `Recent capture from ${spec.label}`,
+          () => loadStacForPanel(true),
+          {
+            flipY: !!scene.flipPreviewY,
+            onLoad: (loadedImg) => {
+              if (!scene.tileUrl && dims?.widthKm && loadedImg.naturalWidth > 0) {
+                const refinedRes = resolveResolutionLabel(spec, {
+                  scene,
+                  hiResBlocked: isSceneHiResBlocked,
+                  widthKm: dims.widthKm,
+                  naturalWidth: loadedImg.naturalWidth,
+                });
+                meta.textContent = formatStacMeta(refinedRes);
+              }
+            },
+          },
+        );
+
+        meta.textContent = formatStacMeta(initialRes);
         box.appendChild(meta);
 
         if (panelState.scenes.length > 1) {
@@ -1919,25 +1989,28 @@ export function initImagery({
       captureMeta.className = 'imagery-scene-meta';
       box.appendChild(captureMeta);
 
+      const panelRes = resolveResolutionLabel(spec, { variantIdx: panelState.variantIdx });
+      const resSuffix = panelRes ? ` · ${panelRes}` : '';
+
       if (spec.kind === 'gibs-daily' && !spec.useDefaultDate) {
         const dStr = currentDateStr(spec, panelState.dateMode);
         panelState.captureIso = `${dStr}T00:00:00Z`;
-        captureMeta.textContent = `Mosaic date: ${dStr} · daily global composite`;
+        captureMeta.textContent = `Mosaic date: ${dStr} · daily global composite${resSuffix}`;
       } else {
         if (panelState.captureIso) {
           if (spec.kind === 'gibs-daily') {
             const dOnly = formatCaptureTime(panelState.captureIso, { dateOnly: true });
-            captureMeta.textContent = `Mosaic date: ${dOnly} · latest archive`;
+            captureMeta.textContent = `Mosaic date: ${dOnly} · latest archive${resSuffix}`;
             pill.textContent = dOnly;
           } else {
-            captureMeta.textContent = `Captured: ${formatCaptureTime(panelState.captureIso)}`;
+            captureMeta.textContent = `Captured: ${formatCaptureTime(panelState.captureIso)}${resSuffix}`;
             const rel = formatRelativeAge(panelState.captureIso);
             if (rel) pill.textContent = spec.kind === 'noaa-goes' ? `Live · ${rel}` : rel;
           }
         } else {
-          captureMeta.textContent = spec.kind === 'gibs-daily'
+          captureMeta.textContent = (spec.kind === 'gibs-daily'
             ? 'Fetching capture date…'
-            : 'Checking capture time…';
+            : 'Checking capture time…') + resSuffix;
         }
 
         const tokenSnapshot = panelToken;
@@ -1958,7 +2031,7 @@ export function initImagery({
               }
             }
             if (metaEl && !panelState.captureIso) {
-              metaEl.textContent = 'Latest feed (exact capture time unavailable)';
+              metaEl.textContent = `Latest feed (exact capture time unavailable)${resSuffix}`;
             }
             return;
           }
@@ -1975,10 +2048,10 @@ export function initImagery({
           }
           if (spec.kind === 'gibs-daily') {
             const dOnly = formatCaptureTime(iso, { dateOnly: true });
-            if (metaEl) metaEl.textContent = `Mosaic date: ${dOnly} · latest archive`;
+            if (metaEl) metaEl.textContent = `Mosaic date: ${dOnly} · latest archive${resSuffix}`;
             if (p && dOnly) p.textContent = dOnly;
           } else {
-            if (metaEl) metaEl.textContent = `Captured: ${formatCaptureTime(iso)}`;
+            if (metaEl) metaEl.textContent = `Captured: ${formatCaptureTime(iso)}${resSuffix}`;
             const rel = formatRelativeAge(iso);
             if (p && rel) p.textContent = spec.kind === 'noaa-goes' ? `Live · ${rel}` : rel;
           }
@@ -2190,8 +2263,22 @@ export function initImagery({
   }
 
   function onCatalogSwap() {
-    refreshList();
+    earthModel?.onBordersAboveImageryChange?.((on) => {
+    const bordersBtn = $('imagery-hud-borders');
+    if (!bordersBtn) return;
+    bordersBtn.classList.toggle('active', Boolean(on));
+    bordersBtn.setAttribute('aria-pressed', String(Boolean(on)));
+  });
+
+  refreshList();
   }
+
+  earthModel?.onBordersAboveImageryChange?.((on) => {
+    const bordersBtn = $('imagery-hud-borders');
+    if (!bordersBtn) return;
+    bordersBtn.classList.toggle('active', Boolean(on));
+    bordersBtn.setAttribute('aria-pressed', String(Boolean(on)));
+  });
 
   refreshList();
 

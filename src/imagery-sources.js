@@ -649,6 +649,8 @@ export const IMAGERY_SPECS = [
     maxLevel: 7,
     rectangle: [-81.3, -156.2, 81.3, 6.2],
     globeRect: [-156.2, -81.3, 6.2, 81.3],
+    resolution: '~1 km/px',
+    nativeResLabel: '~1 km/px globe tiles',
     cadence: '~10 min',
     attribution: 'NOAA NESDIS / SSEC RealEarth / NASA GIBS',
     description: 'Latest full-disk GeoColor weather imagery over the Americas and Atlantic.',
@@ -669,6 +671,8 @@ export const IMAGERY_SPECS = [
     maxLevel: 7,
     rectangle: [-81.3, 143.0, 81.3, -55.0],
     globeRect: [143.0, -81.3, -55.0, 81.3],
+    resolution: '~1 km/px',
+    nativeResLabel: '~1 km/px globe tiles',
     cadence: '~10 min',
     attribution: 'NOAA NESDIS / SSEC RealEarth / NASA GIBS',
     description: 'Latest full-disk GeoColor weather imagery over the Pacific and Western Americas.',
@@ -686,9 +690,11 @@ export const IMAGERY_SPECS = [
     bbox: [-72, -72, 72, 72],
     globeRect: [-81.3, -77.4, 81.3, 77.4],
     variants: [
-      { id: 'geocolour', label: 'GeoColor', layer: 'mtg_fd:rgb_geocolour' },
-      { id: 'truecolour', label: 'True Color', layer: 'mtg_fd:rgb_truecolour' },
+      { id: 'geocolour', label: 'GeoColor', layer: 'mtg_fd:rgb_geocolour', resolution: '~1 km/px' },
+      { id: 'truecolour', label: 'True Color', layer: 'mtg_fd:rgb_truecolour', resolution: '~1 km/px' },
     ],
+    resolution: '~1 km/px',
+    nativeResLabel: '~1 km/px globe tiles',
     cadence: '~10 min',
     attribution: 'EUMETSAT View',
     description: 'Latest Meteosat Third Generation full-disk imagery over Europe, Africa and the Atlantic.',
@@ -706,9 +712,11 @@ export const IMAGERY_SPECS = [
     bbox: [-72, -72, 72, 72],
     globeRect: [-77.0, -77.0, 77.0, 77.0],
     variants: [
-      { id: 'natural', label: 'Natural RGB', layer: 'msg_fes:rgb_naturalenhncd', dayOnly: true },
-      { id: 'ir', label: 'IR 10.8μm', layer: 'msg_fes:ir108', isNightSafe: true },
+      { id: 'natural', label: 'Natural RGB', layer: 'msg_fes:rgb_naturalenhncd', resolution: '~3 km/px', dayOnly: true },
+      { id: 'ir', label: 'IR 10.8μm', layer: 'msg_fes:ir108', resolution: '~3 km/px', isNightSafe: true },
     ],
+    resolution: '~3 km/px',
+    nativeResLabel: '~3 km/px globe tiles',
     cadence: '~15 min',
     attribution: 'EUMETSAT View',
     description: 'Latest Meteosat Second Generation 0° longitude full-disk imagery.',
@@ -726,9 +734,11 @@ export const IMAGERY_SPECS = [
     bbox: [-72, -30, 72, 115],
     globeRect: [-35.5, -77.0, 118.5, 77.0],
     variants: [
-      { id: 'natural-iodc', label: 'Natural RGB', layer: 'msg_iodc:rgb_naturalenhncd', dayOnly: true },
-      { id: 'ir-iodc', label: 'IR 10.8μm', layer: 'msg_iodc:ir108', isNightSafe: true },
+      { id: 'natural-iodc', label: 'Natural RGB', layer: 'msg_iodc:rgb_naturalenhncd', resolution: '~3 km/px', dayOnly: true },
+      { id: 'ir-iodc', label: 'IR 10.8μm', layer: 'msg_iodc:ir108', resolution: '~3 km/px', isNightSafe: true },
     ],
+    resolution: '~3 km/px',
+    nativeResLabel: '~3 km/px globe tiles',
     cadence: '~15 min',
     attribution: 'EUMETSAT View',
     description: 'Latest Meteosat Indian Ocean Data Coverage (IODC) full-disk imagery.',
@@ -756,6 +766,7 @@ export const IMAGERY_SPECS = [
         ext: 'png',
         maxLevel: 7,
         wmsFormat: 'image/png',
+        resolution: '~1 km/px',
         dayOnly: true,
       },
       {
@@ -768,6 +779,7 @@ export const IMAGERY_SPECS = [
         ext: 'png',
         maxLevel: 6,
         wmsFormat: 'image/png',
+        resolution: '~2 km/px',
         isNightSafe: true,
       },
       {
@@ -780,9 +792,12 @@ export const IMAGERY_SPECS = [
         ext: 'png',
         maxLevel: 7,
         wmsFormat: 'image/png',
+        resolution: '~1 km/px',
         dayOnly: true,
       },
     ],
+    resolution: '~1 km/px',
+    nativeResLabel: '~1–2 km/px globe tiles',
     cadence: '~10 min',
     attribution: 'JMA / SSEC RealEarth / NASA GIBS',
     description: 'Latest JMA Himawari imagery over East Asia, Australia and the Western Pacific.',
@@ -802,6 +817,8 @@ export const IMAGERY_SPECS = [
     ext: 'jpg',
     maxLevel: 9,
     supportsDateToggle: true,
+    resolution: '~250 m/px',
+    nativeResLabel: '~250 m/px daily mosaic',
     cadence: 'Daily',
     attribution: 'NASA EOSDIS GIBS',
     description: 'Daily global morning-pass corrected reflectance mosaic from Terra MODIS.',
@@ -819,6 +836,8 @@ export const IMAGERY_SPECS = [
     ext: 'jpg',
     maxLevel: 9,
     supportsDateToggle: true,
+    resolution: '~250 m/px',
+    nativeResLabel: '~250 m/px daily mosaic',
     cadence: 'Daily',
     attribution: 'NASA EOSDIS GIBS',
     description: 'Daily global afternoon-pass corrected reflectance mosaic from Aqua MODIS.',
@@ -836,6 +855,8 @@ export const IMAGERY_SPECS = [
     ext: 'jpg',
     maxLevel: 9,
     supportsDateToggle: true,
+    resolution: '~375 m/px',
+    nativeResLabel: '~375 m/px daily mosaic',
     cadence: 'Daily',
     attribution: 'NOAA / NASA GIBS',
     description: 'Daily global true-color mosaic from NOAA-20 VIIRS.',
@@ -853,6 +874,8 @@ export const IMAGERY_SPECS = [
     ext: 'jpg',
     maxLevel: 9,
     supportsDateToggle: true,
+    resolution: '~375 m/px',
+    nativeResLabel: '~375 m/px daily mosaic',
     cadence: 'Daily',
     attribution: 'NOAA / NASA GIBS',
     description: 'Daily global true-color mosaic from NOAA-21 VIIRS.',
@@ -871,6 +894,8 @@ export const IMAGERY_SPECS = [
     maxLevel: 9,
     useDefaultDate: true,
     supportsDateToggle: false,
+    resolution: '~375 m/px',
+    nativeResLabel: '~375 m/px daily mosaic',
     cadence: 'Latest Archive',
     attribution: 'NOAA / NASA GIBS',
     description: 'Latest available global VIIRS True Color mosaic from Suomi NPP.',
@@ -892,6 +917,7 @@ export const IMAGERY_SPECS = [
     supportsMosaic: true,
     mosaicMinZoom: 9,
     tileMaxLevel: 15,
+    resolution: '10 m/px',
     nativeResLabel: '10 m/px zoomable on globe',
     cadence: 'Latest scenes',
     attribution: 'ESA Copernicus / Planetary Computer',
@@ -912,6 +938,7 @@ export const IMAGERY_SPECS = [
     supportsMosaic: true,
     mosaicMinZoom: 9,
     tileMaxLevel: 15,
+    resolution: '10 m/px',
     nativeResLabel: '10 m/px zoomable on globe',
     cadence: 'Latest scenes',
     attribution: 'ESA Copernicus / Planetary Computer',
@@ -932,6 +959,7 @@ export const IMAGERY_SPECS = [
     supportsMosaic: true,
     mosaicMinZoom: 9,
     tileMaxLevel: 15,
+    resolution: '10 m/px',
     nativeResLabel: '10 m/px zoomable on globe',
     cadence: 'Latest scenes',
     attribution: 'ESA Copernicus / Planetary Computer',
@@ -950,6 +978,7 @@ export const IMAGERY_SPECS = [
     platform: 'landsat-9',
     maxCloud: 35,
     tileMaxLevel: 13,
+    resolution: '30 m/px',
     nativeResLabel: '30 m/px zoomable on globe',
     cadence: 'Latest scenes',
     attribution: 'USGS / NASA / Planetary Computer',
@@ -968,6 +997,7 @@ export const IMAGERY_SPECS = [
     platform: 'landsat-8',
     maxCloud: 35,
     tileMaxLevel: 13,
+    resolution: '30 m/px',
     nativeResLabel: '30 m/px zoomable on globe',
     cadence: 'Latest scenes',
     attribution: 'USGS / NASA / Planetary Computer',
@@ -986,6 +1016,8 @@ export const IMAGERY_SPECS = [
     platform: 'sentinel-1c',
     fetchLatestBurst: true,
     supportsSwathDrape: true,
+    resolution: '~1.5 km/px quicklook',
+    nativeResLabel: '~1–2 km/px SAR quicklook',
     cadence: 'Latest SAR',
     attribution: 'ESA Copernicus Data Space',
     description: 'Most recent Sentinel-1C all-weather C-band synthetic aperture radar captures.',
@@ -1003,6 +1035,8 @@ export const IMAGERY_SPECS = [
     platform: 'sentinel-1d',
     fetchLatestBurst: true,
     supportsSwathDrape: true,
+    resolution: '~1.5 km/px quicklook',
+    nativeResLabel: '~1–2 km/px SAR quicklook',
     cadence: 'Latest SAR',
     attribution: 'ESA Copernicus Data Space',
     description: 'Most recent Sentinel-1D all-weather C-band synthetic aperture radar captures.',
@@ -1020,6 +1054,8 @@ export const IMAGERY_SPECS = [
     platform: 'sentinel-1a',
     fetchLatestBurst: true,
     supportsSwathDrape: true,
+    resolution: '~1.5 km/px quicklook',
+    nativeResLabel: '~1–2 km/px SAR quicklook',
     cadence: 'Latest SAR',
     attribution: 'ESA Copernicus Data Space',
     description: 'Most recent Sentinel-1A all-weather C-band synthetic aperture radar captures.',
@@ -1041,7 +1077,10 @@ export const IMAGERY_SPECS = [
       layer: 'copernicus:daily_sentinel3ab_olci_l1_rgb_fulres',
       attribution: 'EUMETSAT / Copernicus',
       label: 'Sentinel-3 OLCI Daily Global',
+      resolution: '~1 km/px',
     },
+    resolution: '~2 km/px quicklook',
+    nativeResLabel: '~2 km/px OLCI quicklook',
     cadence: 'Latest NRT',
     attribution: 'ESA Copernicus Data Space / EUMETSAT',
     description: 'Most recent Sentinel-3A OLCI captures plus daily global OLCI mosaic.',
@@ -1063,7 +1102,10 @@ export const IMAGERY_SPECS = [
       layer: 'copernicus:daily_sentinel3ab_olci_l1_rgb_fulres',
       attribution: 'EUMETSAT / Copernicus',
       label: 'Sentinel-3 OLCI Daily Global',
+      resolution: '~1 km/px',
     },
+    resolution: '~2 km/px quicklook',
+    nativeResLabel: '~2 km/px OLCI quicklook',
     cadence: 'Latest NRT',
     attribution: 'ESA Copernicus Data Space / EUMETSAT',
     description: 'Most recent Sentinel-3B OLCI captures plus daily global OLCI mosaic.',
@@ -1115,4 +1157,54 @@ export function resolveImagerySpec(sat) {
     if (entry.re.test(upper)) return entry.spec;
   }
   return null;
+}
+
+/**
+ * Format an effective pixel resolution string (`~150 m/px` or `~2.4 km/px`)
+ * from a swath width in kilometers and an image width in pixels.
+ */
+export function formatPixelRes(widthKm, widthPx) {
+  const kmW = Number(widthKm);
+  const pxW = Number(widthPx);
+  if (!Number.isFinite(kmW) || !Number.isFinite(pxW) || kmW <= 0 || pxW <= 0) return '';
+  const mPerPx = (kmW * 1000) / pxW;
+  if (mPerPx < 1000) {
+    const step = mPerPx >= 100 ? 10 : 5;
+    const rounded = Math.max(1, Math.round(mPerPx / step) * step);
+    return `~${rounded} m/px`;
+  }
+  const kmPerPx = mPerPx / 1000;
+  return kmPerPx >= 10
+    ? `~${Math.round(kmPerPx)} km/px`
+    : `~${Number(kmPerPx.toFixed(1))} km/px`;
+}
+
+/**
+ * Resolve the honest effective display resolution label for a satellite imagery spec
+ * and optional scene/fallback state (e.g. `10 m/px`, `~150 m/px overview`, `~1.5 km/px quicklook`).
+ */
+export function resolveResolutionLabel(spec, {
+  variantIdx = 0,
+  scene = null,
+  isGlobeOverlay = false,
+  hiResBlocked = false,
+  naturalWidth = 0,
+  widthKm = 0,
+} = {}) {
+  if (!spec) return '';
+  if (isGlobeOverlay && spec.globeOverlay?.resolution) {
+    return spec.globeOverlay.resolution;
+  }
+  if (spec.kind === 'stac') {
+    if (hiResBlocked || (spec.supportsMosaic && scene && !scene.tileUrl)) {
+      const dyn = formatPixelRes(widthKm, naturalWidth);
+      return dyn ? `${dyn} overview` : '~150 m/px overview';
+    }
+    if (scene?.tileUrl) {
+      return spec.resolution || (spec.stacProvider === 'mpc-s2' ? '10 m/px' : '30 m/px');
+    }
+    const dyn = formatPixelRes(widthKm, naturalWidth);
+    return dyn ? `${dyn} quicklook` : (spec.resolution || '~1.5 km/px quicklook');
+  }
+  return spec.variants?.[variantIdx]?.resolution || spec.resolution || '';
 }

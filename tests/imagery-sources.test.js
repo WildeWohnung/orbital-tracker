@@ -4,6 +4,8 @@ import {
   IMAGERY_CATALOG,
   resolveImagerySpec,
   defaultGeoVariantIndex,
+  formatPixelRes,
+  resolveResolutionLabel,
   lonLatBboxToMercator3857,
   utcDateString,
   defaultGibsDate,
@@ -610,5 +612,51 @@ describe('Sentinel-1 SAR quad geometry and swath clustering helpers', () => {
     expect(clusters).toHaveLength(2);
     expect(clusters[0].scenes.map((s) => s.id).sort()).toEqual(['g1', 'g2', 'g3']);
     expect(clusters[1].scenes.map((s) => s.id)).toEqual(['polar-other']);
+  });
+});
+
+describe('effective image resolution labels', () => {
+  const byId = (id) => IMAGERY_SPECS.find((s) => s.id === id);
+
+  it('defines non-empty resolution and nativeResLabel for every imagery spec', () => {
+    for (const spec of IMAGERY_SPECS) {
+      expect(typeof spec.resolution, `${spec.id} resolution`).toBe('string');
+      expect(spec.resolution.length, `${spec.id} resolution`).toBeGreaterThan(0);
+      expect(typeof spec.nativeResLabel, `${spec.id} nativeResLabel`).toBe('string');
+      expect(spec.nativeResLabel.length, `${spec.id} nativeResLabel`).toBeGreaterThan(0);
+    }
+  });
+
+  it('formats pixel resolutions cleanly in meters and kilometers', () => {
+    expect(formatPixelRes(110, 730)).toBe('~150 m/px');
+    expect(formatPixelRes(523, 220)).toBe('~2.4 km/px');
+    expect(formatPixelRes(3000, 220)).toBe('~14 km/px');
+    expect(formatPixelRes(0, 220)).toBe('');
+    expect(formatPixelRes(100, 0)).toBe('');
+  });
+
+  it('resolves honest effective resolutions across GEO, daily, optical STAC, fallback, and SAR/OLCI', () => {
+    expect(resolveResolutionLabel(byId('goes-east'))).toBe('~1 km/px');
+    expect(resolveResolutionLabel(byId('himawari'), { variantIdx: 0 })).toBe('~1 km/px');
+    expect(resolveResolutionLabel(byId('himawari'), { variantIdx: 1 })).toBe('~2 km/px');
+    expect(resolveResolutionLabel(byId('meteosat-msg-0'), { variantIdx: 1 })).toBe('~3 km/px');
+    expect(resolveResolutionLabel(byId('terra'))).toBe('~250 m/px');
+    expect(resolveResolutionLabel(byId('noaa-20'))).toBe('~375 m/px');
+
+    const s2 = byId('sentinel-2c');
+    expect(resolveResolutionLabel(s2, { scene: { tileUrl: 'https://example.com/{z}/{x}/{y}' } })).toBe('10 m/px');
+    expect(resolveResolutionLabel(s2, { scene: { tileUrl: '' }, widthKm: 110, naturalWidth: 730 })).toBe('~150 m/px overview');
+    expect(resolveResolutionLabel(s2, { scene: { tileUrl: 'x' }, hiResBlocked: true })).toBe('~150 m/px overview');
+
+    const l9 = byId('landsat-9');
+    expect(resolveResolutionLabel(l9, { scene: { tileUrl: 'https://example.com/{z}/{x}/{y}' } })).toBe('30 m/px');
+
+    const s1 = byId('sentinel-1c');
+    expect(resolveResolutionLabel(s1, { scene: { tileUrl: '' } })).toBe('~1.5 km/px quicklook');
+    expect(resolveResolutionLabel(s1, { scene: { tileUrl: '' }, widthKm: 523, naturalWidth: 220 })).toBe('~2.4 km/px quicklook');
+
+    const s3 = byId('sentinel-3a');
+    expect(resolveResolutionLabel(s3, { scene: { tileUrl: '' } })).toBe('~2 km/px quicklook');
+    expect(resolveResolutionLabel(s3, { isGlobeOverlay: true })).toBe('~1 km/px');
   });
 });
