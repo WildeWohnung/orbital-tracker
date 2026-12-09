@@ -18,15 +18,22 @@
     "smoke": "node scripts/smoke.mjs",
     "smoke:phone": "node scripts/smoke-phone.mjs",
     "smoke:failures": "node scripts/smoke-failures.mjs",
-    "serve:dist": "node scripts/serve-dist.mjs"
+    "serve:dist": "node scripts/serve-dist.mjs",
+    "models:import": "node tools/import-model.mjs",
+    "models:audit": "node tools/import-model.mjs --audit public/models"
   },
   "dependencies": {
     "cesium": "^1.147.0",
     "satellite.js": "^7.2.0"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
     "@vitest/coverage-v8": "^4.1.12",
+    "draco3dgltf": "^1.5.9",
     "playwright-core": "^1.65.0",
+    "sharp": "^0.35.6",
     "vite": "^5.4.0",
     "vite-plugin-static-copy": "^1.0.6",
     "vitest": "^4.1.12"

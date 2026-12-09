@@ -65,9 +65,11 @@ export const PROBE_FACTS = {
 // the tidy generic represents them better.)  `k` normalises each GLB's
 // arbitrary native units so the rendered model is ~7% of its planet's radius.
 export const REAL_PROBES = {
-  Juno:    { file: 'juno',    k: 0.0039 },   // Jupiter
-  Cassini: { file: 'cassini', k: 0.0020 },   // Saturn
-  MRO:     { file: 'mro',     k: 0.00080 },  // Mars
+  Juno:           { file: 'juno',    k: 0.0039 },   // Jupiter
+  Cassini:        { file: 'cassini', k: 0.0020 },   // Saturn
+  MRO:            { file: 'mro',     k: 0.00080 },  // Mars
+  MAVEN:          { file: 'maven',   k: 0.0063 },   // Mars
+  'Mars Odyssey': { file: 'odyssey', k: 0.0126 },   // Mars
 };
 
 // Milestones flashed (in the shared #tl-era banner) as the spacecraft play-head

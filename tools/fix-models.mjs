@@ -11,58 +11,17 @@
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseGlb, packGlb, stripDanglingUvTextures } from './model-utils.mjs';
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'models');
 
 for (const f of readdirSync(DIR).filter((n) => n.endsWith('.glb'))) {
   const path = join(DIR, f);
   const buf = readFileSync(path);
-  const jsonLen = buf.readUInt32LE(12);
-  const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString());
-  const rest = buf.subarray(20 + jsonLen); // BIN chunk(s), untouched
+  const { gltf, binBuf } = parseGlb(buf);
+  const { strippedCount } = stripDanglingUvTextures(gltf);
+  if (strippedCount === 0) continue;
 
-  // Which materials are used by a primitive that lacks which UV set?
-  const brokenUv = new Map(); // material index -> Set of texCoord ints
-  for (const mesh of gltf.meshes ?? []) {
-    for (const prim of mesh.primitives ?? []) {
-      if (prim.material == null) continue;
-      const mat = gltf.materials[prim.material];
-      const pbr = mat.pbrMetallicRoughness ?? {};
-      for (const t of [pbr.baseColorTexture, pbr.metallicRoughnessTexture,
-                       mat.normalTexture, mat.occlusionTexture, mat.emissiveTexture]) {
-        if (!t) continue;
-        const uv = t.texCoord ?? 0;
-        if (!(`TEXCOORD_${uv}` in prim.attributes)) {
-          if (!brokenUv.has(prim.material)) brokenUv.set(prim.material, new Set());
-          brokenUv.get(prim.material).add(uv);
-        }
-      }
-    }
-  }
-  if (brokenUv.size === 0) continue;
-
-  let stripped = 0;
-  for (const [mi, uvs] of brokenUv) {
-    const mat = gltf.materials[mi];
-    const pbr = mat.pbrMetallicRoughness ?? {};
-    const strip = (holder, key) => {
-      const t = holder[key];
-      if (t && uvs.has(t.texCoord ?? 0)) { delete holder[key]; stripped++; }
-    };
-    strip(pbr, 'baseColorTexture');
-    strip(pbr, 'metallicRoughnessTexture');
-    strip(mat, 'normalTexture');
-    strip(mat, 'occlusionTexture');
-    strip(mat, 'emissiveTexture');
-  }
-
-  let jsonBuf = Buffer.from(JSON.stringify(gltf));
-  const pad = (4 - (jsonBuf.length % 4)) % 4;
-  jsonBuf = Buffer.concat([jsonBuf, Buffer.alloc(pad, 0x20)]);
-  const out = Buffer.concat([buf.subarray(0, 12), Buffer.alloc(8), jsonBuf, rest]);
-  out.writeUInt32LE(out.length, 8);          // total length
-  out.writeUInt32LE(jsonBuf.length, 12);     // JSON chunk length
-  out.writeUInt32LE(0x4e4f534a, 16);         // 'JSON'
-  writeFileSync(path, out);
-  console.log(`${f}: stripped ${stripped} dangling texture binding(s)`);
+  writeFileSync(path, packGlb(gltf, binBuf));
+  console.log(`${f}: stripped ${strippedCount} dangling texture binding(s)`);
 }

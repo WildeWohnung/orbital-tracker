@@ -14,7 +14,7 @@ personal, non-commercial use only**.
 | Callisto map | [Björn Jónsson](https://bjj.mmedia.is/) | personal, **non-commercial** use |
 | Our Moon's map | Solar System Scope | CC BY 4.0 |
 | Star map (`public/textures/starmap.jpg`) | [NASA SVS Deep Star Map 2020](https://svs.gsfc.nasa.gov/4851) (Tycho / Gaia DR2 data, ESA) | NASA media guidelines (public domain w/ attribution) |
-| Spacecraft 3D models (`public/models/`) | [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources) and [science.nasa.gov](https://science.nasa.gov/3d-resources/) | public domain / NASA media guidelines (recompressed: Draco + WebP) |
+| Spacecraft 3D models (`public/models/`) | [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources), [science.nasa.gov](https://science.nasa.gov/3d-resources/), and NASA/JPL mission portals ([SMAP](https://smap.jpl.nasa.gov/), [SWOT](https://swot.jpl.nasa.gov/), [Sea Level / Jason-3](https://sealevel.jpl.nasa.gov/), [GRACE-FO](https://gracefo.jpl.nasa.gov/)) | public domain / NASA media guidelines (normalized & recompressed: Draco + WebP) |
 | Fallback element set (`public/fallback/active.tle`) | [CelesTrak](https://celestrak.org/) | CelesTrak data, credit Dr. T.S. Kelso |
 | Asteroid / Trojan / Hilda / family orbits (`public/*.json`) | JPL Small-Body Database / Horizons | public domain, credit NASA/JPL |
 

@@ -1,0 +1,229 @@
+{
+  "models": [
+    {
+      "id": "goes-r",
+      "name": "GOES-R Series (GOES 16–19)",
+      "source": "NASA Science 3D Resources",
+      "license": "NASA Public Domain",
+      "url": "https://assets.science.nasa.gov/content/dam/science/missions/goes/spacecraft/3dmodel/GOES-R.glb",
+      "targetSize": 16.5,
+      "notes": "NORAD 41866 (GOES 16), 43226 (GOES 17), 51850 (GOES 18), 60133 (GOES 19)"
+    },
+    {
+      "id": "goes",
+      "name": "GOES-N/O/P Series (GOES 14–15)",
+      "source": "NASA-3D-Resources",
+      "license": "NASA Public Domain",
+      "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Geostationary%20Operational%20Environmental%20Satellites/Geostationary%20Operational%20Environmental%20Satellites.glb",
+      "targetSize": 16.7,
+      "notes": "NORAD 35491 (EWS-G3 / GOES 14), 36411 (EWS-G2 / GOES 15)"
+    },
+    {
+      "id": "smap",
+      "name": "Soil Moisture Active Passive (SMAP)",
+      "source": "NASA JPL (smap.jpl.nasa.gov)",
+      "license": "NASA Public Domain",
+      "url": "https://smap.jpl.nasa.gov/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBYjg9IiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--94e6b5cc7261c226a021c42791d21c520cbdc476/SMAP.glb",
+      "targetSize": 11.0,
+      "notes": "NORAD 40376"
+    },
+    {
+      "id": "swot",
+      "name": "Surface Water and Ocean Topography (SWOT)",
+      "source": "NASA JPL (swot.jpl.nasa.gov)",
+      "license": "NASA Public Domain",
+      "url": "https://swot.jpl.nasa.gov/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBDZz09IiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--fca66eb63d80dcfdb053dd760bf7c60448688899/SWOT.glb",
+      "targetSize": 10.0,
+      "notes": "NORAD 54754"
+    },
+    {
+      "id": "jason3",
+      "name": "Jason-3 / OSTM Jason-2",
+      "source": "NASA JPL (sealevel.jpl.nasa.gov)",
+      "license": "NASA Public Domain",
+      "url": "https://sealevel.jpl.nasa.gov/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBbFVDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--aaf45eb2d2a586581656cc212f6169a724584265/Jason_3.glb",
+      "targetSize": 9.6,
+      "notes": "NORAD 41240 (Jason-3), 33105 (OSTM/Jason-2)"
+    },
+    {
+      "id": "gpm",
+      "name": "Global Precipitation Measurement (GPM Core)",
+      "source": "NASA-3D-Resources",
+      "license": "NASA Public Domain",
+      "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Global%20Precipitation%20Measurement/Global%20Precipitation%20Measurement.glb",
+      "targetSize": 13.0,
+      "notes": "NORAD 39574"
+    },
+    {
+      "id": "cygnss",
+      "name": "CYGNSS Microsatellite",
+      "source": "NASA-3D-Resources",
+      "license": "NASA Public Domain",
+      "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Cyclone%20Global%20Navigation%20Satellite%20System%20(CYGNSS)/Cyclone%20Global%20Navigation%20Satellite%20System%20(CYGNSS).glb",
+      "targetSize": 1.64,
+      "notes": "NORAD 41884-41891 (CYGFM01-08)"
+    },
+    {
+      "id": "sdo",
+      "name": "Solar Dynamics Observatory (SDO)",
+      "source": "NASA-3D-Resources",
+      "license": "NASA Public Domain",
+      "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Solar%20Dynamics%20Observatory/Solar%20Dynamics%20Observatory.glb",
+      "targetSize": 6.25,
+      "notes": "NORAD 36395"
+    },
+    {
+      "id": "mms",
+      "name": "Magnetospheric Multiscale (MMS)",
+      "source": "NASA-3D-Resources",
+      "license": "NASA Public Domain",
+      "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Magnetospheric%20Multiscale%20(MMS)%20(B)/Magnetospheric%20Multiscale%20(MMS)%20(B).glb",
+      "targetSize": 14.5,
+      "notes": "NORAD 40482-40485 (MMS 1-4)"
+    },
+    {
+      "id": "themis",
+      "name": "THEMIS",
+      "source": "NASA-3D-Resources",
+      "license": "NASA Public Domain",
+      "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Time%20History%20of%20Events%20and%20Macroscale%20Interactions%20During%20Substorms%20(THEMIS)/Time%20History%20of%20Events%20and%20Macroscale%20Interactions%20During%20Substorms%20(THEMIS).glb",
+      "targetSize": 4.0,
+      "notes": "NORAD 30580, 30581, 30582, 30797, 30798 (THEMIS A-E)"
+    },
+    {
+      "id": "hinode",
+      "name": "Hinode (Solar-B)",
+      "source": "NASA-3D-Resources",
+      "license": "NASA Public Domain",
+      "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Hinode%20(Solar-B)/Hinode%20(Solar-B).glb",
+      "targetSize": 10.0,
+      "notes": "NORAD 29479"
+    },
+    {
+      "id": "sorce",
+      "name": "Solar Radiation and Climate Experiment (SORCE)",
+      "source": "NASA-3D-Resources",
+      "license": "NASA Public Domain",
+      "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Solar%20Radiation%20and%20Climate%20Experiment%20(SORCE)/Solar%20Radiation%20and%20Climate%20Experiment%20(SORCE).glb",
+      "targetSize": 4.0,
+      "notes": "NORAD 27651"
+    },
+    {
+      "id": "swas",
+      "name": "Submillimeter Wave Astronomy Satellite (SWAS)",
+      "source": "NASA-3D-Resources",
+      "license": "NASA Public Domain",
+      "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Submillimeter%20Wave%20Astronomy%20Satellite%20(SWAS)/Submillimeter%20Wave%20Astronomy%20Satellite%20(SWAS).glb",
+      "targetSize": 2.5,
+      "notes": "NORAD 25560"
+    },
+    {
+      "id": "polar",
+      "name": "POLAR",
+      "source": "NASA-3D-Resources",
+      "license": "NASA Public Domain",
+      "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Polar/Polar.glb",
+      "targetSize": 10.0,
+      "notes": "NORAD 23802"
+    },
+    {
+      "id": "cloudsat",
+      "name": "CloudSat",
+      "source": "NASA-3D-Resources",
+      "license": "NASA Public Domain",
+      "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/CloudSat%20(C)/CloudSat%20(C).glb",
+      "targetSize": 5.5,
+      "notes": "NORAD 29107 (inactive catalog)"
+    },
+    {
+      "id": "calipso",
+      "name": "CALIPSO",
+      "source": "NASA-3D-Resources",
+      "license": "NASA Public Domain",
+      "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Cloud-Aerosol%20Lidar%20and%20Infrared%20Pathfinder%20Satellite%20(CALIPSO)/Cloud-Aerosol%20Lidar%20and%20Infrared%20Pathfinder%20Satellite%20(CALIPSO).glb",
+      "targetSize": 9.0,
+      "notes": "NORAD 29108 (inactive catalog)"
+    },
+    {
+      "id": "landsat7",
+      "name": "Landsat 7",
+      "source": "NASA-3D-Resources",
+      "license": "NASA Public Domain",
+      "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Landsat%207/Landsat%207.glb",
+      "targetSize": 7.0,
+      "notes": "NORAD 25682 (inactive catalog)"
+    },
+    {
+      "id": "poes",
+      "name": "NOAA POES (NOAA 15/18/19)",
+      "source": "NASA-3D-Resources",
+      "license": "NASA Public Domain",
+      "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Polar%20Operational%20Environmental%20Satellite%20(POES)/Polar%20Operational%20Environmental%20Satellite%20(POES).glb",
+      "targetSize": 7.5,
+      "notes": "NORAD 25338, 28654, 33591 (inactive catalog)"
+    },
+    {
+      "id": "ibex",
+      "name": "Interstellar Boundary Explorer (IBEX)",
+      "source": "NASA-3D-Resources",
+      "license": "NASA Public Domain",
+      "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Interstellar%20Boundary%20Explorer%20(IBEX)/Interstellar%20Boundary%20Explorer%20(IBEX).glb",
+      "targetSize": 1.0,
+      "notes": "NORAD 33401 (inactive catalog)"
+    },
+    {
+      "id": "vanallen",
+      "name": "Van Allen Probes (RBSP A/B)",
+      "source": "NASA-3D-Resources",
+      "license": "NASA Public Domain",
+      "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Van%20Allen%20Probes/Van%20Allen%20Probes.glb",
+      "targetSize": 12.0,
+      "notes": "NORAD 38752, 38753 (inactive catalog)"
+    },
+    {
+      "id": "grace",
+      "name": "GRACE-FO",
+      "source": "NASA JPL (gracefo.jpl.nasa.gov)",
+      "license": "NASA Public Domain",
+      "url": "https://gracefo.jpl.nasa.gov/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBYTg9IiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--e44d41f889d987165dc823349b0fd599476c8c73/GRACE-FO.glb",
+      "targetSize": 3.12,
+      "notes": "Upgraded from 13.8 kB untextured grace.glb; NORAD 43476, 43477"
+    },
+    {
+      "id": "tdrs",
+      "name": "TDRS (2nd/3rd Gen)",
+      "source": "NASA-3D-Resources",
+      "license": "NASA Public Domain",
+      "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Tracking%20and%20Data%20Relay%20Satellites%20(TDRS)%20(C)/Tracking%20and%20Data%20Relay%20Satellites%20(TDRS)%20(C).glb",
+      "targetSize": 21.0,
+      "notes": "Upgraded from 11.3 kB tdrs.glb; matched by /^TDRS \\d/"
+    },
+    {
+      "id": "aura",
+      "name": "Aura",
+      "source": "NASA-3D-Resources",
+      "license": "NASA Public Domain",
+      "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Aura%20(B)/Aura%20(B).glb",
+      "targetSize": 17.6,
+      "notes": "Upgraded from 65.3 kB aura.glb; NORAD 28376"
+    },
+    {
+      "id": "maven",
+      "name": "MAVEN",
+      "source": "NASA-3D-Resources",
+      "license": "NASA Public Domain",
+      "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Mars%20Atmosphere%20and%20Volatile%20EvolutioN%20(MAVEN)%20(B)/Mars%20Atmosphere%20and%20Volatile%20EvolutioN%20(MAVEN)%20(B).glb",
+      "targetSize": 11.4,
+      "notes": "Mars orbiter (system view REAL_PROBES)"
+    },
+    {
+      "id": "odyssey",
+      "name": "Mars Odyssey",
+      "source": "NASA-3D-Resources",
+      "license": "NASA Public Domain",
+      "url": "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/3D%20Models/Mars%20Odyssey/Mars%20Odyssey.glb",
+      "targetSize": 5.7,
+      "notes": "Mars orbiter (system view REAL_PROBES)"
+    }
+  ]
+}
