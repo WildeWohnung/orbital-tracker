@@ -2,10 +2,12 @@ import { describe, it, expect } from 'vitest';
 import {
   DEFAULT_EARTH_MODEL_ID,
   EARTH_MODELS,
+  BORDERS_OVERLAY,
   getEarthModel,
   normalizeEarthPrefs,
   effectiveOverlayState,
   effectiveLighting,
+  shouldShowTopBorders,
 } from '../src/earth-model-config.js';
 
 describe('EARTH_MODELS catalog', () => {
@@ -49,6 +51,7 @@ describe('normalizeEarthPrefs', () => {
       mapLabels: true,
       satLighting: true,
       mapLighting: false,
+      bordersAboveImagery: false,
     };
     expect(normalizeEarthPrefs(null)).toEqual(defaults);
     expect(normalizeEarthPrefs(undefined)).toEqual(defaults);
@@ -59,6 +62,7 @@ describe('normalizeEarthPrefs', () => {
       mapLabels: 0,
       satLighting: null,
       mapLighting: 1,
+      bordersAboveImagery: 'true',
     })).toEqual(defaults);
   });
 
@@ -69,12 +73,14 @@ describe('normalizeEarthPrefs', () => {
       mapLabels: false,
       satLighting: false,
       mapLighting: true,
+      bordersAboveImagery: true,
     })).toEqual({
       id: 'dark',
       satBorders: true,
       mapLabels: false,
       satLighting: false,
       mapLighting: true,
+      bordersAboveImagery: true,
     });
   });
 });
@@ -134,5 +140,22 @@ describe('effectiveLighting', () => {
     const flipped = normalizeEarthPrefs({ satLighting: false, mapLighting: true });
     expect(effectiveLighting(getEarthModel('satellite'), flipped)).toBe(false);
     expect(effectiveLighting(getEarthModel('streets'), flipped)).toBe(true);
+  });
+});
+
+describe('BORDERS_OVERLAY & shouldShowTopBorders', () => {
+  it('defines a valid Esri World_Boundaries_and_Places overlay', () => {
+    expect(BORDERS_OVERLAY.url).toMatch(/^https:\/\/services\.arcgisonline\.com\/.*World_Boundaries_and_Places\/MapServer$/);
+    expect(BORDERS_OVERLAY.credit.length).toBeGreaterThan(0);
+    expect(BORDERS_OVERLAY.label.length).toBeGreaterThan(0);
+  });
+
+  it('enables top borders only when preference is true and imagery is active', () => {
+    const off = normalizeEarthPrefs({ bordersAboveImagery: false });
+    const on = normalizeEarthPrefs({ bordersAboveImagery: true });
+    expect(shouldShowTopBorders(off, false)).toBe(false);
+    expect(shouldShowTopBorders(off, true)).toBe(false);
+    expect(shouldShowTopBorders(on, false)).toBe(false);
+    expect(shouldShowTopBorders(on, true)).toBe(true);
   });
 });

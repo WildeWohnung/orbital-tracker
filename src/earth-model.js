@@ -11,11 +11,13 @@ import {
 } from 'cesium';
 import {
   EARTH_MODELS,
+  BORDERS_OVERLAY,
   STORAGE_KEY,
   getEarthModel,
   normalizeEarthPrefs,
   effectiveOverlayState,
   effectiveLighting,
+  shouldShowTopBorders,
 } from './earth-model-config.js';
 import { track } from './analytics.js';
 import { esc } from './esc.js';
@@ -81,12 +83,23 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
   const labelsRow = $('earth-labels-row');
   const labelsToggle = $('toggle-earth-labels');
   const labelsText = $('earth-labels-text');
+  const bordersAboveToggle = $('toggle-earth-borders-above');
   const lightingToggle = $('toggle-earth-lighting');
 
   const prefs = normalizeEarthPrefs(initialPrefs);
   let baseLayer = initialBaseLayer;
   let overlayLayer = null;
   let switchToken = 0;
+  let imageryActive = false;
+  let topBordersLayer = null;
+  let topBordersToken = 0;
+  const topBordersListeners = new Set();
+
+  viewer.imageryLayers.layerAdded.addEventListener((layer) => {
+    if (topBordersLayer && layer !== topBordersLayer && viewer.imageryLayers.contains(topBordersLayer)) {
+      viewer.imageryLayers.raiseToTop(topBordersLayer);
+    }
+  });
 
   if (styleList) {
     styleList.innerHTML = EARTH_MODELS.map((m) => `
@@ -118,12 +131,17 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     }
     if (labelsText) labelsText.textContent = ov.label;
     if (labelsRow) labelsRow.classList.toggle('disabled', !ov.supported);
+    if (bordersAboveToggle) bordersAboveToggle.checked = Boolean(prefs.bordersAboveImagery);
     if (lightingToggle) lightingToggle.checked = effectiveLighting(model, prefs);
   }
 
   function applySceneAppearance(model) {
     viewer.scene.globe.baseColor = Color.fromCssColorString(model.baseColor);
     viewer.scene.globe.enableLighting = effectiveLighting(model, prefs);
+  }
+
+  function syncBaseOverlayVisibility() {
+    if (overlayLayer) overlayLayer.show = !topBordersLayer;
   }
 
   function removeOverlayLayer() {
@@ -146,6 +164,41 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     const baseIdx = baseLayer ? viewer.imageryLayers.indexOf(baseLayer) : -1;
     viewer.imageryLayers.add(nextOv, baseIdx >= 0 ? baseIdx + 1 : 0);
     overlayLayer = nextOv;
+    syncBaseOverlayVisibility();
+  }
+
+  function removeTopBordersLayer() {
+    if (!topBordersLayer) return;
+    try {
+      viewer.imageryLayers.remove(topBordersLayer, true);
+    } catch {
+      /* ignore if already removed */
+    }
+    topBordersLayer = null;
+    syncBaseOverlayVisibility();
+  }
+
+  async function syncTopBorders() {
+    if (!shouldShowTopBorders(prefs, imageryActive)) {
+      topBordersToken++;
+      removeTopBordersLayer();
+      return;
+    }
+    if (topBordersLayer && viewer.imageryLayers.contains(topBordersLayer)) {
+      viewer.imageryLayers.raiseToTop(topBordersLayer);
+      syncBaseOverlayVisibility();
+      return;
+    }
+    const token = ++topBordersToken;
+    const provider = await createArcGisProvider(BORDERS_OVERLAY.url, BORDERS_OVERLAY);
+    if (token !== topBordersToken) return;
+    if (!shouldShowTopBorders(prefs, imageryActive)) return;
+    removeTopBordersLayer();
+    const nextTop = new ImageryLayer(provider);
+    viewer.imageryLayers.add(nextTop);
+    viewer.imageryLayers.raiseToTop(nextTop);
+    topBordersLayer = nextTop;
+    syncBaseOverlayVisibility();
   }
 
   async function setModel(id) {
@@ -197,6 +250,25 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     viewer.scene.globe.enableLighting = Boolean(on);
   }
 
+  async function setBordersAboveImagery(on) {
+    prefs.bordersAboveImagery = Boolean(on);
+    saveEarthPrefs(prefs);
+    syncUi();
+    for (const fn of topBordersListeners) fn(prefs.bordersAboveImagery);
+    track('use/earth-borders-above-imagery');
+    await syncTopBorders();
+  }
+
+  async function setImageryActive(active) {
+    imageryActive = Boolean(active);
+    await syncTopBorders();
+  }
+
+  function onBordersAboveImageryChange(fn) {
+    topBordersListeners.add(fn);
+    return () => topBordersListeners.delete(fn);
+  }
+
   styleList?.addEventListener('click', (e) => {
     const btn = e.target.closest('.earth-style-btn');
     if (!btn) return;
@@ -206,6 +278,10 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
 
   labelsToggle?.addEventListener('change', () => {
     void setOverlay(labelsToggle.checked);
+  });
+
+  bordersAboveToggle?.addEventListener('change', () => {
+    void setBordersAboveImagery(bordersAboveToggle.checked);
   });
 
   lightingToggle?.addEventListener('change', () => {
@@ -224,10 +300,15 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     setModel,
     setOverlay,
     setLighting,
+    setBordersAboveImagery,
+    setImageryActive,
+    onBordersAboveImageryChange,
     getState: () => ({
       id: prefs.id,
       lighting: viewer.scene.globe.enableLighting,
       overlayActive: !!overlayLayer,
+      bordersAboveImagery: Boolean(prefs.bordersAboveImagery),
+      topBordersActive: !!topBordersLayer,
       models: EARTH_MODELS.map((m) => m.id),
     }),
   };

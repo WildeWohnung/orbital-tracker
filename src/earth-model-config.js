@@ -3,6 +3,14 @@
 export const DEFAULT_EARTH_MODEL_ID = 'satellite';
 export const STORAGE_KEY = 'orbital.earthModel';
 
+export const BORDERS_OVERLAY = {
+  url: 'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer',
+  maxLevel: 19,
+  credit: 'Boundaries & Places © Esri, HERE, Garmin, OpenStreetMap contributors',
+  label: 'Country borders & labels',
+  prefKey: 'satBorders',
+};
+
 export const EARTH_MODELS = [
   {
     id: 'satellite',
@@ -15,13 +23,7 @@ export const EARTH_MODELS = [
     baseColor: '#0b1626',
     lightingGroup: 'satellite',
     missingTileCheck: true,
-    overlay: {
-      url: 'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer',
-      maxLevel: 19,
-      credit: 'Boundaries & Places © Esri, HERE, Garmin, OpenStreetMap contributors',
-      label: 'Country borders & labels',
-      prefKey: 'satBorders',
-    },
+    overlay: BORDERS_OVERLAY,
   },
   {
     id: 'streets',
@@ -95,6 +97,7 @@ const DEFAULT_PREFS = {
   mapLabels: true,
   satLighting: true,
   mapLighting: false,
+  bordersAboveImagery: false,
 };
 
 /** Look up an Earth basemap configuration by ID, defaulting to Satellite. */
@@ -111,7 +114,15 @@ export function normalizeEarthPrefs(raw) {
     mapLabels: typeof obj.mapLabels === 'boolean' ? obj.mapLabels : DEFAULT_PREFS.mapLabels,
     satLighting: typeof obj.satLighting === 'boolean' ? obj.satLighting : DEFAULT_PREFS.satLighting,
     mapLighting: typeof obj.mapLighting === 'boolean' ? obj.mapLighting : DEFAULT_PREFS.mapLighting,
+    bordersAboveImagery: typeof obj.bordersAboveImagery === 'boolean'
+      ? obj.bordersAboveImagery
+      : DEFAULT_PREFS.bordersAboveImagery,
   };
+}
+
+/** Return whether the top-most borders & labels layer should be mounted above draped imagery. */
+export function shouldShowTopBorders(prefs, imageryActive) {
+  return Boolean(prefs?.bordersAboveImagery) && Boolean(imageryActive);
 }
 
 /** Compute overlay checkbox availability, state, and label for a model. */

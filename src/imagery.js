@@ -2263,14 +2263,7 @@ export function initImagery({
   }
 
   function onCatalogSwap() {
-    earthModel?.onBordersAboveImageryChange?.((on) => {
-    const bordersBtn = $('imagery-hud-borders');
-    if (!bordersBtn) return;
-    bordersBtn.classList.toggle('active', Boolean(on));
-    bordersBtn.setAttribute('aria-pressed', String(Boolean(on)));
-  });
-
-  refreshList();
+    refreshList();
   }
 
   earthModel?.onBordersAboveImageryChange?.((on) => {

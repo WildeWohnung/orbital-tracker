@@ -1256,6 +1256,7 @@ const payload = initPayload({ viewer });
 
 const imagery = initImagery({
   viewer,
+  earthModel,
   getCatalog: () => catalog,
   selectByIndex,
   flyToSat,
