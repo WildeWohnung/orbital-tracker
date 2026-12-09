@@ -23,6 +23,9 @@ import {
   bboxIntersectsAny,
   computeOverviewCanvasSize,
   projectBboxToCanvasRect,
+  extractFootprintRing,
+  extractSarQuad,
+  clusterScenesForDrape,
   withCacheBust,
   parseRealEarthTimestamp,
   realEarthTimesUrl,
@@ -505,5 +508,107 @@ describe('Meteosat EPSG:3857 and day/night variant helpers', () => {
     expect(byId('meteosat-mtg')?.globeRect).toBeDefined();
     expect(byId('meteosat-msg-0')?.globeRect).toBeDefined();
     expect(byId('meteosat-iodc')?.globeRect).toBeDefined();
+  });
+});
+
+describe('Sentinel-1 SAR quad geometry and swath clustering helpers', () => {
+  const descFeature = {
+    id: 'S1C_EW_GRDM_1SDH_20261209T082722',
+    bbox: [-30.13, 71.69, -13.12, 76.26],
+    geometry: {
+      type: 'Polygon',
+      coordinates: [[
+        [-18.27, 71.69], // P0 EndNear (SE)
+        [-13.12, 75.03], // P1 StartNear (NE)
+        [-27.52, 76.26], // P2 StartFar (NW)
+        [-30.13, 72.72], // P3 EndFar (SW)
+        [-18.27, 71.69],
+      ]],
+    },
+    properties: {
+      datetime: '2026-12-09T08:27:22Z',
+      platform: 'sentinel-1c',
+      'sat:orbit_state': 'descending',
+      'sar:instrument_mode': 'EW',
+    },
+    assets: { thumbnail: { href: 'https://datahub.creodias.eu/odata/v1/Assets(1)/$value' } },
+  };
+
+  const ascFeature = {
+    id: 'S1D_IW_GRDH_1SDV_20261209T084644',
+    bbox: [142.37, -5.85, 144.88, -4.18],
+    geometry: {
+      type: 'Polygon',
+      coordinates: [[
+        [142.37, -4.67], // P0 EndNear (NW)
+        [142.65, -5.85], // P1 StartNear (SW)
+        [144.88, -5.35], // P2 StartFar (SE)
+        [144.59, -4.18], // P3 EndFar (NE)
+        [142.37, -4.67],
+      ]],
+    },
+    properties: {
+      datetime: '2026-12-09T08:46:44Z',
+      platform: 'sentinel-1d',
+      'sat:orbit_state': 'ascending',
+      'sar:instrument_mode': 'IW',
+    },
+    assets: { thumbnail: { href: 'https://datahub.creodias.eu/odata/v1/Assets(2)/$value' } },
+  };
+
+  it('extracts descending and ascending SAR image corner quads cleanly', () => {
+    expect(extractSarQuad(descFeature)).toEqual({
+      tl: [-27.52, 76.26],
+      tr: [-13.12, 75.03],
+      br: [-18.27, 71.69],
+      bl: [-30.13, 72.72],
+    });
+    expect(extractSarQuad(ascFeature)).toEqual({
+      tl: [142.65, -5.85],
+      tr: [144.88, -5.35],
+      br: [144.59, -4.18],
+      bl: [142.37, -4.67],
+    });
+    expect(extractSarQuad({
+      geometry: { type: 'MultiPolygon', coordinates: [[[[170, -70], [180, -70], [180, -72], [170, -72], [170, -70]]]] },
+    })).toBeNull();
+  });
+
+  it('extracts non-wrapping Polygon footprint rings and rejects wrapping ones', () => {
+    expect(extractFootprintRing(descFeature)).toHaveLength(4);
+    expect(extractFootprintRing({
+      geometry: {
+        type: 'Polygon',
+        coordinates: [[[-179, 70], [179, 70], [179, 72], [-179, 72], [-179, 70]]],
+      },
+    })).toBeNull();
+  });
+
+  it('enriches normalized cdse-s1 items with sarQuad, footprint, orbitState, and ascending flipPreviewY', () => {
+    const descItem = normalizeStacItem(descFeature, 'cdse-s1');
+    expect(descItem?.orbitState).toBe('descending');
+    expect(descItem?.sarMode).toBe('EW');
+    expect(descItem?.flipPreviewY).toBeUndefined();
+    expect(descItem?.sarQuad?.tl).toEqual([-27.52, 76.26]);
+    expect(descItem?.footprint).toHaveLength(4);
+
+    const ascItem = normalizeStacItem(ascFeature, 'cdse-s1');
+    expect(ascItem?.orbitState).toBe('ascending');
+    expect(ascItem?.sarMode).toBe('IW');
+    expect(ascItem?.flipPreviewY).toBe(true);
+    expect(ascItem?.sarQuad?.tl).toEqual([142.65, -5.85]);
+  });
+
+  it('clusters adjacent granules together while keeping distant clusters and antimeridian wraps separate', () => {
+    const clusters = clusterScenesForDrape([
+      { id: 'g1', bbox: [-30.1, 71.7, -13.1, 76.3] },
+      { id: 'g2', bbox: [-27.5, 75.0, -5.4, 79.8] },
+      { id: 'g3', bbox: [-32.0, 68.3, -18.3, 72.7] },
+      { id: 'polar-other', bbox: [68.1, 82.2, 117.5, 87.1] },
+      { id: 'antimeridian', bbox: [-180, -75.0, 180, -69.5] },
+    ]);
+    expect(clusters).toHaveLength(2);
+    expect(clusters[0].scenes.map((s) => s.id).sort()).toEqual(['g1', 'g2', 'g3']);
+    expect(clusters[1].scenes.map((s) => s.id)).toEqual(['polar-other']);
   });
 });

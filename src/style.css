@@ -1098,6 +1098,7 @@ body.tl-on:not(.system-mode):not(.moon-mode):not(.clip-mode) #tl-era { top: calc
   cursor: zoom-in; opacity: 0; transition: opacity 0.2s ease;
 }
 .imagery-preview.loaded { opacity: 1; }
+.imagery-flip-y { transform: scaleY(-1); }
 .imagery-preview-status {
   position: absolute; inset: 0; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 6px; padding: 10px;

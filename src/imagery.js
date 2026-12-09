@@ -48,6 +48,7 @@ import {
   bboxIntersectsAny,
   computeOverviewCanvasSize,
   projectBboxToCanvasRect,
+  clusterScenesForDrape,
   unionBboxes,
   filterLatestBurst,
   stacEndpointFor,
@@ -504,7 +505,7 @@ export function initImagery({
 
     const features = await postStacSearch(endpoint, body);
     const items = features.map((f) => normalizeStacItem(f, spec.stacProvider)).filter(Boolean);
-    return spec.fetchLatestBurst ? filterLatestBurst(items, 10 * 60_000) : items;
+    return spec.fetchLatestBurst ? filterLatestBurst(items, 15 * 60_000) : items;
   }
 
   async function registerMpcMosaic(spec, datetime, force = false) {
@@ -580,6 +581,9 @@ export function initImagery({
     if (activeOverlay?.overviewLayer) {
       try { viewer.imageryLayers.remove(activeOverlay.overviewLayer, true); } catch { /* ignore */ }
     }
+    for (const extra of activeOverlay?.extraLayers || []) {
+      try { viewer.imageryLayers.remove(extra, true); } catch { /* ignore */ }
+    }
     removeFootprintEntities(activeOverlay?.footprintEntities);
     activeOverlay = null;
     updateHud();
@@ -636,12 +640,95 @@ export function initImagery({
   }
 
   /**
-   * Stitch each scene's lightweight preview.webp (cached by sidebar gallery) into a
-   * single offscreen canvas aligned to unionBbox so the full swath appears at low zoom
-   * while z >= 9 streams crisp 10 m/px tiles on top.
+   * Warp an image onto a 4-corner geographic quadrilateral `{ tl, tr, br, bl }`
+   * within `unionBbox` using piecewise affine triangle mapping over an `8×8` grid.
+   * Each destination triangle is padded by 0.6 px from its centroid to prevent
+   * sub-pixel seams between triangles while keeping texture coordinates exact.
    */
-  async function buildSwathOverviewProvider(scenes, unionBbox, credit, bust, isStale) {
-    const { width, height } = computeOverviewCanvasSize(unionBbox, 1536, 256);
+  function drawQuadWarpedImage(ctx, img, quad, unionBbox, canvasW, canvasH, subdiv = 8) {
+    const [uw, us, ue, un] = unionBbox;
+    const spanLon = Math.max(1e-9, ue - uw);
+    const spanLat = Math.max(1e-9, un - us);
+    const toPx = ([lon, lat]) => [
+      ((lon - uw) / spanLon) * canvasW,
+      ((un - lat) / spanLat) * canvasH,
+    ];
+    const [tl, tr, br, bl] = [quad.tl, quad.tr, quad.br, quad.bl].map(toPx);
+    const bilerp = (u, v) => {
+      const w00 = (1 - u) * (1 - v);
+      const w10 = u * (1 - v);
+      const w11 = u * v;
+      const w01 = (1 - u) * v;
+      return [
+        w00 * tl[0] + w10 * tr[0] + w11 * br[0] + w01 * bl[0],
+        w00 * tl[1] + w10 * tr[1] + w11 * br[1] + w01 * bl[1],
+      ];
+    };
+    const sw = img.naturalWidth || img.width;
+    const sh = img.naturalHeight || img.height;
+    if (!sw || !sh) return;
+
+    const drawTri = (sx0, sy0, sx1, sy1, sx2, sy2, dx0, dy0, dx1, dy1, dx2, dy2) => {
+      const denom = (sx0 - sx2) * (sy1 - sy2) - (sx1 - sx2) * (sy0 - sy2);
+      if (Math.abs(denom) < 1e-9) return;
+      const a = ((dx0 - dx2) * (sy1 - sy2) - (dx1 - dx2) * (sy0 - sy2)) / denom;
+      const c = ((dx1 - dx2) * (sx0 - sx2) - (dx0 - dx2) * (sx1 - sx2)) / denom;
+      const e = dx2 - a * sx2 - c * sy2;
+      const b = ((dy0 - dy2) * (sy1 - sy2) - (dy1 - dy2) * (sy0 - sy2)) / denom;
+      const d = ((dy1 - dy2) * (sx0 - sx2) - (dy0 - dy2) * (sx1 - sx2)) / denom;
+      const f = dy2 - b * sx2 - d * sy2;
+
+      const cx = (dx0 + dx1 + dx2) / 3;
+      const cy = (dy0 + dy1 + dy2) / 3;
+      const pad = (x, y) => {
+        const vx = x - cx;
+        const vy = y - cy;
+        const len = Math.hypot(vx, vy);
+        return len > 1e-6 ? [x + (vx / len) * 0.6, y + (vy / len) * 0.6] : [x, y];
+      };
+      const [px0, py0] = pad(dx0, dy0);
+      const [px1, py1] = pad(dx1, dy1);
+      const [px2, py2] = pad(dx2, dy2);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(px0, py0);
+      ctx.lineTo(px1, py1);
+      ctx.lineTo(px2, py2);
+      ctx.closePath();
+      ctx.clip();
+      ctx.setTransform(a, b, c, d, e, f);
+      ctx.drawImage(img, 0, 0);
+      ctx.restore();
+    };
+
+    for (let j = 0; j < subdiv; j++) {
+      const v0 = j / subdiv;
+      const v1 = (j + 1) / subdiv;
+      const sy0 = v0 * sh;
+      const sy1 = v1 * sh;
+      for (let i = 0; i < subdiv; i++) {
+        const u0 = i / subdiv;
+        const u1 = (i + 1) / subdiv;
+        const sx0 = u0 * sw;
+        const sx1 = u1 * sw;
+        const p00 = bilerp(u0, v0);
+        const p10 = bilerp(u1, v0);
+        const p11 = bilerp(u1, v1);
+        const p01 = bilerp(u0, v1);
+        drawTri(sx0, sy0, sx1, sy0, sx1, sy1, p00[0], p00[1], p10[0], p10[1], p11[0], p11[1]);
+        drawTri(sx0, sy0, sx1, sy1, sx0, sy1, p00[0], p00[1], p11[0], p11[1], p01[0], p01[1]);
+      }
+    }
+  }
+
+  /**
+   * Stitch each scene's lightweight preview (cached by sidebar gallery) into a single
+   * offscreen canvas aligned to unionBbox — warping SAR quads onto their true 4-corner
+   * footprints or drawing rectangular optical thumbnails.
+   */
+  async function buildSwathOverviewProvider(scenes, unionBbox, credit, bust, isStale, maxDim = 1536) {
+    const { width, height } = computeOverviewCanvasSize(unionBbox, maxDim, 256);
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
@@ -668,8 +755,12 @@ export function initImagery({
         if (!srcUrl) continue;
         const img = await loadSceneThumb(srcUrl);
         if (isStale() || !img || img.naturalWidth === 0) continue;
-        const r = projectBboxToCanvasRect(sc.bbox, unionBbox, width, height);
-        ctx.drawImage(img, r.x, r.y, r.width, r.height);
+        if (sc.sarQuad) {
+          drawQuadWarpedImage(ctx, img, sc.sarQuad, unionBbox, width, height, 8);
+        } else {
+          const r = projectBboxToCanvasRect(sc.bbox, unionBbox, width, height);
+          ctx.drawImage(img, r.x, r.y, r.width, r.height);
+        }
         drawnCount++;
       }
     }
@@ -687,18 +778,30 @@ export function initImagery({
     });
   }
 
-  function buildFootprintEntity(bbox, { width = 2.5, alpha = 0.95, hex = '#5EC8E5' } = {}) {
-    const [west, south, east, north] = bbox;
+  function buildFootprintEntity(sceneOrBbox, { width = 2.5, alpha = 0.95, hex = '#5EC8E5' } = {}) {
     const h = 1500;
+    const ring = Array.isArray(sceneOrBbox?.footprint) && sceneOrBbox.footprint.length >= 3
+      ? sceneOrBbox.footprint
+      : null;
+    const coords = [];
+    if (ring) {
+      for (const [lon, lat] of ring) coords.push(lon, lat, h);
+      coords.push(ring[0][0], ring[0][1], h);
+    } else {
+      const bbox = Array.isArray(sceneOrBbox) ? sceneOrBbox : sceneOrBbox?.bbox;
+      if (!Array.isArray(bbox) || bbox.length < 4) return null;
+      const [west, south, east, north] = bbox;
+      coords.push(
+        west, south, h,
+        east, south, h,
+        east, north, h,
+        west, north, h,
+        west, south, h,
+      );
+    }
     return viewer.entities.add({
       polyline: {
-        positions: Cartesian3.fromDegreesArrayHeights([
-          west, south, h,
-          east, south, h,
-          east, north, h,
-          west, north, h,
-          west, south, h,
-        ]),
+        positions: Cartesian3.fromDegreesArrayHeights(coords),
         width,
         material: Color.fromCssColorString(hex).withAlpha(alpha),
       },
@@ -708,11 +811,12 @@ export function initImagery({
   function buildSwathFootprintEntities(scenes, highlightId = '') {
     const out = [];
     for (const sc of scenes) {
-      if (!sc?.bbox) continue;
+      if (!sc?.bbox && !sc?.footprint) continue;
       const isHi = highlightId && sc.id === highlightId;
-      out.push(buildFootprintEntity(sc.bbox, isHi
+      const ent = buildFootprintEntity(sc, isHi
         ? { width: 2.5, alpha: 0.95, hex: '#FFB454' }
-        : { width: 1.2, alpha: 0.5, hex: '#5EC8E5' }));
+        : { width: 1.2, alpha: 0.5, hex: '#5EC8E5' });
+      if (ent) out.push(ent);
     }
     return out;
   }
@@ -729,6 +833,7 @@ export function initImagery({
     const wasTracking = !!viewer.trackedEntity;
 
     let provider = null;
+    let extraProviders = [];
     let label = spec.label;
     let sublabel = spec.cadence;
     let footprintEntities = [];
@@ -833,6 +938,76 @@ export function initImagery({
         } else {
           sublabel = `${v.label} · Live`;
         }
+      } else if (spec.kind === 'stac' && mosaicAll && scenes?.length && spec.supportsSwathDrape) {
+        const latestDt = scenes[0]?.datetime;
+        const clusters = clusterScenesForDrape(scenes);
+        const fallbackBox = unionBboxes(scenes);
+        const usableClusters = clusters.length
+          ? clusters
+          : (fallbackBox ? [{ scenes, bbox: fallbackBox }] : []);
+        if (!usableClusters.length) return;
+        mosaicBbox = usableClusters[0].bbox;
+
+        if (activeOverlay?.removeErrorListener) {
+          try { activeOverlay.removeErrorListener(); } catch { /* ignore */ }
+        }
+        if (activeOverlay?.layer) {
+          try { viewer.imageryLayers.remove(activeOverlay.layer, true); } catch { /* ignore */ }
+        }
+        if (activeOverlay?.overviewLayer) {
+          try { viewer.imageryLayers.remove(activeOverlay.overviewLayer, true); } catch { /* ignore */ }
+        }
+        for (const extra of activeOverlay?.extraLayers || []) {
+          try { viewer.imageryLayers.remove(extra, true); } catch { /* ignore */ }
+        }
+        removeFootprintEntities(activeOverlay?.footprintEntities);
+        if (activeOverlay) activeOverlay = null;
+
+        footprintEntities = buildSwathFootprintEntities(scenes, opts.focusSceneId || '');
+        const targetCluster = (opts.focusSceneId && usableClusters.find((c) => c.scenes.some((s) => s.id === opts.focusSceneId)))
+          || usableClusters[0];
+        if (shouldFly) {
+          disableAutoFollow?.();
+          const flyBox = computePaddedFlyBbox(
+            targetCluster.scenes.map((s) => s?.bbox),
+            { padFraction: 0.18, minPadDeg: 0.5 },
+          );
+          if (flyBox) {
+            if (camera) camera.flyToRectangle(flyBox, { duration: 1.4, holdMs: 5000 });
+            else {
+              holdAutoFollow?.(5000);
+              viewer.camera.flyTo({
+                destination: Rectangle.fromDegrees(flyBox.west, flyBox.south, flyBox.east, flyBox.north),
+                duration: 1.4,
+              });
+            }
+          } else if (wasTracking) {
+            camera?.stopTracking({ levelHorizon: true });
+          }
+        } else if (wasTracking) {
+          camera?.stopTracking({ levelHorizon: false });
+        }
+
+        const built = (await Promise.all(
+          usableClusters.map((c) => buildSwathOverviewProvider(
+            c.scenes,
+            c.bbox,
+            new Credit(spec.attribution),
+            bust,
+            () => myToken !== overlayToken,
+            2048,
+          ).catch(() => null)),
+        )).filter(Boolean);
+        if (myToken !== overlayToken) return;
+        if (!built.length) {
+          removeFootprintEntities(footprintEntities);
+          toast?.(`Couldn’t drape ${spec.label} swath imagery`, 4000);
+          return;
+        }
+        provider = built[0];
+        extraProviders = built.slice(1);
+        label = spec.label;
+        sublabel = `${scenes.length} granules · SAR${latestDt ? ` · ${formatCaptureTime(latestDt)}` : ''}`;
       } else if (spec.kind === 'stac' && mosaicAll && scenes?.length) {
         const latestDt = scenes[0]?.datetime;
         const bbox = unionBboxes(scenes);
@@ -850,6 +1025,9 @@ export function initImagery({
         }
         if (activeOverlay?.overviewLayer) {
           try { viewer.imageryLayers.remove(activeOverlay.overviewLayer, true); } catch { /* ignore */ }
+        }
+        for (const extra of activeOverlay?.extraLayers || []) {
+          try { viewer.imageryLayers.remove(extra, true); } catch { /* ignore */ }
         }
         removeFootprintEntities(activeOverlay?.footprintEntities);
         if (activeOverlay) activeOverlay = null;
@@ -923,6 +1101,21 @@ export function initImagery({
             maximumLevel: spec.tileMaxLevel || 15,
             credit: new Credit(spec.attribution),
           });
+        } else if (scene.sarQuad) {
+          provider = await buildSwathOverviewProvider(
+            [scene],
+            scene.bbox,
+            new Credit(spec.attribution),
+            bust,
+            () => myToken !== overlayToken,
+            1024,
+          );
+          if (!provider && myToken === overlayToken) {
+            provider = await SingleTileImageryProvider.fromUrl(scene.previewUrl, {
+              rectangle: rect,
+              credit: new Credit(spec.attribution),
+            });
+          }
         } else {
           provider = await SingleTileImageryProvider.fromUrl(scene.previewUrl, {
             rectangle: rect,
@@ -969,6 +1162,11 @@ export function initImagery({
 
       const nextLayer = viewer.imageryLayers.addImageryProvider(provider);
       nextLayer.alpha = overlayOpacity;
+      const extraLayers = extraProviders.map((ep) => {
+        const l = viewer.imageryLayers.addImageryProvider(ep);
+        l.alpha = overlayOpacity;
+        return l;
+      });
 
       if (isMpcTiledProvider && provider.errorEvent?.addEventListener) {
         let tileErrCount = 0;
@@ -997,12 +1195,16 @@ export function initImagery({
       if (activeOverlay?.overviewLayer) {
         try { viewer.imageryLayers.remove(activeOverlay.overviewLayer, true); } catch { /* ignore */ }
       }
+      for (const extra of activeOverlay?.extraLayers || []) {
+        try { viewer.imageryLayers.remove(extra, true); } catch { /* ignore */ }
+      }
       if (!mosaicBbox) {
         removeFootprintEntities(activeOverlay?.footprintEntities);
       }
 
       if (spec.kind === 'stac' && scene && !mosaicAll) {
-        footprintEntities = [buildFootprintEntity(scene.bbox)];
+        const fp = buildFootprintEntity(scene);
+        footprintEntities = fp ? [fp] : [];
         if (shouldFly) {
           disableAutoFollow?.();
           const flyBox = computePaddedFlyBbox([scene.bbox], {
@@ -1052,6 +1254,7 @@ export function initImagery({
         sublabel,
         layer: nextLayer,
         overviewLayer: null,
+        extraLayers,
         removeErrorListener,
         hiResBlocked,
         footprintEntities,
@@ -1234,6 +1437,7 @@ export function initImagery({
       overlayOpacity = Number(slider.value) || 0.85;
       if (activeOverlay?.layer) activeOverlay.layer.alpha = overlayOpacity;
       if (activeOverlay?.overviewLayer) activeOverlay.overviewLayer.alpha = overlayOpacity;
+      for (const extra of activeOverlay?.extraLayers || []) extra.alpha = overlayOpacity;
       if (activeOverlay) activeOverlay.opacity = overlayOpacity;
     });
     opWrap.append(opLabel, slider);
@@ -1283,6 +1487,7 @@ export function initImagery({
     titleEl.textContent = `${activeSpec.label} · ${activeSpec.sensorShort}`;
     imgEl.src = url;
     imgEl.alt = `Most recent satellite picture from ${activeSpec.label}`;
+    imgEl.classList.toggle('imagery-flip-y', !!modalContext.scene?.flipPreviewY);
 
     if (activeSpec.kind === 'stac' && modalContext.scene) {
       const s = modalContext.scene;
@@ -1353,7 +1558,7 @@ export function initImagery({
     }
   }
 
-  function renderPreviewBlock(container, spec, url, altText, onRetry, { deferSrc = false, fallbackUrl = '' } = {}) {
+  function renderPreviewBlock(container, spec, url, altText, onRetry, { deferSrc = false, fallbackUrl = '', flipY = false } = {}) {
     const wrap = document.createElement('div');
     wrap.className = 'imagery-preview-wrap';
 
@@ -1364,7 +1569,7 @@ export function initImagery({
 
     const img = document.createElement('img');
     img.id = 'imagery-preview-img';
-    img.className = 'imagery-preview';
+    img.className = `imagery-preview${flipY ? ' imagery-flip-y' : ''}`;
     img.crossOrigin = 'anonymous';
     img.alt = altText;
     img.loading = 'eager';
@@ -1550,16 +1755,20 @@ export function initImagery({
           scene.previewUrl,
           `Recent capture from ${spec.label}`,
           () => loadStacForPanel(true),
+          { flipY: !!scene.flipPreviewY },
         );
 
         const meta = document.createElement('div');
         meta.className = 'imagery-scene-meta';
         const tileTag = scene.tileCode ? `T${scene.tileCode} · ` : '';
+        const orbitLabel = scene.orbitState
+          ? `${scene.orbitState.charAt(0).toUpperCase()}${scene.orbitState.slice(1)}${scene.sarMode ? ` ${scene.sarMode}` : ''} · `
+          : '';
         const dt = scene.datetime ? `Captured: ${formatCaptureTime(scene.datetime)}` : 'Recent';
         const cloud = scene.cloudCover != null ? ` · ${Math.round(scene.cloudCover)}% cloud` : '';
         const dims = bboxDimensionsKm(scene.bbox);
         const dimStr = dims ? ` · ~${dims.widthKm} × ${dims.heightKm} km` : '';
-        meta.textContent = `${tileTag}${dt}${cloud}${dimStr} · ${scene.centerLat}°, ${scene.centerLon}°`;
+        meta.textContent = `${tileTag}${orbitLabel}${dt}${cloud}${dimStr} · ${scene.centerLat}°, ${scene.centerLon}°`;
         box.appendChild(meta);
 
         if (panelState.scenes.length > 1) {
@@ -1580,12 +1789,14 @@ export function initImagery({
             btn.className = `imagery-thumb-btn${idx === panelState.selectedSceneIdx ? ' active' : ''}`;
             const labelParts = [
               sc.tileCode ? `Tile ${sc.tileCode}` : `Scene ${idx + 1}`,
+              sc.orbitState ? sc.orbitState : '',
               sc.datetime ? formatCaptureTime(sc.datetime) : '',
               sc.cloudCover != null ? `${Math.round(sc.cloudCover)}% cloud` : '',
             ].filter(Boolean);
             btn.title = labelParts.join(' · ');
             const im = document.createElement('img');
             im.crossOrigin = 'anonymous';
+            if (sc.flipPreviewY) im.className = 'imagery-flip-y';
             im.src = sc.thumbUrl || sc.previewUrl;
             im.alt = sc.tileCode ? `Tile ${sc.tileCode}` : `Scene ${idx + 1}`;
             im.loading = 'lazy';
@@ -1608,15 +1819,17 @@ export function initImagery({
         const actions = document.createElement('div');
         actions.className = 'imagery-actions';
 
-        const hasMosaic = Boolean(spec.supportsMosaic && panelState.scenes.length > 1);
-        if (hasMosaic) {
-          const mosaicOpts = { mosaicAll: true, scenes: panelState.scenes };
+        const hasSwathMosaic = Boolean((spec.supportsMosaic || spec.supportsSwathDrape) && panelState.scenes.length > 1);
+        const unitPlural = spec.fetchLatestBurst ? 'granules' : 'tiles';
+        const unitSingular = spec.fetchLatestBurst ? 'granule' : 'tile';
+        if (hasSwathMosaic) {
+          const mosaicOpts = { mosaicAll: true, scenes: panelState.scenes, focusSceneId: scene.id };
           const mosaicKey = overlayKeyFor(spec, mosaicOpts);
           const mosaicBtn = document.createElement('button');
           mosaicBtn.type = 'button';
           mosaicBtn.className = `payload-btn imagery-drape-btn${isOverlayActive(mosaicKey) ? ' active' : ''}`;
           mosaicBtn.dataset.overlayKey = mosaicKey;
-          mosaicBtn.dataset.drapeLabel = `Fly & drape all ${panelState.scenes.length} tiles`;
+          mosaicBtn.dataset.drapeLabel = `Fly & drape all ${panelState.scenes.length} ${unitPlural}`;
           mosaicBtn.dataset.removeLabel = 'Remove mosaic from Globe';
           mosaicBtn.textContent = isOverlayActive(mosaicKey)
             ? mosaicBtn.dataset.removeLabel
@@ -1646,15 +1859,15 @@ export function initImagery({
         actions.appendChild(fullBtn);
         box.appendChild(actions);
 
-        if (hasMosaic) {
+        if (hasSwathMosaic) {
           const sceneKey = overlayKeyFor(spec, { scene });
-          const tileLabel = scene.tileCode ? `T${scene.tileCode}` : `#${panelState.selectedSceneIdx + 1}`;
+          const itemLabel = scene.tileCode ? `T${scene.tileCode}` : `#${panelState.selectedSceneIdx + 1}`;
           const singleBtn = document.createElement('button');
           singleBtn.type = 'button';
           singleBtn.className = `payload-btn imagery-secondary-btn${isOverlayActive(sceneKey) ? ' active' : ''}`;
           singleBtn.dataset.overlayKey = sceneKey;
-          singleBtn.dataset.drapeLabel = `Fly & drape this tile (${tileLabel})`;
-          singleBtn.dataset.removeLabel = `Remove tile ${tileLabel} from Globe`;
+          singleBtn.dataset.drapeLabel = `Fly & drape this ${unitSingular} (${itemLabel})`;
+          singleBtn.dataset.removeLabel = `Remove ${unitSingular} ${itemLabel} from Globe`;
           singleBtn.textContent = isOverlayActive(sceneKey)
             ? singleBtn.dataset.removeLabel
             : singleBtn.dataset.drapeLabel;

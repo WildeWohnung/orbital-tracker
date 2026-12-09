@@ -311,6 +311,110 @@ export function computeOverviewCanvasSize(unionBbox, maxDim = 1536, minDim = 256
 }
 
 /**
+ * Extract a non-antimeridian-wrapping exterior polygon ring `[[lon, lat], ...]`
+ * from a STAC GeoJSON Polygon feature (closing duplicate vertex omitted), or null.
+ */
+export function extractFootprintRing(feature) {
+  const geom = feature?.geometry;
+  if (!geom || geom.type !== 'Polygon') return null;
+  const raw = geom.coordinates?.[0];
+  if (!Array.isArray(raw) || raw.length < 4) return null;
+  const ring = raw.map((pt) => [Number(pt?.[0]), Number(pt?.[1])]);
+  if (ring.some(([lon, lat]) => !Number.isFinite(lon) || !Number.isFinite(lat))) return null;
+  const first = ring[0];
+  const last = ring[ring.length - 1];
+  const unique = (ring.length > 4 && first[0] === last[0] && first[1] === last[1])
+    ? ring.slice(0, -1)
+    : ring;
+  if (unique.length < 3) return null;
+  let minLon = Infinity;
+  let maxLon = -Infinity;
+  for (const [lon] of unique) {
+    if (lon < minLon) minLon = lon;
+    if (lon > maxLon) maxLon = lon;
+  }
+  if (maxLon - minLon > 120) return null;
+  return unique;
+}
+
+/**
+ * Map a 4-corner Sentinel-1 CDSE Polygon geometry `[P0=EndNear, P1=StartNear, P2=StartFar, P3=EndFar]`
+ * plus `sat:orbit_state` into exact image corners `{ tl, tr, br, bl }` in `[lon, lat]`.
+ *
+ * Descending (`north -> south`, right-looking West): `P2=NW, P1=NE, P0=SE, P3=SW`.
+ * Ascending (`south -> north`, right-looking East): ESA quick-look row 0 is Start (South),
+ * bottom row is End (North), Near-Range (West) on left: `P1=SW, P2=SE, P3=NE, P0=NW`.
+ */
+export function extractSarQuad(feature) {
+  const ring = extractFootprintRing(feature);
+  if (!ring || ring.length !== 4) return null;
+  const [p0, p1, p2, p3] = ring;
+  const orbitState = String(feature?.properties?.['sat:orbit_state'] || '').toLowerCase();
+  if (orbitState === 'ascending') {
+    return { tl: p1, tr: p2, br: p3, bl: p0 };
+  }
+  return { tl: p2, tr: p1, br: p0, bl: p3 };
+}
+
+/**
+ * Group scenes into spatial clusters so contiguous/nearby granules stitch into one
+ * crisp canvas while large inter-orbit gaps or antimeridian wraps stay separate.
+ * Returns clusters sorted by descending granule count: `[{ scenes, bbox }, ...]`.
+ */
+export function clusterScenesForDrape(scenes, {
+  maxGapDeg = 6,
+  maxSpanLat = 35,
+  maxGroundSpanLon = 28,
+  maxSpanLon = 90,
+} = {}) {
+  if (!Array.isArray(scenes) || !scenes.length) return [];
+  const clusters = [];
+  for (const sc of scenes) {
+    const b = sc?.bbox;
+    if (!Array.isArray(b) || b.length < 4) continue;
+    const [w, s, e, n] = b.slice(0, 4).map(Number);
+    if (![w, s, e, n].every(Number.isFinite) || w >= e || s >= n) continue;
+    if (e - w > 120) continue; // skip antimeridian-wrapping MultiPolygons
+    clusters.push({ scenes: [sc], bbox: [w, s, e, n] });
+  }
+
+  let merged = true;
+  while (merged) {
+    merged = false;
+    outer: for (let i = 0; i < clusters.length; i++) {
+      for (let j = i + 1; j < clusters.length; j++) {
+        const a = clusters[i].bbox;
+        const b = clusters[j].bbox;
+        const near = a[0] - maxGapDeg <= b[2]
+          && b[0] - maxGapDeg <= a[2]
+          && a[1] - maxGapDeg <= b[3]
+          && b[1] - maxGapDeg <= a[3];
+        if (!near) continue;
+        const mw = Math.min(a[0], b[0]);
+        const ms = Math.min(a[1], b[1]);
+        const me = Math.max(a[2], b[2]);
+        const mn = Math.max(a[3], b[3]);
+        const dLon = me - mw;
+        const dLat = mn - ms;
+        const cosLat = Math.max(0.2, Math.cos((((ms + mn) / 2) * Math.PI) / 180));
+        if (dLat <= maxSpanLat && dLon <= maxSpanLon && dLon * cosLat <= maxGroundSpanLon) {
+          clusters[i] = {
+            scenes: clusters[i].scenes.concat(clusters[j].scenes),
+            bbox: [mw, ms, me, mn],
+          };
+          clusters.splice(j, 1);
+          merged = true;
+          break outer;
+        }
+      }
+    }
+  }
+
+  clusters.sort((a, b) => b.scenes.length - a.scenes.length);
+  return clusters;
+}
+
+/**
  * Project a scene bbox `[sw, ss, se, sn]` linearly into canvas pixel coordinates within
  * `unionBbox = [uw, us, ue, un]`, matching Cesium `GeographicTilingScheme`.
  */
@@ -494,6 +598,11 @@ export function normalizeStacItem(feature, providerKey) {
 
   const rawCloud = props['eo:cloud_cover'];
   const cloudCover = Number.isFinite(Number(rawCloud)) ? Number(rawCloud) : null;
+  const orbitState = String(props['sat:orbit_state'] || '').toLowerCase();
+  const sarMode = String(props['sar:instrument_mode'] || '');
+  const footprint = extractFootprintRing(feature);
+  const sarQuad = providerKey === 'cdse-s1' ? extractSarQuad(feature) : null;
+  const flipPreviewY = providerKey === 'cdse-s1' && orbitState === 'ascending';
 
   return {
     id: String(feature.id || ''),
@@ -510,6 +619,11 @@ export function normalizeStacItem(feature, providerKey) {
     fullUrl,
     tileUrl,
     sourceLabel: STAC_PROVIDER_META[providerKey]?.sourceLabel || providerKey,
+    ...(orbitState ? { orbitState } : {}),
+    ...(sarMode ? { sarMode } : {}),
+    ...(footprint ? { footprint } : {}),
+    ...(sarQuad ? { sarQuad } : {}),
+    ...(flipPreviewY ? { flipPreviewY: true } : {}),
   };
 }
 
@@ -871,6 +985,7 @@ export const IMAGERY_SPECS = [
     collection: 'sentinel-1-grd',
     platform: 'sentinel-1c',
     fetchLatestBurst: true,
+    supportsSwathDrape: true,
     cadence: 'Latest SAR',
     attribution: 'ESA Copernicus Data Space',
     description: 'Most recent Sentinel-1C all-weather C-band synthetic aperture radar captures.',
@@ -887,6 +1002,7 @@ export const IMAGERY_SPECS = [
     collection: 'sentinel-1-grd',
     platform: 'sentinel-1d',
     fetchLatestBurst: true,
+    supportsSwathDrape: true,
     cadence: 'Latest SAR',
     attribution: 'ESA Copernicus Data Space',
     description: 'Most recent Sentinel-1D all-weather C-band synthetic aperture radar captures.',
@@ -903,6 +1019,7 @@ export const IMAGERY_SPECS = [
     collection: 'sentinel-1-grd',
     platform: 'sentinel-1a',
     fetchLatestBurst: true,
+    supportsSwathDrape: true,
     cadence: 'Latest SAR',
     attribution: 'ESA Copernicus Data Space',
     description: 'Most recent Sentinel-1A all-weather C-band synthetic aperture radar captures.',
