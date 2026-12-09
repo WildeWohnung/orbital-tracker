@@ -5,6 +5,7 @@
 // Click a row (or press Enter on an exact ID) to fly straight to it.
 
 import { categoryOf } from './catalog-parse.js';
+import { fullNameFor, displayNameFor, matchesQuery } from './sat-names.js';
 
 const BADGE = { DEAD: 'INACTIVE', RB: 'R/B' };   // short labels for the row badge
 const ROW_H = 46;   // px — MUST match .cat-row height in style.css
@@ -39,12 +40,12 @@ export function initCatalogBrowser({ getCatalog, decodeOwner, onPick }) {
     for (let i = 0; i < cat.length; i++) {
       const s = cat[i];
       if (regime !== 'ALL' && catOf(s) !== regime) continue;
-      if (q && !String(s.norad).includes(q) && !s.name.toUpperCase().includes(q)) continue;
+      if (q && !matchesQuery(s, q)) continue;
       out.push(i);
     }
     out.sort(sortMode === 'id'
       ? (a, b) => cat[a].norad - cat[b].norad
-      : (a, b) => cat[a].name.localeCompare(cat[b].name) || cat[a].norad - cat[b].norad);
+      : (a, b) => displayNameFor(cat[a]).localeCompare(displayNameFor(cat[b])) || cat[a].norad - cat[b].norad);
     filtered = out;
     sizer.style.height = `${filtered.length * ROW_H}px`;
     countEl.textContent = cat.length
@@ -75,7 +76,16 @@ export function initCatalogBrowser({ getCatalog, decodeOwner, onPick }) {
 
       const reg = catOf(s);
       const id = document.createElement('span'); id.className = 'cat-id'; id.textContent = s.norad;
-      const name = document.createElement('span'); name.className = 'cat-name'; name.textContent = s.name;
+      const name = document.createElement('span'); name.className = 'cat-name';
+      const full = fullNameFor(s);
+      if (full && !full.toUpperCase().includes(s.name.toUpperCase())) {
+        const alias = document.createElement('span');
+        alias.className = 'cat-alias';
+        alias.textContent = s.name;
+        name.replaceChildren(document.createTextNode(`${full} `), alias);
+      } else {
+        name.textContent = full || s.name;
+      }
       const badge = document.createElement('span'); badge.className = `cat-badge ${reg.toLowerCase()}`; badge.textContent = BADGE[reg] ?? reg;
       // Owner comes from SATCAT metadata (present for live-catalog users); when
       // it's absent leave the cell blank rather than a wall of "Unknown".

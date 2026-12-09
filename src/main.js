@@ -31,6 +31,7 @@ import { initAbout } from './about.js';
 import { initMissions } from './missions.js';
 import { initCatalogBrowser } from './catalog-browser.js';
 import { initSatTypes } from './sat-types.js';
+import { setAboutNames, fullNameFor, searchRankFor } from './sat-names.js';
 import { initGroundStations } from './ground-stations.js';
 import { initLaunches } from './launches.js';
 import { initPayload } from './payload.js';
@@ -299,7 +300,7 @@ function applyCatalog(list) {
   groundStation.onCatalogSwap();
   gsNetwork.onCatalogSwap();
   imagery.onCatalogSwap();
-  loadAbout().then((obj) => { if (obj) satTypes.setAbout(obj); });
+  loadAbout().then(applyAbout);
 
   // Restore the user's selection if their satellite is still on orbit (it may
   // have decayed out of the catalog, in which case diffAndToast already said so).
@@ -359,12 +360,7 @@ async function boot() {
     // was under half an hour ago, which left one device showing yesterday's
     // catalogue beside another showing today's.
     await refreshCatalog({ patient: true });
-    loadAbout().then((obj) => {
-      if (obj) {
-        satTypes.setAbout(obj);
-        if (selected && $('info-about').hidden) about.show(catalog[selected.index]);
-      }
-    });
+    loadAbout().then(applyAbout);
     feedSettled = true;
     showDataDate();
     return;
@@ -764,6 +760,35 @@ function formatEpochAge(epochMs) {
 }
 
 const about = initAbout({ $ });
+function applyAbout(obj) {
+  if (!obj) return;
+  satTypes.setAbout(obj);
+  setAboutNames(obj);
+  catalogBrowser.refresh();
+  if (selected) {
+    renderInfoName(catalog[selected.index]);
+    if ($('info-about').hidden) about.show(catalog[selected.index]);
+  }
+}
+
+function renderInfoName(sat) {
+  if (!sat) return;
+  const full = fullNameFor(sat);
+  const nameEl = $('info-name');
+  if (!full) {
+    nameEl.textContent = sat.name;
+    return;
+  }
+  if (full.toUpperCase().includes(sat.name.toUpperCase())) {
+    nameEl.textContent = full;
+    return;
+  }
+  const alias = document.createElement('span');
+  alias.className = 'info-alias';
+  alias.textContent = sat.name;
+  nameEl.replaceChildren(document.createTextNode(`${full} `), alias);
+}
+
 function fillInfoPanel(sat) {
   const m = sat.meta;
   about.show(sat);   // photo, description, purpose — when about.json has this object
@@ -771,7 +796,7 @@ function fillInfoPanel(sat) {
     : sat.kind === 'DEAD' ? `INACTIVE SATELLITE · ${sat.regime}`
       : sat.kind === 'RB' ? `ROCKET BODY · ${sat.regime}`
         : `${m?.type === 'UNK' ? 'UNIDENTIFIED OBJECT' : 'DEBRIS'} · ${sat.regime}`;
-  $('info-name').textContent = sat.name;
+  renderInfoName(sat);
   // Shown as active on its launch date alone: too new to be on the list of
   // active satellites the data was sorted with (tools/spacetrack.mjs).
   $('info-presumed').hidden = !(isActiveSat(sat) && m?.presumed);
@@ -1513,14 +1538,7 @@ searchBox.addEventListener('input', () => {
   const numeric = /^\d+$/.test(q);
   const scored = [];
   for (let i = 0; i < catalog.length; i++) {
-    const id = String(catalog[i].norad);
-    const nameU = catalog[i].name.toUpperCase();
-    let rank = -1;
-    if (id === q) rank = 0;
-    else if (numeric && id.startsWith(q)) rank = 1;
-    else if (nameU.startsWith(q)) rank = 2;
-    else if (nameU.includes(q)) rank = 3;
-    else if (numeric && id.includes(q)) rank = 4;
+    const rank = searchRankFor(catalog[i], q, numeric);
     if (rank >= 0) scored.push({ i, rank, norad: catalog[i].norad, other: isActiveSat(catalog[i]) ? 0 : 1 });
   }
   // Among equally good matches, working satellites come before the dead ones,
@@ -1545,8 +1563,13 @@ searchBox.addEventListener('input', () => {
   }
   for (const i of hits) {
     // (the number stays alone in .rid; what a non-satellite is goes beside the name)
-    const what = isActiveSat(catalog[i]) ? '' : ` <span class="rkind">${KIND_LABEL[catalog[i].kind] ?? ''}</span>`;
-    addOption(`<span>${esc(catalog[i].name)}${what}</span><span class="rid">${catalog[i].norad}</span>`, () => { selectByIndex(i); flyToSat(i); });
+    const sat = catalog[i];
+    const what = isActiveSat(sat) ? '' : ` <span class="rkind">${KIND_LABEL[sat.kind] ?? ''}</span>`;
+    const full = fullNameFor(sat);
+    const labelHtml = full && !full.toUpperCase().includes(sat.name.toUpperCase())
+      ? `${esc(full)} <span class="ralias">${esc(sat.name)}</span>`
+      : esc(full || sat.name);
+    addOption(`<span>${labelHtml}${what}</span><span class="rid">${sat.norad}</span>`, () => { selectByIndex(i); flyToSat(i); });
   }
   const has = options.length > 0;
   resultsEl.hidden = !has;

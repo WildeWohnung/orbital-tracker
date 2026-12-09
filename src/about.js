@@ -13,6 +13,7 @@
 import { loadAbout } from './data.js';
 import { decodeAbout, factsText, sentence, commonsImageUrl, commonsPageUrl, wikipediaUrl } from './about-format.js';
 import { loadCleanImage } from './img-clean.js';
+import { displayNameFor } from './sat-names.js';
 
 export function initAbout({ $ }) {
   const box = $('info-about'), photoLink = $('about-photo-link'), photo = $('about-photo'), credit = $('about-credit');
@@ -43,7 +44,7 @@ export function initAbout({ $ }) {
     credit.textContent = '';
     if (a.image && a.credit) {
       const rawUrl = commonsImageUrl(a.image, 640);
-      photo.alt = `Photo of ${sat.name}`;
+      photo.alt = `Photo of ${displayNameFor(sat)}`;
       photoLink.href = commonsPageUrl(a.image);
       const link = document.createElement('a');
       link.href = commonsPageUrl(a.image); link.target = '_blank'; link.rel = 'noopener'; link.textContent = 'Wikimedia Commons';

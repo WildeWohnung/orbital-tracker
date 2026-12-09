@@ -113,6 +113,7 @@
 .cat-row:focus-visible { outline: 2px solid #FFB454; outline-offset: -2px; }
 .cat-id { font: 600 13px ui-monospace, monospace; color: #FFD166; }
 .cat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #E8EFF8; }
+.cat-alias { color: #8595A8; font-family: ui-monospace, monospace; font-size: 11px; margin-left: 6px; }
 .cat-badge {
   justify-self: start; padding: 1px 8px; border-radius: 10px;
   font: 600 9.5px ui-monospace, monospace; letter-spacing: 0.08em; border: 1px solid currentColor;
@@ -702,6 +703,7 @@ body.system-mode #explore-menu, body.moon-mode #explore-menu { display: none; }
 .result-row:hover { background: #16202E; }
 .result-row:focus-visible { background: #16202E; outline: 2px solid #FFB454; outline-offset: -2px; }
 .result-row .rid { color: #8595A8; }
+.result-row .ralias { color: #8595A8; font-size: 11px; margin-left: 4px; }
 
 /* ---------- legend ---------- */
 #legend {
@@ -988,6 +990,11 @@ body.tl-on:not(.system-mode):not(.moon-mode):not(.clip-mode) #tl-era { top: calc
 .detail-panel h2 {
   margin: 4px 0 14px; font-size: 18px; font-weight: 600;
   color: #E8EFF8; letter-spacing: 0.02em;
+}
+.info-alias {
+  display: block; margin-top: 2px;
+  font-family: ui-monospace, monospace; font-size: 11.5px; font-weight: 500;
+  color: #8595A8; letter-spacing: 0.04em;
 }
 .sub-panel-head {
   display: flex; align-items: center; margin: 14px 0 6px;
@@ -1460,6 +1467,7 @@ body.body-mode #map-scale, body.clip-mode #map-scale { display: none; }
   #imagery-hud { top: calc(56px + env(safe-area-inset-top, 0px)); bottom: auto; padding: 6px 10px; gap: 6px 8px; }
   #map-scale { left: 12px; right: auto; bottom: auto; top: calc(54px + env(safe-area-inset-top, 0px)); align-items: flex-start; }
   body.following #infopanel h2 { margin: 0 0 6px; font-size: 15px; }
+  body.following .info-alias { display: inline; margin-top: 0; margin-left: 6px; font-size: 10.5px; }
   body.following #info-close { top: 6px; }
   body.following #infopanel .readout > div:not(.live) { display: none; }
   body.following #infopanel .readout > div.live { padding: 3px 0; border-bottom: none; }
