@@ -1,8 +1,11 @@
-// earth-sky.js — optional Gaia all-sky backdrop and 56k star field for the Earth view.
+// earth-sky.js — optional Gaia all-sky backdrop and star field for the Earth view.
 //
 // Renders inside viewer.scene.skyBox (Pass.ENVIRONMENT) so Earth's atmosphere,
 // Sun, Moon, globe, satellites, and deep-space showpieces always draw cleanly
 // on top with zero picking interference and negligible GPU cost.
+//
+// Small stars use an exact 2x2 sub-pixel bilinear tent so they stay 1 px
+// pinpoint without strobing as Earth rotates or the camera moves.
 
 import {
   BlendingState,
@@ -85,19 +88,19 @@ in vec4 color;
 in vec2 size;
 out vec4 v_color;
 out float v_drawPx;
-out float v_coreRad;
+out float v_corePx;
 out float v_glowRad;
 
 void main() {
   vec3 dirEC = czm_viewRotation * (czm_temeToPseudoFixed * direction);
   gl_Position = czm_projection * vec4(dirEC * (czm_entireFrustum.y * 0.5), 1.0);
-  float coreRad = 0.5 * size.x * czm_pixelRatio;
+  float corePx = size.x * czm_pixelRatio;
   float glowRad = 0.5 * size.y * czm_pixelRatio;
-  float drawPx = max(max(coreRad * 2.0 + 3.0, 4.0), glowRad * 2.0);
+  float drawPx = max(corePx <= 1.25 ? 3.0 : corePx + 2.0, glowRad * 2.0);
   gl_PointSize = drawPx;
   v_color = color;
   v_drawPx = drawPx;
-  v_coreRad = coreRad;
+  v_corePx = corePx;
   v_glowRad = glowRad;
 }
 `;
@@ -106,25 +109,27 @@ const STARS_FS = /* glsl */ `
 uniform float u_starAlpha;
 in vec4 v_color;
 in float v_drawPx;
-in float v_coreRad;
+in float v_corePx;
 in float v_glowRad;
 
 void main() {
-  float distPx = length(gl_PointCoord - vec2(0.5)) * v_drawPx;
-  if (distPx > v_drawPx * 0.5) discard;
+  vec2 dPx = abs(gl_PointCoord - vec2(0.5)) * v_drawPx;
+  float distPx = length(dPx);
   float core;
-  if (v_coreRad < 0.75) {
-    const float sigma = 0.65;
-    core = exp(-0.5 * (distPx / sigma) * (distPx / sigma)) * min(1.0, (v_coreRad / sigma) * 1.15);
+  if (v_corePx <= 1.25) {
+    core = max(0.0, 1.0 - dPx.x) * max(0.0, 1.0 - dPx.y);
   } else {
-    core = 1.0 - smoothstep(v_coreRad - 0.65, v_coreRad + 0.65, distPx);
+    float r = 0.5 * v_corePx;
+    core = 1.0 - smoothstep(max(0.0, r - 0.5), r + 0.5, distPx);
   }
+
   float glow = 0.0;
   if (v_glowRad > 0.0) {
     float gr = distPx / v_glowRad;
     if (gr < 1.0) glow = exp(-4.5 * gr * gr) * 0.45 * (1.0 - gr);
   }
   float intensity = clamp(core + glow, 0.0, 1.0);
+  if (intensity <= 0.001) discard;
   out_FragColor = vec4(v_color.rgb, v_color.a * intensity * u_starAlpha);
 }
 `;
@@ -378,7 +383,7 @@ class GaiaSkyBox {
 }
 
 /**
- * Initialize the optional Gaia all-sky backdrop and 56k star field for an Earth Viewer.
+ * Initialize the optional Gaia all-sky backdrop and star field for an Earth Viewer.
  * Assets are fetched lazily when activated and swapped cleanly into scene.skyBox.
  */
 export function initEarthGaiaSky(viewer) {

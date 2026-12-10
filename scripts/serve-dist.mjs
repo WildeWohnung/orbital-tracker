@@ -16,6 +16,7 @@ const DIST = join(fileURLToPath(import.meta.url), '..', '..', 'dist');
 const rawBase = process.env.VITE_BASE_PATH || '/';
 const BASE = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 const PORT = Number(process.argv[2] || 4173);
+const HOST = process.env.HOST || '0.0.0.0';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript',
@@ -40,4 +41,4 @@ createServer(async (req, res) => {
     res.writeHead(404, { 'content-type': 'text/plain' });
     res.end('not found');
   }
-}).listen(PORT, () => console.log(`dist served at http://localhost:${PORT}${BASE}`));
+}).listen(PORT, HOST, () => console.log(`dist served at http://${HOST}:${PORT}${BASE} (local: http://localhost:${PORT}${BASE})`));
