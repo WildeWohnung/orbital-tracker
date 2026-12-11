@@ -9,6 +9,7 @@ import {
   lonLatBboxToMercator3857,
   utcDateString,
   defaultGibsDate,
+  gibsDailyDateOptions,
   formatRelativeAge,
   formatCaptureTime,
   parseEumetsatLayerTimes,
@@ -99,9 +100,37 @@ describe('date and age helpers', () => {
     expect(utcDateString(t, -1)).toBe('2026-11-30');
   });
 
-  it('chooses yesterday before 14:00 UTC and today from 14:00 UTC onward', () => {
-    expect(defaultGibsDate(Date.UTC(2026, 11, 1, 13, 59, 0))).toBe('2026-11-30');
-    expect(defaultGibsDate(Date.UTC(2026, 11, 1, 14, 0, 0))).toBe('2026-12-01');
+  it('always selects the latest complete UTC GIBS date across the 04:00 UTC rollover', () => {
+    expect(defaultGibsDate(Date.UTC(2026, 11, 1, 3, 59, 0))).toBe('2026-11-29');
+    expect(defaultGibsDate(Date.UTC(2026, 11, 1, 4, 0, 0))).toBe('2026-11-30');
+    expect(defaultGibsDate(Date.UTC(2026, 11, 1, 23, 30, 0))).toBe('2026-11-30');
+  });
+
+  it('builds UTC-aware GIBS selector options reflecting mosaic completion and lag', () => {
+    // 01:30 UTC (02:30 CET): UTC today is empty and omitted; yesterday is ~90% complete, 2 days ago is Full
+    const afterMidnight = gibsDailyDateOptions(Date.UTC(2026, 11, 11, 1, 30, 0));
+    expect(afterMidnight.defaultMode).toBe('complete');
+    expect(afterMidnight.options.map((o) => ({
+      mode: o.mode, dateStr: o.dateStr, complete: o.complete, label: o.label,
+    }))).toEqual([
+      { mode: 'partial', dateStr: '2026-12-10', complete: false, label: 'Yesterday · ~90%' },
+      { mode: 'complete', dateStr: '2026-12-09', complete: true, label: '2 days ago · Full' },
+    ]);
+
+    // 14:00 UTC (15:00 CET): today UTC is ~42% in progress, yesterday UTC is Full
+    const afternoon = gibsDailyDateOptions(Date.UTC(2026, 11, 11, 14, 0, 0));
+    expect(afternoon.defaultMode).toBe('complete');
+    expect(afternoon.options.map((o) => ({
+      mode: o.mode, dateStr: o.dateStr, complete: o.complete, label: o.label,
+    }))).toEqual([
+      { mode: 'partial', dateStr: '2026-12-11', complete: false, label: 'Today UTC · ~42%' },
+      { mode: 'complete', dateStr: '2026-12-10', complete: true, label: 'Yesterday · Full' },
+    ]);
+
+    // 23:30 UTC (00:30 CET next local day): still UTC 2026-12-11 in progress (~81%), 2026-12-10 Full
+    const lateUtc = gibsDailyDateOptions(Date.UTC(2026, 11, 11, 23, 30, 0));
+    expect(lateUtc.options[0]).toMatchObject({ mode: 'partial', dateStr: '2026-12-11', complete: false, label: 'Today UTC · ~81%' });
+    expect(lateUtc.options[1]).toMatchObject({ mode: 'complete', dateStr: '2026-12-10', complete: true, label: 'Yesterday · Full' });
   });
 
   it('formats relative age strings cleanly', () => {

@@ -32,6 +32,7 @@ import {
   resolveResolutionLabel,
   utcDateString,
   defaultGibsDate,
+  gibsDailyDateOptions,
   formatRelativeAge,
   formatCaptureTime,
   parseEumetsatLayerTimes,
@@ -133,17 +134,24 @@ export function initImagery({
 
   // ------------------------------------------------------- helpers ----
 
-  function currentDateStr(spec, mode) {
-    if (spec.useDefaultDate) return 'default';
-    if (mode === 'today') return utcDateString(Date.now(), 0);
-    if (mode === 'yesterday') return utcDateString(Date.now(), -1);
-    return defaultGibsDate(Date.now());
-  }
-
   function effectiveDateMode(spec, mode) {
     if (spec.useDefaultDate) return 'default';
-    if (mode === 'today' || mode === 'yesterday') return mode;
-    return new Date().getUTCHours() < 14 ? 'yesterday' : 'today';
+    if (mode === 'today') return 'partial';
+    if (mode === 'yesterday') return 'complete';
+    if (mode === 'partial' || mode === 'complete') return mode;
+    return 'complete';
+  }
+
+  function currentDateOption(spec, mode, nowMs = Date.now()) {
+    if (spec?.useDefaultDate) return null;
+    const eff = effectiveDateMode(spec, mode);
+    const { options } = gibsDailyDateOptions(nowMs);
+    return options.find((o) => o.mode === eff) || options.find((o) => o.complete) || options[0] || null;
+  }
+
+  function currentDateStr(spec, mode) {
+    if (spec.useDefaultDate) return 'default';
+    return currentDateOption(spec, mode)?.dateStr || defaultGibsDate(Date.now());
   }
 
   function currentVariant(spec, idx = 0) {
@@ -910,7 +918,8 @@ export function initImagery({
           sublabel = [v.label, geoRes, 'Live'].filter(Boolean).join(' · ');
         }
       } else if (spec.kind === 'gibs-daily') {
-        const dateStr = currentDateStr(spec, dateMode);
+        const opt = currentDateOption(spec, dateMode);
+        const dateStr = opt?.dateStr || currentDateStr(spec, dateMode);
         const dailyRes = resolveResolutionLabel(spec);
         const url = withCacheBust(gibsWmtsUrl(spec.gibsLayer, dateStr, spec.matrixSet, spec.ext), bust);
         provider = new UrlTemplateImageryProvider({
@@ -919,9 +928,14 @@ export function initImagery({
           maximumLevel: spec.maxLevel,
           credit: new Credit(spec.attribution),
         });
-        sublabel = dateStr === 'default'
-          ? ['Latest Mosaic', dailyRes].filter(Boolean).join(' · ')
-          : ['Mosaic', dailyRes, dateStr].filter(Boolean).join(' · ');
+        if (dateStr === 'default') {
+          sublabel = ['Latest Mosaic', dailyRes].filter(Boolean).join(' · ');
+        } else {
+          overlayActualIso = `${dateStr}T00:00:00Z`;
+          sublabel = opt && !opt.complete
+            ? ['Mosaic', dailyRes, `${dateStr} (~${opt.coveragePct}%)`].filter(Boolean).join(' · ')
+            : ['Mosaic', dailyRes, dateStr].filter(Boolean).join(' · ');
+        }
       } else if (spec.kind === 'eumetsat-wms') {
         const v = currentVariant(spec, variantIdx);
         const eumRes = resolveResolutionLabel(spec, { variantIdx });
@@ -1176,6 +1190,14 @@ export function initImagery({
 
       const nextLayer = viewer.imageryLayers.addImageryProvider(provider);
       nextLayer.alpha = overlayOpacity;
+      if (spec.kind === 'gibs-daily') {
+        // NASA GIBS TrueColor daily mosaics are JPEG (no alpha channel) and fill
+        // un-imaged / polar-night areas with solid black (0..3/255). Key out near-black
+        // no-data pixels in the WebGL shader so the underlying Earth map stays visible
+        // while preserving real dark ocean (>= 16/255).
+        nextLayer.colorToAlpha = Color.BLACK;
+        nextLayer.colorToAlphaThreshold = 0.025;
+      }
       const extraLayers = extraProviders.map((ep) => {
         const l = viewer.imageryLayers.addImageryProvider(ep);
         l.alpha = overlayOpacity;
@@ -1424,16 +1446,18 @@ export function initImagery({
     if (activeOverlay.spec.supportsDateToggle) {
       const dates = document.createElement('div');
       dates.className = 'im-hud-dates';
-      for (const m of ['today', 'yesterday']) {
+      const effMode = effectiveDateMode(activeOverlay.spec, activeOverlay.dateMode);
+      for (const opt of gibsDailyDateOptions(Date.now()).options) {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = `im-pill${activeOverlay.dateMode === m ? ' active' : ''}`;
-        b.textContent = m === 'today' ? 'Today' : 'Yesterday';
+        b.className = `im-pill${effMode === opt.mode ? ' active' : ''}`;
+        b.textContent = opt.label;
+        b.title = opt.title;
         b.addEventListener('click', () => {
-          panelState.dateMode = m;
+          panelState.dateMode = opt.mode;
           panelState.captureIso = null;
           if (activeSpec?.id === activeOverlay.spec.id) renderPanel();
-          applyGlobeOverlay(activeOverlay.spec, { dateMode: m, variantIdx: activeOverlay.variantIdx, fly: false });
+          applyGlobeOverlay(activeOverlay.spec, { dateMode: opt.mode, variantIdx: activeOverlay.variantIdx, fly: false });
         });
         dates.appendChild(b);
       }
@@ -1544,13 +1568,16 @@ export function initImagery({
       ].filter(Boolean);
       metaEl.textContent = parts.join(' · ');
     } else if (activeSpec.kind === 'gibs-daily') {
-      const dateStr = currentDateStr(activeSpec, panelState.dateMode);
+      const opt = currentDateOption(activeSpec, panelState.dateMode);
+      const dateStr = opt?.dateStr || currentDateStr(activeSpec, panelState.dateMode);
       const resolvedDate = panelState.captureIso
         ? formatCaptureTime(panelState.captureIso, { dateOnly: true })
         : (dateStr === 'default' ? 'Latest global mosaic' : dateStr);
       const dailyRes = resolveResolutionLabel(activeSpec);
+      const statusLabel = opt ? (opt.complete ? 'complete' : `in progress (~${opt.coveragePct}%)`) : '';
       metaEl.textContent = [
-        `Mosaic date: ${resolvedDate}`,
+        dateStr === 'default' ? `Mosaic date: ${resolvedDate}` : `Mosaic date: ${resolvedDate} UTC`,
+        statusLabel,
         panelState.previewScope === 'nadir' ? 'Sub-satellite region' : 'Global view',
         dailyRes,
       ].filter(Boolean).join(' · ');
@@ -1728,17 +1755,18 @@ export function initImagery({
 
       if (spec.supportsDateToggle) {
         const effMode = effectiveDateMode(spec, panelState.dateMode);
-        for (const m of ['today', 'yesterday']) {
+        for (const opt of gibsDailyDateOptions(Date.now()).options) {
           const b = document.createElement('button');
           b.type = 'button';
-          b.className = `im-pill${effMode === m ? ' active' : ''}`;
-          b.textContent = m === 'today' ? 'Today' : 'Yesterday';
+          b.className = `im-pill${effMode === opt.mode ? ' active' : ''}`;
+          b.textContent = opt.label;
+          b.title = opt.title;
           b.addEventListener('click', () => {
-            panelState.dateMode = m;
+            panelState.dateMode = opt.mode;
             panelState.captureIso = null;
             renderPanel();
             if (isSpecGlobed(spec)) {
-              applyGlobeOverlay(spec, { dateMode: m, fly: false });
+              applyGlobeOverlay(spec, { dateMode: opt.mode, fly: false });
             }
           });
           controls.appendChild(b);
@@ -1758,8 +1786,15 @@ export function initImagery({
       }
       box.appendChild(controls);
 
-      const dStr = currentDateStr(spec, panelState.dateMode);
-      pill.textContent = dStr === 'default' ? 'Latest' : dStr;
+      const activeDateOpt = currentDateOption(spec, panelState.dateMode);
+      if (activeDateOpt) {
+        pill.textContent = activeDateOpt.complete
+          ? activeDateOpt.dateStr
+          : `${activeDateOpt.dateStr} · ~${activeDateOpt.coveragePct}%`;
+      } else {
+        const dStr = currentDateStr(spec, panelState.dateMode);
+        pill.textContent = dStr === 'default' ? 'Latest' : dStr;
+      }
     }
 
     // Mode-specific preview & actions
@@ -1993,9 +2028,12 @@ export function initImagery({
       const resSuffix = panelRes ? ` · ${panelRes}` : '';
 
       if (spec.kind === 'gibs-daily' && !spec.useDefaultDate) {
-        const dStr = currentDateStr(spec, panelState.dateMode);
+        const opt = currentDateOption(spec, panelState.dateMode);
+        const dStr = opt?.dateStr || currentDateStr(spec, panelState.dateMode);
         panelState.captureIso = `${dStr}T00:00:00Z`;
-        captureMeta.textContent = `Mosaic date: ${dStr} · daily global composite${resSuffix}`;
+        captureMeta.textContent = opt && !opt.complete
+          ? `Mosaic date: ${dStr} UTC · in progress (~${opt.coveragePct}%, finishes ~04:00 UTC)${resSuffix}`
+          : `Mosaic date: ${dStr} UTC · complete global mosaic${resSuffix}`;
       } else {
         if (panelState.captureIso) {
           if (spec.kind === 'gibs-daily') {

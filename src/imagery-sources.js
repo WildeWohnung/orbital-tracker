@@ -4,6 +4,7 @@
 // Zero DOM or Cesium dependencies so it can be unit-tested directly in Vitest.
 
 const DAY_MS = 86_400_000;
+const GIBS_LAG_HOURS = 4;
 
 /**
  * Format a timestamp as UTC 'YYYY-MM-DD' with an optional day offset.
@@ -17,12 +18,79 @@ export function utcDateString(nowMs = Date.now(), offsetDays = 0) {
 }
 
 /**
- * Pick the safest default daily GIBS date: before 14:00 UTC most of the globe
- * has not yet been mosaicked for today, so yesterday's complete mosaic is used.
+ * Compute daily NASA GIBS mosaic date selector options reflecting UTC-day assembly
+ * plus ~4 h GIBS ingestion lag:
+ * - Before 04:00 UTC (05:00 CET / 06:00 CEST): today's UTC mosaic is empty and omitted;
+ *   yesterday UTC is still finishing (~85–95%) and 2 days ago UTC is the latest Full mosaic.
+ * - From 04:00 UTC onward: today UTC is in progress and yesterday UTC is Full (100%).
+ */
+export function gibsDailyDateOptions(nowMs = Date.now()) {
+  const d = new Date(nowMs);
+  const utcH = d.getUTCHours() + d.getUTCMinutes() / 60;
+  if (utcH < GIBS_LAG_HOURS) {
+    const coveragePct = Math.min(95, Math.max(85, Math.round(((24 + utcH - GIBS_LAG_HOURS) / 24) * 100)));
+    const yDate = utcDateString(nowMs, -1);
+    const prevDate = utcDateString(nowMs, -2);
+    return {
+      defaultMode: 'complete',
+      options: [
+        {
+          mode: 'partial',
+          offsetDays: -1,
+          dateStr: yDate,
+          coveragePct,
+          label: `Yesterday · ~${coveragePct}%`,
+          title: `${yDate} UTC · still completing (~${coveragePct}%, full around 04:00 UTC). Today’s UTC mosaic begins after ~04:00 UTC.`,
+          complete: false,
+        },
+        {
+          mode: 'complete',
+          offsetDays: -2,
+          dateStr: prevDate,
+          coveragePct: 100,
+          label: '2 days ago · Full',
+          title: `${prevDate} UTC · latest complete global mosaic`,
+          complete: true,
+        },
+      ],
+    };
+  }
+
+  const coveragePct = Math.min(85, Math.max(5, Math.round(((utcH - GIBS_LAG_HOURS) / 24) * 100)));
+  const todayDate = utcDateString(nowMs, 0);
+  const yDate = utcDateString(nowMs, -1);
+  return {
+    defaultMode: 'complete',
+    options: [
+      {
+        mode: 'partial',
+        offsetDays: 0,
+        dateStr: todayDate,
+        coveragePct,
+        label: `Today UTC · ~${coveragePct}%`,
+        title: `${todayDate} UTC · in progress (~${coveragePct}%, completes after end of UTC day + ~4 h processing lag)`,
+        complete: false,
+      },
+      {
+        mode: 'complete',
+        offsetDays: -1,
+        dateStr: yDate,
+        coveragePct: 100,
+        label: 'Yesterday · Full',
+        title: `${yDate} UTC · latest complete global mosaic`,
+        complete: true,
+      },
+    ],
+  };
+}
+
+/**
+ * Pick the safest default daily GIBS date: always the latest complete UTC mosaic
+ * (2 days ago before 04:00 UTC; yesterday from 04:00 UTC onward).
  */
 export function defaultGibsDate(nowMs = Date.now()) {
-  const d = new Date(nowMs);
-  return d.getUTCHours() < 14 ? utcDateString(nowMs, -1) : utcDateString(nowMs, 0);
+  const { options } = gibsDailyDateOptions(nowMs);
+  return options.find((o) => o.complete)?.dateStr || utcDateString(nowMs, -1);
 }
 
 /**
