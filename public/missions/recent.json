@@ -1,6 +1,15 @@
 {
- "updated": "2026-12-07",
+ "updated": "2026-12-11",
  "previous": [
+  {
+   "name": "Long March 4B | Yaogan 56-22 to 27",
+   "date": "2026-12-09T23:27:00Z",
+   "agency": "China Aerospace Science and Technology Corporation",
+   "status": "Success",
+   "desc": "6 Chinese military “remote sensing” satellite of unknown purposes.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/long_march_4b_l_image_20251209044050.jpeg",
+   "pad": "Jiuquan Satellite Launch Center, People's Republic of China"
+  },
   {
    "name": "Falcon 9 Block 5 | OneWeb 21",
    "date": "2026-12-07T15:50:00Z",
@@ -30,7 +39,7 @@
   },
   {
    "name": "Soyuz 2.1b | 16 x Rassvet-3",
-   "date": "2026-12-03T03:30:00Z",
+   "date": "2026-12-03T03:22:00Z",
    "agency": "Russian Federal Space Agency (ROSCOSMOS)",
    "status": "Success",
    "desc": "Note: Payload identities uncertain. Batch of 16 Rassvet-3 Low Earth Orbit communication satellites for the Russian Byuro-1440 (Bureau 1440) constellation for broadband high-speed internet access in Russia.",
@@ -63,45 +72,9 @@
    "desc": "A classified mission for the United States Space Force, with a batch of Starshield satellites for the SDN Backbone program. The Space Data Network Backbone (SDN Backbone) is a proliferated LEO satellite constellation which functions as an integrated communicat",
    "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20260816171423.jpg",
    "pad": "Vandenberg SFB, CA, USA"
-  },
-  {
-   "name": "Falcon 9 Block 5 | Cygnus CRS-2 NG-25 (S.S. James “Jim” A. Lovell)",
-   "date": "2026-11-29T15:47:23Z",
-   "agency": "SpaceX",
-   "status": "Success",
-   "desc": "This is the 25th flight of the Orbital ATK's uncrewed resupply spacecraft Cygnus and its 24th flight to the International Space Station under the Commercial Resupply Services contract with NASA.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_image_20230807133459.jpeg",
-   "pad": "Cape Canaveral SFS, FL, USA"
   }
  ],
  "upcoming": [
-  {
-   "name": "Falcon 9 Block 5 | OneWeb 21",
-   "date": "2026-12-07T15:50:00Z",
-   "agency": "SpaceX",
-   "status": "Success",
-   "desc": "A batch of 32 satellites for the OneWeb satellite constellation, which is intended to provide global Internet broadband service for individual consumers. The constellation is planned to have around 648 microsatellites (of which 60 are spares), around 150 kg ea",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20241020164113.jpeg",
-   "pad": "Vandenberg SFB, CA, USA"
-  },
-  {
-   "name": "Long March 4B | Unknown Payload",
-   "date": "2026-12-09T23:25:00Z",
-   "agency": "China Aerospace Science and Technology Corporation",
-   "status": "Go",
-   "desc": "Details TBD.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/long_march_4b_l_image_20251209044050.jpeg",
-   "pad": "Jiuquan Satellite Launch Center, People's Republic of China"
-  },
-  {
-   "name": "Falcon 9 Block 5 | NROL-53",
-   "date": "2026-12-10T14:01:00Z",
-   "agency": "SpaceX",
-   "status": "Go",
-   "desc": "Classified payload for the National Reconnaissance Office. It is suspected to be a next-generation radar imaging satellite based on the launch azimuth that shows it being launched to a retrograde orbit.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_image_20230807133459.jpeg",
-   "pad": "Vandenberg SFB, CA, USA"
-  },
   {
    "name": "Long March 4B | Unknown Payload",
    "date": "2026-12-11T03:10:00Z",
@@ -112,17 +85,35 @@
    "pad": "Taiyuan Satellite Launch Center, People's Republic of China"
   },
   {
-   "name": "Electron | BlackSky Gen-3 6",
+   "name": "Angara 1.2 | Kosmos (Unknown Payload)",
    "date": "2026-12-11T06:00:00Z",
+   "agency": "Russian Space Forces",
+   "status": "Go",
+   "desc": "Classified satellite(s) for the Russian military.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/angara25201.2_image_20190224012254.jpeg",
+   "pad": "Plesetsk Cosmodrome, Russian Federation"
+  },
+  {
+   "name": "Falcon 9 Block 5 | NROL-53",
+   "date": "2026-12-11T14:00:00Z",
+   "agency": "SpaceX",
+   "status": "Go",
+   "desc": "Classified payload for the National Reconnaissance Office. It is suspected to be a next-generation radar imaging satellite based on the launch azimuth that shows it being launched to a retrograde orbit.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_image_20230807133459.jpeg",
+   "pad": "Vandenberg SFB, CA, USA"
+  },
+  {
+   "name": "Electron | BlackSky Gen-3 6",
+   "date": "2026-12-12T12:45:00Z",
    "agency": "Rocket Lab",
-   "status": "TBC",
+   "status": "Go",
    "desc": "Note: Payload and customer identities are uncertain. 6th of the BlackSky Gen-3 high resolution Earth-imaging satellites.",
    "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg",
    "pad": "Rocket Lab Launch Complex 1, Mahia Peninsula, New Zealand"
   },
   {
    "name": "Falcon 9 Block 5 | USSF-321",
-   "date": "2026-12-13T00:20:00Z",
+   "date": "2026-12-14T00:11:00Z",
    "agency": "SpaceX",
    "status": "Go",
    "desc": "A classified mission for the United States Space Force, possibly with a batch of Starshield satellites for the SB-AMTI program. The Space Based Airborne Target Indicator Program (SB-AMTI) aims to enhance the Space Force’s capabilities to the Joint Force throug",
@@ -139,13 +130,22 @@
    "pad": "Wenchang Space Launch Site, People's Republic of China"
   },
   {
-   "name": "Falcon 9 Block 5 | USSF-xxx (\"R-8\")",
-   "date": "2026-12-16T02:35:00Z",
-   "agency": "SpaceX",
-   "status": "TBC",
-   "desc": "Note: USSF official designation is TBD. A classified mission for the United States Space Force, with a batch of Starshield satellites for the SDN Backbone program. The Space Data Network Backbone (SDN Backbone) is a proliferated LEO satellite constellation whi",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20260816171423.jpg",
-   "pad": "Vandenberg SFB, CA, USA"
+   "name": "HASTE | Blizzard",
+   "date": "2026-12-14T17:30:00Z",
+   "agency": "Rocket Lab",
+   "status": "Go",
+   "desc": "Sub-orbital launch under Rocket Lab’s Hypersonic Accelerator Suborbital Test Electron (HASTE) program, details TBD.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg",
+   "pad": "Wallops Flight Facility, Virginia, USA"
+  },
+  {
+   "name": "Kinetica 1 | Unknown Payload",
+   "date": "2026-12-15T03:15:00Z",
+   "agency": "CAS Space",
+   "status": "Go",
+   "desc": "Details TBD.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/zhongke-1a_image_20220912002218.png",
+   "pad": "Haiyang Oriental Spaceport"
   }
  ]
 }
