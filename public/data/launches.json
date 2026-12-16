@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-16T08:41:54.827Z",
+  "updatedAt": "2026-12-16T21:13:33.153Z",
   "launches": [
     {
       "id": "987c220c-0e1f-41ed-95b4-5980efa8e907",
@@ -8,7 +8,7 @@
       "rocket": "Kinetica 1",
       "provider": "CAS Space",
       "mission": "2 satellites",
-      "missionDesc": "2 satellites launched on ride-share to 530 km, 55° LEO: * Taijing-6 * China Mobile 03",
+      "missionDesc": "2 satellites launched on ride-share to 530 km, 55° LEO: * Taijing-6 SAR Earth observation satellite * China Mobile 03 prototype LEO communications satellite",
       "orbitAbbrev": "LEO",
       "orbitName": "Low Earth Orbit",
       "targetInclination": 43,
@@ -38,15 +38,20 @@
       "orbitAbbrev": "Sub",
       "orbitName": "Suborbital",
       "targetInclination": 43,
-      "status": "Go",
-      "statusName": "Go for Launch",
-      "net": "2026-12-16T17:30:00Z",
-      "netPrecision": "HR",
-      "netPrecisionName": "Hour",
+      "status": "In Flight",
+      "statusName": "Launch in Flight",
+      "net": "2026-12-16T20:40:00Z",
+      "netPrecision": "MIN",
+      "netPrecisionName": "Minute",
       "windowStart": "2026-12-16T17:30:00Z",
       "windowEnd": "2026-12-16T23:15:00Z",
       "webcastLive": false,
-      "livestreams": [],
+      "livestreams": [
+        {
+          "url": "https://www.youtube.com/watch?v=DjVaK7Lg6vU",
+          "title": "HASTE Blizzard Launch Live!"
+        }
+      ],
       "padName": "Rocket Lab Launch Complex 2 (Launch Area 0 C)",
       "padLat": 37.833262,
       "padLon": -75.488235,
@@ -66,9 +71,9 @@
       "targetInclination": 43,
       "status": "Go",
       "statusName": "Go for Launch",
-      "net": "2026-12-17T02:21:00Z",
-      "netPrecision": "MIN",
-      "netPrecisionName": "Minute",
+      "net": "2026-12-17T04:16:56Z",
+      "netPrecision": "SEC",
+      "netPrecisionName": "Second",
       "windowStart": "2026-12-17T02:21:00Z",
       "windowEnd": "2026-12-17T06:21:00Z",
       "webcastLive": false,
@@ -76,6 +81,10 @@
         {
           "url": "https://www.youtube.com/watch?v=-ViTRYm3coQ",
           "title": "GO! - SpaceX - Falcon 9 - USSF-491 - SLC-4E - Vandenberg SFB, CA - Space Affairs"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=ardNhXWfoiM",
+          "title": "SpaceX Falcon 9 rocket launches from California on secretive mission for U.S. Sp"
         },
         {
           "url": "https://x.com/i/broadcasts/2lgXAnpmAebLqr",
