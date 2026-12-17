@@ -33,6 +33,11 @@ async function ensureAuxiliaryFiles() {
   if (!hasLaunches) {
     await writeFile(launchesPath, `${JSON.stringify({ v: 1, updatedAt: null, launches: [] }, null, 2)}\n`);
   }
+  const swPath = join(OUT, 'space-weather.json');
+  const hasSw = await readFile(swPath, 'utf8').then(() => true).catch(() => false);
+  if (!hasSw) {
+    await writeFile(swPath, `${JSON.stringify({ v: 1, fetchedAt: null, summary: null, glotec: null, ovation: null, drap: null })}\n`);
+  }
 }
 
 await ensureAuxiliaryFiles();

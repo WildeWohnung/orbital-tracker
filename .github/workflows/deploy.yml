@@ -41,7 +41,7 @@ jobs:
       - name: Sanity check built bundle and data files
         run: |
           grep -q "/${{ github.event.repository.name }}/assets/" dist/index.html
-          for f in meta.json ground-stations.json launches.json launch-sites.json payloads.json; do
+          for f in meta.json ground-stations.json launches.json launch-sites.json payloads.json space-weather.json; do
             test -s "dist/data/$f" || { echo "Missing or empty dist/data/$f"; exit 1; }
           done
           ls -la dist/data/ && cat dist/data/meta.json
@@ -140,7 +140,7 @@ jobs:
         run: |
           grep -q '"/assets/' dist/index.html
           test -s dist/_headers
-          for f in meta.json ground-stations.json launches.json launch-sites.json payloads.json; do
+          for f in meta.json ground-stations.json launches.json launch-sites.json payloads.json space-weather.json; do
             test -s "dist/data/$f" || { echo "Missing or empty dist/data/$f"; exit 1; }
           done
 

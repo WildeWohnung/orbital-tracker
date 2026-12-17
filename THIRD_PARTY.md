@@ -29,7 +29,9 @@ personal, non-commercial use only**.
 | [GCAT](https://planet4589.org/space/gcat/) (J. McDowell) & [Wikidata](https://www.wikidata.org/) / [Wikimedia Commons](https://commons.wikimedia.org/) | spacecraft purpose, status, descriptions, photos (`tools/fetch-about.mjs`) | GCAT CC BY; Wikidata CC0; per-image Commons licence |
 | [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) | all fetched orbital elements (via `tools/fetch-*-elements.mjs`) | public domain, credit NASA/JPL |
 | [Esri ArcGIS](https://services.arcgisonline.com/) | Earth basemaps (World Imagery, Street Map, Light/Dark Canvas, Topographic, Boundaries & Places) | Esri terms of use, attributed on-screen |
-| [NASA GIBS](https://gibs.earthdata.nasa.gov/) | daily LEO satellite mosaics (Terra/Aqua MODIS, Suomi NPP/NOAA-20/21 VIIRS) & Himawari WMTS/WMS | NASA Earthdata media guidelines |
+| [NASA GIBS](https://gibs.earthdata.nasa.gov/) | daily LEO satellite mosaics (Terra/Aqua MODIS, Suomi NPP/NOAA-20/21 VIIRS), Himawari, Cloud Top Height, Water Vapor & Aerosols WMTS/WMS | NASA Earthdata media guidelines |
+| [NOAA SWPC](https://www.swpc.noaa.gov/) | live GloTEC 2D TEC ionosphere, OVATION Prime aurora forecast, D-RAP HF absorption, Kp, F10.7 & solar wind (`public/data/space-weather.json` 6h fallback) | public domain (U.S. Government) |
+| [NOAA NCEI / BGS](https://www.ncei.noaa.gov/products/world-magnetic-model) | World Magnetic Model 2025 (`WMM2025`, `src/wmm2025-coeffs.js`) | public domain (U.S. Government / BGS) |
 | [NOAA NESDIS STAR](https://www.star.nesdis.noaa.gov/) & [SSEC RealEarth](https://realearth.ssec.wisc.edu/) | GOES-East / GOES-West GeoColor & real-time weather imagery | NOAA / UW-Madison SSEC public data |
 | [EUMETSAT View WMS](https://view.eumetsat.int/) | Meteosat MTG / MSG / IODC imagery | EUMETSAT data policy |
 | [Microsoft Planetary Computer](https://planetarycomputer.microsoft.com/), [Element84 EarthSearch](https://earth-search.aws.element84.com/) & [Copernicus Data Space STAC](https://stac.dataspace.copernicus.eu/) | Sentinel-1/2/3 & Landsat 8/9 STAC searches, scene footprints & WebP mosaics | Copernicus / USGS open data; platform terms |

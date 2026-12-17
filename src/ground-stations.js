@@ -21,6 +21,7 @@ const MAX_LINK_LINES = 40;
 export function initGroundStations({
   viewer, getCatalog, getLastBuf, getGen,
   selectByIndex, flyToSat, setRate, setLegendOpen, holdAutoFollow, camera, openPanel,
+  atmosphere,
 }) {
   const $ = (id) => document.getElementById(id);
 
@@ -82,6 +83,7 @@ export function initGroundStations({
     gsPasses = null;
     clearHorizon();
     hideAllLinks();
+    atmosphere?.clearGnssBudget?.($('gs-gnss-box'));
     lastListSig = '';
     document.querySelectorAll('#gs-list .sub-item-btn.active').forEach((b) => b.classList.remove('active'));
   }
@@ -335,6 +337,11 @@ export function initGroundStations({
     drawPins();
     drawHorizonForStation(st);
     renderContacts();
+    atmosphere?.renderGnssBudgetInto?.($('gs-gnss-box'), {
+      latDeg: st.lat,
+      lonDeg: st.lon,
+      altM: st.altM || 0,
+    });
     startStationPasses(st);
     renderStationList();
 
