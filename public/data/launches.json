@@ -1,33 +1,7 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-16T21:13:33.153Z",
+  "updatedAt": "2026-12-17T06:06:47.967Z",
   "launches": [
-    {
-      "id": "987c220c-0e1f-41ed-95b4-5980efa8e907",
-      "name": "Kinetica 1 | 2 satellites",
-      "rocket": "Kinetica 1",
-      "provider": "CAS Space",
-      "mission": "2 satellites",
-      "missionDesc": "2 satellites launched on ride-share to 530 km, 55° LEO: * Taijing-6 SAR Earth observation satellite * China Mobile 03 prototype LEO communications satellite",
-      "orbitAbbrev": "LEO",
-      "orbitName": "Low Earth Orbit",
-      "targetInclination": 43,
-      "status": "Success",
-      "statusName": "Launch Successful",
-      "net": "2026-12-16T03:21:00Z",
-      "netPrecision": "MIN",
-      "netPrecisionName": "Minute",
-      "windowStart": "2026-12-16T03:11:00Z",
-      "windowEnd": "2026-12-16T04:26:00Z",
-      "webcastLive": false,
-      "livestreams": [],
-      "padName": "Yellow Sea (launch location 6)",
-      "padLat": 35.15,
-      "padLon": 120.766667,
-      "locationName": "Haiyang Oriental Spaceport",
-      "siteId": null,
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/zhongke-1a_image_20220912002218.png"
-    },
     {
       "id": "04522dea-1450-48f5-bc9d-2d7f1e637f9b",
       "name": "HASTE | Blizzard",
@@ -40,7 +14,7 @@
       "targetInclination": 43,
       "status": "In Flight",
       "statusName": "Launch in Flight",
-      "net": "2026-12-16T20:40:00Z",
+      "net": "2026-12-16T20:39:00Z",
       "netPrecision": "MIN",
       "netPrecisionName": "Minute",
       "windowStart": "2026-12-16T17:30:00Z",
@@ -71,12 +45,12 @@
       "targetInclination": 43,
       "status": "Go",
       "statusName": "Go for Launch",
-      "net": "2026-12-17T04:16:56Z",
+      "net": "2026-12-17T06:19:16Z",
       "netPrecision": "SEC",
       "netPrecisionName": "Second",
       "windowStart": "2026-12-17T02:21:00Z",
       "windowEnd": "2026-12-17T06:21:00Z",
-      "webcastLive": false,
+      "webcastLive": true,
       "livestreams": [
         {
           "url": "https://www.youtube.com/watch?v=-ViTRYm3coQ",
@@ -187,6 +161,10 @@
           "title": "GO! - SpaceX - Falcon 9 - Amazon LEO (LF-04) - SLC-40 - Cape Canaveral SFS - Spa"
         },
         {
+          "url": "https://www.youtube.com/watch?v=y1ltvm3biZM",
+          "title": "SpaceX Launches Falcon 9 with Amazon LEO (LF-04)"
+        },
+        {
           "url": "https://x.com/i/broadcasts/2LPQLRpKyvnjvj",
           "title": "LF-04 Mission"
         }
@@ -251,7 +229,16 @@
       "windowStart": "2026-12-20T21:00:00Z",
       "windowEnd": "2026-12-20T22:15:00Z",
       "webcastLive": false,
-      "livestreams": [],
+      "livestreams": [
+        {
+          "url": "https://www.youtube.com/watch?v=xf5Wf5uXIdI",
+          "title": "GO! - SpaceX - Starship - Flight 16 - Starlink 31-3 - Pad 2 - Starbase, TX - Spa"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=HP8cnsgYsn8",
+          "title": "SPACEX LAUNCHES STARSHIP FLIGHT 16 - Launch & Booster Catch Attempt"
+        }
+      ],
       "padName": "Orbital Launch Pad 2",
       "padLat": 25.99677,
       "padLon": -97.15799,
@@ -1099,6 +1086,32 @@
       "locationName": "Satish Dhawan Space Centre, India",
       "siteId": "sriharikota",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/sslv_image_20220912001724.jpeg"
+    },
+    {
+      "id": "edede59d-b2c5-4596-8f5a-78230d7aca4b",
+      "name": "Starship | Starlink Group 30-1 (Starship Flight 17)",
+      "rocket": "Starship V3",
+      "provider": "SpaceX",
+      "mission": "Starlink Group 30-1 (Starship Flight 17)",
+      "missionDesc": "17th test flight of the two-stage Starship launch vehicle and 6th flight of Starship V3. 4th Starship flight to deploy Starlink satellites (Starlink Group 30-1) into Low Earth Orbit. Currently planned to be the first ever Starship launch from Cape Canaveral, Florida.",
+      "orbitAbbrev": "LEO",
+      "orbitName": "Low Earth Orbit",
+      "targetInclination": 43,
+      "status": "TBD",
+      "statusName": "To Be Determined",
+      "net": "2027-01-31T00:00:00Z",
+      "netPrecision": "M",
+      "netPrecisionName": "Month",
+      "windowStart": "2027-01-31T00:00:00Z",
+      "windowEnd": "2027-01-31T00:00:00Z",
+      "webcastLive": false,
+      "livestreams": [],
+      "padName": "Launch Complex 39A Starship Pad",
+      "padLat": 28.60822681,
+      "padLon": -80.60428186,
+      "locationName": "Kennedy Space Center, FL, USA",
+      "siteId": "ksc",
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/starship_42_dur_image_20261118092530.jpeg"
     }
   ]
 }
