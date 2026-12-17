@@ -1,6 +1,33 @@
 {
- "updated": "2026-12-15",
+ "updated": "2026-12-17",
  "previous": [
+  {
+   "name": "Falcon 9 Block 5 | USSF-491",
+   "date": "2026-12-17T06:19:16Z",
+   "agency": "SpaceX",
+   "status": "Success",
+   "desc": "A classified mission for the United States Space Force, with a batch of Starshield satellites for the SDN Backbone program. The Space Data Network Backbone (SDN Backbone) is a proliferated LEO satellite constellation which functions as an integrated communicat",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20260816171423.jpg",
+   "pad": "Vandenberg SFB, CA, USA"
+  },
+  {
+   "name": "HASTE | Blizzard",
+   "date": "2026-12-16T20:39:00Z",
+   "agency": "Rocket Lab",
+   "status": "In Flight",
+   "desc": "Sub-orbital launch under Rocket Lab’s Hypersonic Accelerator Suborbital Test Electron (HASTE) program, details TBD.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg",
+   "pad": "Wallops Flight Facility, Virginia, USA"
+  },
+  {
+   "name": "Kinetica 1 | 2 satellites",
+   "date": "2026-12-16T03:21:00Z",
+   "agency": "CAS Space",
+   "status": "Success",
+   "desc": "2 satellites launched on ride-share to 530 km, 55° LEO: * Taijing-6 SAR Earth observation satellite * China Mobile 03 prototype LEO communications satellite",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/zhongke-1a_image_20220912002218.png",
+   "pad": "Haiyang Oriental Spaceport"
+  },
   {
    "name": "Electron | Insight In Shining Armor (BlackSky Gen-3 6)",
    "date": "2026-12-14T12:34:00Z",
@@ -45,77 +72,23 @@
    "desc": "Classified satellite(s) for the Russian military.",
    "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/angara_1.2_-_ko_image_20261211062959.jpg",
    "pad": "Plesetsk Cosmodrome, Russian Federation"
-  },
-  {
-   "name": "Long March 4B | Gaofen 7-02",
-   "date": "2026-12-11T03:11:00Z",
-   "agency": "China Aerospace Science and Technology Corporation",
-   "status": "Success",
-   "desc": "Gaofen 7-02 is an optical satellite for mapping purposes for the National Administration of Surveying, Mapping, and Geoinformation of China (NASMG). It is similar to the earlier Gaofen 7.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/long_march_4b_l_image_20251209044050.jpeg",
-   "pad": "Taiyuan Satellite Launch Center, People's Republic of China"
-  },
-  {
-   "name": "Long March 4B | Yaogan 56-22 to 27",
-   "date": "2026-12-09T23:27:00Z",
-   "agency": "China Aerospace Science and Technology Corporation",
-   "status": "Success",
-   "desc": "6 Chinese military “remote sensing” satellite of unknown purposes.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/long_march_4b_l_image_20251209044050.jpeg",
-   "pad": "Jiuquan Satellite Launch Center, People's Republic of China"
-  },
-  {
-   "name": "Falcon 9 Block 5 | OneWeb 21",
-   "date": "2026-12-07T15:50:00Z",
-   "agency": "SpaceX",
-   "status": "Success",
-   "desc": "A batch of 32 satellites for the OneWeb satellite constellation, which is intended to provide global Internet broadband service for individual consumers. The constellation is planned to have around 648 microsatellites (of which 60 are spares), around 150 kg ea",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20241020164113.jpeg",
-   "pad": "Vandenberg SFB, CA, USA"
   }
  ],
  "upcoming": [
   {
-   "name": "Long March 12 | SatNet LEO Group 31",
-   "date": "2026-12-14T07:25:00Z",
-   "agency": "China Aerospace Science and Technology Corporation",
-   "status": "Success",
-   "desc": "A batch of 9 Low Earth Orbit communication satellites for the Chinese state owned SatNet constellation operated by the China Satellite Network Group. The constellation will eventually consists of 13000 satellites.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/cz-12_on_its_la_image_20241128132937.jpg",
-   "pad": "Wenchang Space Launch Site, People's Republic of China"
-  },
-  {
-   "name": "Electron | Insight In Shining Armor (BlackSky Gen-3 6)",
-   "date": "2026-12-14T12:34:00Z",
-   "agency": "Rocket Lab",
-   "status": "Success",
-   "desc": "Note: Payload and customer identities were not publicly announced. 6th of the BlackSky Gen-3 high resolution Earth-imaging satellites.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg",
-   "pad": "Rocket Lab Launch Complex 1, Mahia Peninsula, New Zealand"
-  },
-  {
-   "name": "Kinetica 1 | Unknown Payload",
-   "date": "2026-12-16T03:15:00Z",
-   "agency": "CAS Space",
-   "status": "Go",
-   "desc": "Details TBD.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/zhongke-1a_image_20220912002218.png",
-   "pad": "Haiyang Oriental Spaceport"
-  },
-  {
    "name": "HASTE | Blizzard",
-   "date": "2026-12-16T17:30:00Z",
+   "date": "2026-12-16T20:39:00Z",
    "agency": "Rocket Lab",
-   "status": "Go",
+   "status": "In Flight",
    "desc": "Sub-orbital launch under Rocket Lab’s Hypersonic Accelerator Suborbital Test Electron (HASTE) program, details TBD.",
    "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg",
    "pad": "Wallops Flight Facility, Virginia, USA"
   },
   {
    "name": "Falcon 9 Block 5 | USSF-491",
-   "date": "2026-12-17T02:21:00Z",
+   "date": "2026-12-17T06:19:16Z",
    "agency": "SpaceX",
-   "status": "Go",
+   "status": "Success",
    "desc": "A classified mission for the United States Space Force, with a batch of Starshield satellites for the SDN Backbone program. The Space Data Network Backbone (SDN Backbone) is a proliferated LEO satellite constellation which functions as an integrated communicat",
    "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20260816171423.jpg",
    "pad": "Vandenberg SFB, CA, USA"
@@ -146,6 +119,33 @@
    "desc": "Amazon Leo, formerly known as Project Kuiper, is a mega constellation of satellites in Low Earth Orbit designed to offer broadband internet access managed by Kuiper Systems LLC, a subsidiary of Amazon. This constellation is planned to be composed of 3,276 sate",
    "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_image_20230807133459.jpeg",
    "pad": "Cape Canaveral SFS, FL, USA"
+  },
+  {
+   "name": "Falcon 9 Block 5 | Starlink Group 15-21",
+   "date": "2026-12-19T16:35:00Z",
+   "agency": "SpaceX",
+   "status": "Go",
+   "desc": "A batch of 27 satellites for the Starlink mega-constellation - SpaceX's project for space-based Internet communication system.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon2520925_image_20221009234147.png",
+   "pad": "Vandenberg SFB, CA, USA"
+  },
+  {
+   "name": "Starship | Starlink Group 31-3 (Starship Flight 16)",
+   "date": "2026-12-20T21:00:00Z",
+   "agency": "SpaceX",
+   "status": "Go",
+   "desc": "16th test flight of the two-stage Starship launch vehicle and 5th flight of Starship V3. 3rd Starship flight to deploy Starlink satellites (Starlink Group 31-3) into Low Earth Orbit. Both the booster and the ship are planned to be returned to their launch site",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/starship_42_dur_image_20261118092530.jpeg",
+   "pad": "SpaceX Starbase, TX, USA"
+  },
+  {
+   "name": "Long March 8A | SatNet LEO Group TBD?",
+   "date": "2026-12-20T23:00:00Z",
+   "agency": "China Aerospace Science and Technology Corporation",
+   "status": "TBC",
+   "desc": "A batch of 9 Low Earth Orbit communication satellites for the Chinese state owned SatNet constellation operated by the China Satellite Network Group. The constellation will eventually consists of 13000 satellites.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/cz-8a_launch_2_image_20251206093107.jpeg",
+   "pad": "Wenchang Space Launch Site, People's Republic of China"
   }
  ]
 }
