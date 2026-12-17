@@ -38,6 +38,7 @@ import { initPayload } from './payload.js';
 import { initImagery } from './imagery.js';
 import { initMapScale } from './map-scale.js';
 import { createInitialEarthLayer, initEarthModel } from './earth-model.js';
+import { initAtmosphere } from './atmosphere.js';
 import { esc } from './esc.js';
 import { initAnalytics, track, trackedEvents } from './analytics.js';
 import { initClip, clipMode } from './clip.js';
@@ -179,6 +180,7 @@ const worker = guardWorker({
       conj.render(msg.pairs ?? []);
       groundStation.renderSky();
       gsNetwork.onPositionsTick();
+      atmosphere.onPositionsTick();
     }
   },
 });
@@ -606,6 +608,7 @@ function clearSelection() {
   if (!selected) return;
   payload.clear();
   imagery.clearPanel();
+  atmosphere.clearSelectedSatReadout();
   conj.cancelScreening();
   conj.resetScreenUi();
   swarm.setSuppressed(-1);
@@ -715,6 +718,7 @@ viewer.clock.onTick.addEventListener((clock) => {
   $('info-alt').textContent = `${(geo.height).toFixed(0)} km`;
   const v = pv.velocity;
   $('info-speed').textContent = `${Math.hypot(v.x, v.y, v.z).toFixed(2)} km/s`;
+  atmosphere.updateSelectedSatReadout(catalog[selected.index], geo, date);
 });
 
 // ---------------------------------------------------------------- picking ----
@@ -1271,6 +1275,16 @@ const conj = initConjunctions({
 // live in src/station.js.  main feeds it each propagator tick via renderSky(),
 // routes globe clicks through handleGlobeClick(), and calls onCatalogSwap() /
 // onElementsRefresh() from its catalog lifecycle.
+const atmosphere = initAtmosphere({
+  viewer,
+  getCatalog: () => catalog,
+  getLastBuf: () => lastBuf,
+  getSelected: () => selected,
+  isEarthActive: () => !document.hidden
+    && !document.body.classList.contains('system-mode')
+    && !document.body.classList.contains('moon-mode'),
+});
+
 const groundStation = initStation({
   viewer, stationPoints, stationLabels,
   getCatalog: () => catalog,
@@ -1280,6 +1294,7 @@ const groundStation = initStation({
   catVisible, catOf,
   selectByIndex, flyToSat, setRate, setLegendOpen, toast, holdAutoFollow,
   camera: cam,
+  atmosphere,
 });
 
 // --------------------------------------------- right-hand detail panels ----
@@ -1329,6 +1344,7 @@ const gsNetwork = initGroundStations({
   holdAutoFollow,
   camera: cam,
   openPanel,
+  atmosphere,
 });
 
 const launches = initLaunches({
@@ -1649,6 +1665,7 @@ window.__orbital = {
   payload,                                                  // debug: payload specs & 3D FOV/swath
   imagery,                                                  // debug: live & recent satellite imagery
   earthModel,                                               // debug: Earth basemap & lighting switcher
+  atmosphere,                                               // debug: Atmosphere, geomagnetic & GNSS readouts
   mapScale,                                                 // debug: dynamic geodesic map scale bar
   tour,                                                     // debug: the guided tour
   starter,                                                  // debug: the first-visit card

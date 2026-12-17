@@ -16,6 +16,7 @@ const steps = [
   { label: 'satellite catalog (CelesTrak + about)', script: 'fetch-data.mjs', args: passArgs },
   { label: 'upcoming launches (Launch Library 2)', script: 'fetch-launches.mjs', args: passArgs.filter((a) => a === '--force') },
   { label: 'payload specs (WMO OSCAR + curated)', script: 'fetch-payloads.mjs', args: passArgs.filter((a) => a === '--force') },
+  { label: 'space weather & ionosphere snapshot (NOAA SWPC)', script: 'fetch-space-weather.mjs', args: [] },
 ];
 
 for (const step of steps) {

@@ -409,6 +409,42 @@
       </div>
     </details>
 
+    <details id="sec-atmosphere" class="legend-section">
+      <summary class="legend-sec-head"><span>🌐 Atmosphere &amp; Space <span class="count" id="atmo-status-badge">—</span></span><span class="sec-chevron" aria-hidden="true">▾</span></summary>
+      <div class="legend-sec-body">
+        <div id="atmo-sw-strip" class="atmo-sw-strip"></div>
+        <div id="atmo-sw-meta" class="atmo-sw-meta">Expand to fetch live NOAA SWPC conditions</div>
+        <div id="atmo-warp-note" class="atmo-warp-note" hidden>Live SWPC snapshot (not time-warped); WMM2025 &amp; GNSS PDOP follow sim clock.</div>
+        <div class="legend-divider"></div>
+        <div id="atmo-heatmap-list" class="atmo-heatmap-list" role="radiogroup" aria-label="Atmospheric or geomagnetic heatmap"></div>
+        <div id="atmo-eo-date-row" class="atmo-date-row" hidden>
+          <span class="atmo-date-lbl">Mosaic date</span>
+          <div id="atmo-eo-date-toggle" class="atmo-date-toggle" role="group" aria-label="Available complete EO mosaic dates"></div>
+        </div>
+        <div id="atmo-legend" class="atmo-legend" hidden></div>
+        <div id="atmo-active-meta" class="atmo-active-meta" hidden></div>
+        <div class="legend-divider"></div>
+        <div class="legend-title">3D vector overlays</div>
+        <div class="atmo-check-row">
+          <label class="legend-row"><input type="checkbox" id="toggle-atmo-aurora" /><span>Aurora oval (OVATION)</span></label>
+          <button type="button" class="atmo-info-btn" data-atmo-info="aurora" aria-label="About Aurora oval (OVATION)">i</button>
+        </div>
+        <div class="atmo-check-row">
+          <label class="legend-row"><input type="checkbox" id="toggle-atmo-fieldlines" /><span>3D magnetic field lines</span></label>
+          <button type="button" class="atmo-info-btn" data-atmo-info="fieldLines" aria-label="About 3D magnetic field lines">i</button>
+        </div>
+        <div class="legend-divider"></div>
+        <div class="atmo-opacity-row" title="Adjust opacity for active heatmap, EO imagery, aurora, and 3D field lines">
+          <label for="atmo-opacity">All layers opacity</label>
+          <input id="atmo-opacity" type="range" min="20" max="100" step="5" value="68" aria-label="All atmospheric layers opacity" />
+          <span id="atmo-opacity-val">68%</span>
+        </div>
+        <div class="legend-divider"></div>
+        <label class="legend-row" title="Show live WMM2025 B-field, SAA radiation alert, and thermospheric drag on selected satellites, plus GNSS iono/tropo delay &amp; PDOP on ground stations"><input type="checkbox" id="toggle-atmo-readouts" />Satellite &amp; station readouts</label>
+        <div class="atmo-readout-hint">Magnetic field, SAA &amp; drag on selected satellites · GNSS delay &amp; PDOP on ground stations</div>
+      </div>
+    </details>
+
     <details id="sec-imagery" class="legend-section">
       <summary class="legend-sec-head"><span>📷 Live Imagery <span class="count" id="imagery-count">—</span></span><span class="sec-chevron" aria-hidden="true">▾</span></summary>
       <div class="legend-sec-body">
@@ -441,6 +477,7 @@
           <canvas id="sky-canvas" role="img" aria-label="Overhead sky chart: satellites currently above your ground station, zenith at centre. The live summary is shown above; use the search box to select any satellite by name."></canvas>
           <div class="sky-foot">zenith at centre, horizon at the rim · in a dark sky, sunlit craft stay bright (shadowed ones dim); the ISS is ringed when you can spot it · tap a dot to track</div>
         </div>
+        <div id="station-gnss-box" class="gnss-box" hidden></div>
         <div id="pass-list"></div>
       </div>
     </details>
@@ -461,7 +498,7 @@
 
     <div class="legend-foot" id="status" role="status">loading catalog…</div>
     <!-- Where the data comes from — on screen, not only at the foot of the guide. -->
-    <div class="legend-foot legend-credit" id="data-credit">Data: <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a> · <a href="https://thespacedevs.com/llapi" target="_blank" rel="noopener">LL2</a> · <a href="https://earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs" target="_blank" rel="noopener">NASA GIBS</a> · <a href="https://www.nesdis.noaa.gov/" target="_blank" rel="noopener">NOAA</a> · <a href="https://view.eumetsat.int/" target="_blank" rel="noopener">EUMETSAT</a> · <a href="https://www.esri.com/" target="_blank" rel="noopener">Esri</a></div>
+    <div class="legend-foot legend-credit" id="data-credit">Data: <a href="https://celestrak.org" target="_blank" rel="noopener">CelesTrak</a> · <a href="https://thespacedevs.com/llapi" target="_blank" rel="noopener">LL2</a> · <a href="https://earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs" target="_blank" rel="noopener">NASA GIBS</a> · <a href="https://www.swpc.noaa.gov/" target="_blank" rel="noopener">NOAA SWPC</a> · <a href="https://www.nesdis.noaa.gov/" target="_blank" rel="noopener">NOAA</a> · <a href="https://view.eumetsat.int/" target="_blank" rel="noopener">EUMETSAT</a> · <a href="https://www.esri.com/" target="_blank" rel="noopener">Esri</a></div>
   </aside>
 
   <aside id="infopanel" class="detail-panel" hidden aria-label="Satellite details">
@@ -488,6 +525,7 @@
       <div><dt>Owner / operator</dt><dd id="info-owner">—</dd></div>
       <div><dt>TLE epoch age</dt><dd id="info-epoch">—</dd></div>
     </dl>
+    <div id="info-atmo" class="atmo-box" hidden></div>
     <div id="info-payload" class="payload-box" hidden></div>
     <div id="info-imagery" class="imagery-box" hidden></div>
     <button id="info-track" class="action">Follow this satellite</button>
@@ -525,6 +563,7 @@
         <button id="gs-mode-all" type="button" class="gs-mode-btn">All visible</button>
       </div>
     </div>
+    <div id="gs-gnss-box" class="gnss-box" hidden></div>
     <div class="sub-panel-head">Live contacts <span class="count" id="gs-live-count">0</span></div>
     <div id="gs-live-list" class="panel-list"></div>
     <div class="sub-panel-head">Upcoming passes (24 h) <span class="count" id="gs-pass-count">—</span></div>
@@ -576,6 +615,7 @@
     <span id="time-clock">—</span>
   </footer>
   <div id="drift-badge" role="status" hidden></div>
+  <div id="atmo-tooltip" class="atmo-tooltip" role="tooltip" hidden></div>
 
   <script type="module" src="/src/main.js"></script>
 </body>

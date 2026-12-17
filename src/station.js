@@ -29,6 +29,7 @@ export function initStation({
   getCatalog, getSelected, getLastBuf, getGen,
   catVisible, catOf,
   selectByIndex, flyToSat, setRate, setLegendOpen, toast, holdAutoFollow, camera,
+  atmosphere,
 }) {
   const $ = (id) => document.getElementById(id);
 
@@ -78,7 +79,7 @@ export function initStation({
   // Precompute the observer's ECF position and east/north/up basis (geodetic) so
   // each tick is just a dot product per satellite.
   function prepStation() {
-    if (!station) { sky.obs = null; sky.frame = null; return; }
+    if (!station) { sky.obs = null; sky.frame = null; atmosphere?.clearGnssBudget?.($('station-gnss-box')); return; }
     // One canonical WGS84 frame (astro.stationFrameKm — the same one the pass
     // worker uses), kept both as the array frame for lookElAz (metres) and as
     // flat scalars so the per-satellite hot loop below stays dot-products only.
@@ -90,6 +91,11 @@ export function initStation({
       nx: f.north[0], ny: f.north[1], nz: f.north[2],
       ux: f.up[0], uy: f.up[1], uz: f.up[2],
     };
+    atmosphere?.renderGnssBudgetInto?.($('station-gnss-box'), {
+      latDeg: station.lat,
+      lonDeg: station.lon,
+      altM: 0,
+    });
   }
 
   function renderSky() {
@@ -425,6 +431,7 @@ export function initStation({
       stationLabels.removeAll();
       $('pass-controls').hidden = true;
       $('sky-now').hidden = true;
+      atmosphere?.clearGnssBudget?.($('station-gnss-box'));
       $('pass-list').innerHTML = '';
       $('pass-status').hidden = true;
       $('pass-count').textContent = '—';

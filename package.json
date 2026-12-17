@@ -8,6 +8,7 @@
     "data:fetch": "node tools/fetch-all.mjs",
     "data:launches": "node tools/fetch-launches.mjs",
     "data:payloads": "node tools/fetch-payloads.mjs",
+    "data:space-weather": "node tools/fetch-space-weather.mjs",
     "predev": "node tools/prepare-data.mjs",
     "dev": "vite",
     "prebuild": "node tools/prepare-data.mjs",
