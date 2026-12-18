@@ -1,46 +1,7 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-18T05:37:14.981Z",
+  "updatedAt": "2026-12-18T12:59:46.942Z",
   "launches": [
-    {
-      "id": "05ffd064-8ad7-417e-a36c-905f046c602f",
-      "name": "Falcon 9 Block 5 | USSF-491",
-      "rocket": "Falcon 9 Block 5",
-      "provider": "SpaceX",
-      "mission": "USSF-491",
-      "missionDesc": "A classified mission for the United States Space Force, with a batch of Starshield satellites for the SDN Backbone program. The Space Data Network Backbone (SDN Backbone) is a proliferated LEO satellite constellation which functions as an integrated communication network, providi",
-      "orbitAbbrev": "LEO",
-      "orbitName": "Low Earth Orbit",
-      "targetInclination": 43,
-      "status": "Success",
-      "statusName": "Launch Successful",
-      "net": "2026-12-17T06:19:16Z",
-      "netPrecision": "SEC",
-      "netPrecisionName": "Second",
-      "windowStart": "2026-12-17T02:21:00Z",
-      "windowEnd": "2026-12-17T06:21:00Z",
-      "webcastLive": false,
-      "livestreams": [
-        {
-          "url": "https://www.youtube.com/watch?v=BGvEVoGb7Ck",
-          "title": "SpaceX USSF-491"
-        },
-        {
-          "url": "https://www.youtube.com/watch?v=ardNhXWfoiM",
-          "title": "SpaceX Falcon 9 rocket launches from California on secretive mission for U.S. Sp"
-        },
-        {
-          "url": "https://x.com/i/broadcasts/2lgXAnpmAebLqr",
-          "title": "USSF-491 Mission"
-        }
-      ],
-      "padName": "Space Launch Complex 4E",
-      "padLat": 34.632,
-      "padLon": -120.611,
-      "locationName": "Vandenberg SFB, CA, USA",
-      "siteId": "vsfb",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20260816171423.jpg"
-    },
     {
       "id": "71b49ac5-941f-4804-9943-e9346877914a",
       "name": "Long March 6A | Unknown Payload",
@@ -1107,6 +1068,32 @@
       "locationName": "Wallops Flight Facility, Virginia, USA",
       "siteId": "wallops",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/astra_rocket_4_image_20250918165934.jpg"
+    },
+    {
+      "id": "cb0c27fd-496c-4f74-aa04-9c0e5af33e3c",
+      "name": "Epsilon S | Demo Flight",
+      "rocket": "Epsilon S",
+      "provider": "Japan Aerospace Exploration Agency",
+      "mission": "Demo Flight",
+      "missionDesc": "Demonstration flight of the Epsilon S launch vehicle. It will carry the Satellite Laser Ranging (SLR) payload, an orbit verification payload consisting of a passive satellite with laser reflecting mirrors for precise tracking of the orbit of the SLR.",
+      "orbitAbbrev": "SSO",
+      "orbitName": "Sun-Synchronous Orbit",
+      "targetInclination": 97.6,
+      "status": "Go",
+      "statusName": "Go for Launch",
+      "net": "2027-02-01T03:30:00Z",
+      "netPrecision": "MIN",
+      "netPrecisionName": "Minute",
+      "windowStart": "2027-02-01T03:30:00Z",
+      "windowEnd": "2027-02-01T08:00:00Z",
+      "webcastLive": false,
+      "livestreams": [],
+      "padName": "Mu Center",
+      "padLat": 31.2509794,
+      "padLon": 131.0821319,
+      "locationName": "Uchinoura Space Center, Japan",
+      "siteId": "uchinoura",
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/epsilon_image_20190207032600.jpeg"
     }
   ]
 }
