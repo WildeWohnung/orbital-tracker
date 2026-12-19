@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-18T22:10:52.727Z",
+  "updatedAt": "2026-12-19T05:27:15.861Z",
   "launches": [
     {
       "id": "71b49ac5-941f-4804-9943-e9346877914a",
@@ -52,8 +52,8 @@
           "title": "GO! - SpaceX - Falcon 9 - Amazon LEO (LF-04) - SLC-40 - Cape Canaveral SFS - Spa"
         },
         {
-          "url": "https://www.youtube.com/watch?v=y1ltvm3biZM",
-          "title": "SpaceX Launches Falcon 9 with Amazon LEO (LF-04)"
+          "url": "https://www.youtube.com/watch?v=DS0Njsyy3ts",
+          "title": "Live: SpaceX Falcon 9 rocket launches from Cape Canaveral with Amazon Leo satell"
         },
         {
           "url": "https://x.com/i/broadcasts/2LPQLRpKyvnjvj",
@@ -66,6 +66,41 @@
       "locationName": "Cape Canaveral SFS, FL, USA",
       "siteId": "ksc",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_image_20230807133459.jpeg"
+    },
+    {
+      "id": "22e117bf-041c-49d5-9d09-7b180036e143",
+      "name": "Ariane 62 | Metop-SG B1",
+      "rocket": "Ariane 62",
+      "provider": "Arianespace",
+      "mission": "Metop-SG B1",
+      "missionDesc": "Second of EUMETSAT's second generation of Metop weather satellites.",
+      "orbitAbbrev": "SSO",
+      "orbitName": "Sun-Synchronous Orbit",
+      "targetInclination": 97.6,
+      "status": "Go",
+      "statusName": "Go for Launch",
+      "net": "2026-12-20T00:36:00Z",
+      "netPrecision": "MIN",
+      "netPrecisionName": "Minute",
+      "windowStart": "2026-12-20T00:36:00Z",
+      "windowEnd": "2026-12-20T00:36:00Z",
+      "webcastLive": false,
+      "livestreams": [
+        {
+          "url": "https://www.youtube.com/watch?v=mBuMJ2oDjbQ",
+          "title": "Flight VA272 | Metop-SGB1 | Ariane 6 | Arianespace"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=PK3ktub36WM",
+          "title": "Vol VA272 | Metop-SGB1 | Ariane 6 I Arianespace"
+        }
+      ],
+      "padName": "Ariane Launch Area 4",
+      "padLat": 5.256319,
+      "padLon": -52.786838,
+      "locationName": "Guiana Space Centre, French Guiana",
+      "siteId": "kourou",
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/ariane_62_lifto_image_20240711132056.jpeg"
     },
     {
       "id": "3cdb9dee-b5cb-406c-bbd1-06a219930fb7",
@@ -384,45 +419,6 @@
       "locationName": "Wenchang Space Launch Site, People's Republic of China",
       "siteId": "wenchang",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/cz-12_on_its_la_image_20241128132937.jpg"
-    },
-    {
-      "id": "22e117bf-041c-49d5-9d09-7b180036e143",
-      "name": "Ariane 62 | Metop-SG B1",
-      "rocket": "Ariane 62",
-      "provider": "Arianespace",
-      "mission": "Metop-SG B1",
-      "missionDesc": "Second of EUMETSAT's second generation of Metop weather satellites.",
-      "orbitAbbrev": "SSO",
-      "orbitName": "Sun-Synchronous Orbit",
-      "targetInclination": 97.6,
-      "status": "TBD",
-      "statusName": "To Be Determined",
-      "net": "2026-12-31T00:00:00Z",
-      "netPrecision": "M",
-      "netPrecisionName": "Month",
-      "windowStart": "2026-12-31T00:00:00Z",
-      "windowEnd": "2026-12-31T00:00:00Z",
-      "webcastLive": false,
-      "livestreams": [
-        {
-          "url": "https://www.youtube.com/watch?v=hVEwA7QldlU",
-          "title": "Flight VA272 | Metop-SGB1 | Ariane 6 | Arianespace"
-        },
-        {
-          "url": "https://www.youtube.com/watch?v=bb47_l6WIGs",
-          "title": "MetOp-SG-B1 launch on Ariane 6 (Official broadcast)"
-        },
-        {
-          "url": "https://www.youtube.com/watch?v=AD0MyjLVnMw",
-          "title": "Vol VA272 | Metop-SGB1 | Ariane 6 I Arianespace"
-        }
-      ],
-      "padName": "Ariane Launch Area 4",
-      "padLat": 5.256319,
-      "padLon": -52.786838,
-      "locationName": "Guiana Space Centre, French Guiana",
-      "siteId": "kourou",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/ariane_62_lifto_image_20240711132056.jpeg"
     },
     {
       "id": "599ba2df-7483-4b2f-a083-2b5ddc06e069",
