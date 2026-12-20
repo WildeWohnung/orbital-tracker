@@ -1,46 +1,7 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-20T05:16:42.918Z",
+  "updatedAt": "2026-12-20T12:36:34.975Z",
   "launches": [
-    {
-      "id": "9b9db235-8ffb-4569-b09b-0e852ad231a0",
-      "name": "Falcon 9 Block 5 | Amazon Leo (LF-04)",
-      "rocket": "Falcon 9 Block 5",
-      "provider": "SpaceX",
-      "mission": "Amazon Leo (LF-04)",
-      "missionDesc": "Amazon Leo, formerly known as Project Kuiper, is a mega constellation of satellites in Low Earth Orbit designed to offer broadband internet access managed by Kuiper Systems LLC, a subsidiary of Amazon. This constellation is planned to be composed of 3,276 satellites. The satellit",
-      "orbitAbbrev": "LEO",
-      "orbitName": "Low Earth Orbit",
-      "targetInclination": 43,
-      "status": "Success",
-      "statusName": "Launch Successful",
-      "net": "2026-12-19T11:18:00Z",
-      "netPrecision": "MIN",
-      "netPrecisionName": "Minute",
-      "windowStart": "2026-12-19T08:54:00Z",
-      "windowEnd": "2026-12-19T11:18:00Z",
-      "webcastLive": false,
-      "livestreams": [
-        {
-          "url": "https://www.youtube.com/watch?v=8aPGY741lMg",
-          "title": "SpaceX Amazon Leo (LF-04)"
-        },
-        {
-          "url": "https://www.youtube.com/watch?v=DS0Njsyy3ts",
-          "title": "Live: SpaceX Falcon 9 rocket launches from Cape Canaveral with Amazon Leo satell"
-        },
-        {
-          "url": "https://x.com/i/broadcasts/2LPQLRpKyvnjvj",
-          "title": "LF-04 Mission"
-        }
-      ],
-      "padName": "Space Launch Complex 40",
-      "padLat": 28.56194122,
-      "padLon": -80.57735736,
-      "locationName": "Cape Canaveral SFS, FL, USA",
-      "siteId": "ksc",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_image_20230807133459.jpeg"
-    },
     {
       "id": "3cdb9dee-b5cb-406c-bbd1-06a219930fb7",
       "name": "Falcon 9 Block 5 | Starlink Group 15-21",
@@ -1111,6 +1072,32 @@
       "locationName": "Vandenberg SFB, CA, USA",
       "siteId": "vsfb",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_image_20230807133459.jpeg"
+    },
+    {
+      "id": "0c69c87a-a253-4cdd-b83f-f434ff0f666b",
+      "name": "Soyuz 2.1a | Soyuz MS-30",
+      "rocket": "Soyuz 2.1a",
+      "provider": "Russian Federal Space Agency (ROSCOSMOS)",
+      "mission": "Soyuz MS-30",
+      "missionDesc": "Soyuz MS-30 will carry two cosmonauts and one astronaut to the International Space Station aboard the Soyuz spacecraft from the Baikonur Cosmodrome in Kazakhstan. The crew consists of Roscosmos cosmonauts Dmitri Petelin and Konstantin Borisov, as well as NASA astronaut Deniz Burn",
+      "orbitAbbrev": "LEO",
+      "orbitName": "Low Earth Orbit",
+      "targetInclination": 51.6,
+      "status": "TBD",
+      "statusName": "To Be Determined",
+      "net": "2027-03-31T00:00:00Z",
+      "netPrecision": "M",
+      "netPrecisionName": "Month",
+      "windowStart": "2027-03-31T00:00:00Z",
+      "windowEnd": "2027-03-31T00:00:00Z",
+      "webcastLive": false,
+      "livestreams": [],
+      "padName": "31/6",
+      "padLat": 45.996034,
+      "padLon": 63.564003,
+      "locationName": "Baikonur Cosmodrome, Republic of Kazakhstan",
+      "siteId": "baikonur",
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/soyuz_2.1a_image_20230805184309.jpg"
     }
   ]
 }
