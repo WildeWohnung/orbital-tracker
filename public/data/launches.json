@@ -1,85 +1,7 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-20T12:36:34.975Z",
+  "updatedAt": "2026-12-20T21:45:48.519Z",
   "launches": [
-    {
-      "id": "3cdb9dee-b5cb-406c-bbd1-06a219930fb7",
-      "name": "Falcon 9 Block 5 | Starlink Group 15-21",
-      "rocket": "Falcon 9 Block 5",
-      "provider": "SpaceX",
-      "mission": "Starlink Group 15-21",
-      "missionDesc": "A batch of 27 satellites for the Starlink mega-constellation - SpaceX's project for space-based Internet communication system.",
-      "orbitAbbrev": "LEO",
-      "orbitName": "Low Earth Orbit",
-      "targetInclination": 53.2,
-      "status": "Go",
-      "statusName": "Go for Launch",
-      "net": "2026-12-20T20:59:29Z",
-      "netPrecision": "SEC",
-      "netPrecisionName": "Second",
-      "windowStart": "2026-12-20T20:45:00Z",
-      "windowEnd": "2026-12-21T00:45:00Z",
-      "webcastLive": false,
-      "livestreams": [
-        {
-          "url": "https://www.youtube.com/watch?v=z9uME3O2xHk",
-          "title": "GO! - SpaceX - Falcon 9 - Starlink 15-21 - SLC-4E - Vandenberg SFB, CA - Space A"
-        },
-        {
-          "url": "https://x.com/i/broadcasts/2dKrPqEaKJeVlP",
-          "title": "Starlink Mission"
-        }
-      ],
-      "padName": "Space Launch Complex 4E",
-      "padLat": 34.632,
-      "padLon": -120.611,
-      "locationName": "Vandenberg SFB, CA, USA",
-      "siteId": "vsfb",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon2520925_image_20221009234147.png"
-    },
-    {
-      "id": "82873f6f-dc68-46bd-a3cb-456a3871ed27",
-      "name": "Starship | Starlink Group 31-3 (Starship Flight 16)",
-      "rocket": "Starship V3",
-      "provider": "SpaceX",
-      "mission": "Starlink Group 31-3 (Starship Flight 16)",
-      "missionDesc": "16th test flight of the two-stage Starship launch vehicle and 5th flight of Starship V3. 3rd Starship flight to deploy Starlink satellites (Starlink Group 31-3) into Low Earth Orbit. Both the booster and the ship are planned to be returned to their launch site at Pad 2 of Starbas",
-      "orbitAbbrev": "LEO",
-      "orbitName": "Low Earth Orbit",
-      "targetInclination": 43,
-      "status": "Go",
-      "statusName": "Go for Launch",
-      "net": "2026-12-20T21:00:00Z",
-      "netPrecision": "MIN",
-      "netPrecisionName": "Minute",
-      "windowStart": "2026-12-20T21:00:00Z",
-      "windowEnd": "2026-12-20T22:15:00Z",
-      "webcastLive": false,
-      "livestreams": [
-        {
-          "url": "https://www.youtube.com/watch?v=xf5Wf5uXIdI",
-          "title": "GO! - SpaceX - Starship - Flight 16 - Starlink 31-3 - Pad 2 - Starbase, TX - Spa"
-        },
-        {
-          "url": "https://www.youtube.com/watch?v=kzja17_1Lmc",
-          "title": "Watch Live: SpaceX Starship launch plus double catch planned"
-        },
-        {
-          "url": "https://www.youtube.com/watch?v=HP8cnsgYsn8",
-          "title": "SPACEX LAUNCHES STARSHIP FLIGHT 16 - Launch & Booster Catch Attempt"
-        },
-        {
-          "url": "https://www.youtube.com/watch?v=4JHyMzjx-o4",
-          "title": "[4K] Watch Starship Flight 16 Launch and Booster Catch(?)"
-        }
-      ],
-      "padName": "Orbital Launch Pad 2",
-      "padLat": 25.99677,
-      "padLon": -97.15799,
-      "locationName": "SpaceX Starbase, TX, USA",
-      "siteId": "starbase",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/starship_42_dur_image_20261118092530.jpeg"
-    },
     {
       "id": "b6d8c3ba-e676-4366-b3fe-5769486a91ce",
       "name": "Long March 8A | SatNet LEO Group TBD?",
@@ -131,6 +53,49 @@
       "locationName": "Jiuquan Satellite Launch Center, People's Republic of China",
       "siteId": "jiuquan",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/kuaizhou_11_lif_image_20240520155835.jpg"
+    },
+    {
+      "id": "82873f6f-dc68-46bd-a3cb-456a3871ed27",
+      "name": "Starship | Starlink Group 31-3 (Starship Flight 16)",
+      "rocket": "Starship V3",
+      "provider": "SpaceX",
+      "mission": "Starlink Group 31-3 (Starship Flight 16)",
+      "missionDesc": "16th test flight of the two-stage Starship launch vehicle and 5th flight of Starship V3. 3rd Starship flight to deploy Starlink satellites (Starlink Group 31-3) into Low Earth Orbit. Both the booster and the ship are planned to be returned to their launch site at Pad 2 of Starbas",
+      "orbitAbbrev": "LEO",
+      "orbitName": "Low Earth Orbit",
+      "targetInclination": 43,
+      "status": "Go",
+      "statusName": "Go for Launch",
+      "net": "2026-12-21T21:00:00Z",
+      "netPrecision": "MIN",
+      "netPrecisionName": "Minute",
+      "windowStart": "2026-12-21T21:00:00Z",
+      "windowEnd": "2026-12-21T22:15:00Z",
+      "webcastLive": true,
+      "livestreams": [
+        {
+          "url": "https://www.youtube.com/watch?v=xf5Wf5uXIdI",
+          "title": "SCRUBBED - SpaceX - Starship - Flight 16 - Starlink 31-3 - Pad 2 - Starbase, TX "
+        },
+        {
+          "url": "https://x.com/i/broadcasts/2MELkbklKBlopK",
+          "title": "Starship Flight 16"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=kzja17_1Lmc",
+          "title": "SpaceX Starship Flight 16 launch scrubbed (Dec. 20, 2026)"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=HP8cnsgYsn8",
+          "title": "[SCRUB] SPACEX LAUNCHES STARSHIP FLIGHT 16 - Launch & Booster Catch Attempt"
+        }
+      ],
+      "padName": "Orbital Launch Pad 2",
+      "padLat": 25.99677,
+      "padLon": -97.15799,
+      "locationName": "SpaceX Starbase, TX, USA",
+      "siteId": "starbase",
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/starship_42_dur_image_20261118092530.jpeg"
     },
     {
       "id": "22e117bf-041c-49d5-9d09-7b180036e143",
@@ -224,11 +189,11 @@
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/vega-c_image_20220713154437.jpg"
     },
     {
-      "id": "935c53f8-218c-425f-9644-6d083e9aa2fc",
-      "name": "Falcon 9 Block 5 | Starlink Group 15-19",
+      "id": "3cdb9dee-b5cb-406c-bbd1-06a219930fb7",
+      "name": "Falcon 9 Block 5 | Starlink Group 15-21",
       "rocket": "Falcon 9 Block 5",
       "provider": "SpaceX",
-      "mission": "Starlink Group 15-19",
+      "mission": "Starlink Group 15-21",
       "missionDesc": "A batch of 27 satellites for the Starlink mega-constellation - SpaceX's project for space-based Internet communication system.",
       "orbitAbbrev": "LEO",
       "orbitName": "Low Earth Orbit",
@@ -243,11 +208,11 @@
       "webcastLive": false,
       "livestreams": [
         {
-          "url": "https://www.youtube.com/watch?v=sS0NXLyR0k4",
-          "title": "GO! - SpaceX - Falcon 9 - Starlink 15-19 - SLC-4E - Vandenberg SFB, CA - Space A"
+          "url": "https://www.youtube.com/watch?v=z9uME3O2xHk",
+          "title": "GO! - SpaceX - Falcon 9 - Starlink 15-21 - SLC-4E - Vandenberg SFB, CA - Space A"
         },
         {
-          "url": "https://x.com/i/broadcasts/2LPlgaVYRjNkQa",
+          "url": "https://x.com/i/broadcasts/2dKrPqEaKJeVlP",
           "title": "Starlink Mission"
         }
       ],
@@ -396,6 +361,41 @@
       "locationName": "Wenchang Space Launch Site, People's Republic of China",
       "siteId": "wenchang",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/cz-12_on_its_la_image_20241128132937.jpg"
+    },
+    {
+      "id": "935c53f8-218c-425f-9644-6d083e9aa2fc",
+      "name": "Falcon 9 Block 5 | Starlink Group 15-19",
+      "rocket": "Falcon 9 Block 5",
+      "provider": "SpaceX",
+      "mission": "Starlink Group 15-19",
+      "missionDesc": "A batch of 27 satellites for the Starlink mega-constellation - SpaceX's project for space-based Internet communication system.",
+      "orbitAbbrev": "LEO",
+      "orbitName": "Low Earth Orbit",
+      "targetInclination": 53.2,
+      "status": "Go",
+      "statusName": "Go for Launch",
+      "net": "2026-12-30T18:21:00Z",
+      "netPrecision": "MIN",
+      "netPrecisionName": "Minute",
+      "windowStart": "2026-12-30T18:21:00Z",
+      "windowEnd": "2026-12-30T22:21:00Z",
+      "webcastLive": false,
+      "livestreams": [
+        {
+          "url": "https://www.youtube.com/watch?v=sS0NXLyR0k4",
+          "title": "GO! - SpaceX - Falcon 9 - Starlink 15-19 - SLC-4E - Vandenberg SFB, CA - Space A"
+        },
+        {
+          "url": "https://x.com/i/broadcasts/2LPlgaVYRjNkQa",
+          "title": "Starlink Mission"
+        }
+      ],
+      "padName": "Space Launch Complex 4E",
+      "padLat": 34.632,
+      "padLon": -120.611,
+      "locationName": "Vandenberg SFB, CA, USA",
+      "siteId": "vsfb",
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon2520925_image_20221009234147.png"
     },
     {
       "id": "5aa3575e-f3ff-48ec-969f-e7e4c669f866",
