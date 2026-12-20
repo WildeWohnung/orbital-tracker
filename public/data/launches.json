@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-19T21:29:08.735Z",
+  "updatedAt": "2026-12-20T05:16:42.918Z",
   "launches": [
     {
       "id": "9b9db235-8ffb-4569-b09b-0e852ad231a0",
@@ -42,45 +42,6 @@
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_image_20230807133459.jpeg"
     },
     {
-      "id": "22e117bf-041c-49d5-9d09-7b180036e143",
-      "name": "Ariane 62 | Metop-SG B1",
-      "rocket": "Ariane 62",
-      "provider": "Arianespace",
-      "mission": "Metop-SG B1",
-      "missionDesc": "Second of EUMETSAT's second generation of Metop weather satellites.",
-      "orbitAbbrev": "SSO",
-      "orbitName": "Sun-Synchronous Orbit",
-      "targetInclination": 97.6,
-      "status": "Go",
-      "statusName": "Go for Launch",
-      "net": "2026-12-20T00:36:00Z",
-      "netPrecision": "MIN",
-      "netPrecisionName": "Minute",
-      "windowStart": "2026-12-20T00:36:00Z",
-      "windowEnd": "2026-12-20T00:36:00Z",
-      "webcastLive": false,
-      "livestreams": [
-        {
-          "url": "https://www.youtube.com/watch?v=mBuMJ2oDjbQ",
-          "title": "Flight VA272 | Metop-SGB1 | Ariane 6 | Arianespace"
-        },
-        {
-          "url": "https://www.youtube.com/watch?v=KctsOOi_jis",
-          "title": "MetOp-SG-B1 launch on Ariane 6 (Official broadcast)"
-        },
-        {
-          "url": "https://www.youtube.com/watch?v=PK3ktub36WM",
-          "title": "Vol VA272 | Metop-SGB1 | Ariane 6 I Arianespace"
-        }
-      ],
-      "padName": "Ariane Launch Area 4",
-      "padLat": 5.256319,
-      "padLon": -52.786838,
-      "locationName": "Guiana Space Centre, French Guiana",
-      "siteId": "kourou",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/ariane_62_lifto_image_20240711132056.jpeg"
-    },
-    {
       "id": "3cdb9dee-b5cb-406c-bbd1-06a219930fb7",
       "name": "Falcon 9 Block 5 | Starlink Group 15-21",
       "rocket": "Falcon 9 Block 5",
@@ -92,9 +53,9 @@
       "targetInclination": 53.2,
       "status": "Go",
       "statusName": "Go for Launch",
-      "net": "2026-12-20T20:45:00Z",
-      "netPrecision": "MIN",
-      "netPrecisionName": "Minute",
+      "net": "2026-12-20T20:59:29Z",
+      "netPrecision": "SEC",
+      "netPrecisionName": "Second",
       "windowStart": "2026-12-20T20:45:00Z",
       "windowEnd": "2026-12-21T00:45:00Z",
       "webcastLive": false,
@@ -139,8 +100,16 @@
           "title": "GO! - SpaceX - Starship - Flight 16 - Starlink 31-3 - Pad 2 - Starbase, TX - Spa"
         },
         {
+          "url": "https://www.youtube.com/watch?v=kzja17_1Lmc",
+          "title": "Watch Live: SpaceX Starship launch plus double catch planned"
+        },
+        {
           "url": "https://www.youtube.com/watch?v=HP8cnsgYsn8",
           "title": "SPACEX LAUNCHES STARSHIP FLIGHT 16 - Launch & Booster Catch Attempt"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=4JHyMzjx-o4",
+          "title": "[4K] Watch Starship Flight 16 Launch and Booster Catch(?)"
         }
       ],
       "padName": "Orbital Launch Pad 2",
@@ -201,6 +170,71 @@
       "locationName": "Jiuquan Satellite Launch Center, People's Republic of China",
       "siteId": "jiuquan",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/kuaizhou_11_lif_image_20240520155835.jpg"
+    },
+    {
+      "id": "22e117bf-041c-49d5-9d09-7b180036e143",
+      "name": "Ariane 62 | Metop-SG B1",
+      "rocket": "Ariane 62",
+      "provider": "Arianespace",
+      "mission": "Metop-SG B1",
+      "missionDesc": "Second of EUMETSAT's second generation of Metop weather satellites.",
+      "orbitAbbrev": "SSO",
+      "orbitName": "Sun-Synchronous Orbit",
+      "targetInclination": 97.6,
+      "status": "Go",
+      "statusName": "Go for Launch",
+      "net": "2026-12-22T00:36:00Z",
+      "netPrecision": "MIN",
+      "netPrecisionName": "Minute",
+      "windowStart": "2026-12-22T00:36:00Z",
+      "windowEnd": "2026-12-22T00:36:00Z",
+      "webcastLive": false,
+      "livestreams": [
+        {
+          "url": "https://www.youtube.com/watch?v=mBuMJ2oDjbQ",
+          "title": "Postponed | Flight VA272 | Metop-SGB1 | Ariane 6 | Arianespace"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=KctsOOi_jis",
+          "title": "MetOp-SG-B1 launch on Ariane 6 (Official broadcast)"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=PK3ktub36WM",
+          "title": "Report | Vol VA272 | Metop-SGB1 | Ariane 6 I Arianespace"
+        }
+      ],
+      "padName": "Ariane Launch Area 4",
+      "padLat": 5.256319,
+      "padLon": -52.786838,
+      "locationName": "Guiana Space Centre, French Guiana",
+      "siteId": "kourou",
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/ariane_62_lifto_image_20240711132056.jpeg"
+    },
+    {
+      "id": "599ba2df-7483-4b2f-a083-2b5ddc06e069",
+      "name": "Electron | LOX'd & Loaded (LOXSAT 1)",
+      "rocket": "Electron",
+      "provider": "Rocket Lab",
+      "mission": "LOX'd & Loaded (LOXSAT 1)",
+      "missionDesc": "LOXSAT 1 is a demonstration satellite of a complete cryogenic oxygen fluid management system in orbit, developed by Eta Space and sponsored by NASA's Tipping Point program. The system will be integrated on a Rocket Lab Photon-LEO satellite bus and collect critical cryogenic fluid",
+      "orbitAbbrev": "LEO",
+      "orbitName": "Low Earth Orbit",
+      "targetInclination": 43,
+      "status": "Go",
+      "statusName": "Go for Launch",
+      "net": "2026-12-22T01:45:00Z",
+      "netPrecision": "MIN",
+      "netPrecisionName": "Minute",
+      "windowStart": "2026-12-22T01:45:00Z",
+      "windowEnd": "2026-12-22T01:45:00Z",
+      "webcastLive": false,
+      "livestreams": [],
+      "padName": "Unknown Pad",
+      "padLat": -39.260881,
+      "padLon": 177.865826,
+      "locationName": "Rocket Lab Launch Complex 1, Mahia Peninsula, New Zealand",
+      "siteId": "mahia",
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg"
     },
     {
       "id": "912a8aee-8fc2-47b4-81a5-040fa0e0a36f",
@@ -361,6 +395,10 @@
       "webcastLive": false,
       "livestreams": [
         {
+          "url": "https://www.youtube.com/watch?v=V8VS5QP2HAQ",
+          "title": "GO! - SpaceX - Falcon 9 - USSF-494 - SLC-4E - Vandenberg SFB, CA - Space Affairs"
+        },
+        {
           "url": "https://x.com/i/broadcasts/2VNzaXJAnLvKld",
           "title": "USSF-494 Mission"
         }
@@ -397,32 +435,6 @@
       "locationName": "Wenchang Space Launch Site, People's Republic of China",
       "siteId": "wenchang",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/cz-12_on_its_la_image_20241128132937.jpg"
-    },
-    {
-      "id": "599ba2df-7483-4b2f-a083-2b5ddc06e069",
-      "name": "Electron | LOXSAT 1",
-      "rocket": "Electron",
-      "provider": "Rocket Lab",
-      "mission": "LOXSAT 1",
-      "missionDesc": "LOXSAT 1 is a demonstration satellite of a complete cryogenic oxygen fluid management system in orbit, developed by Eta Space and sponsored by NASA's Tipping Point program. The system will be integrated on a Rocket Lab Photon-LEO satellite bus and collect critical cryogenic fluid",
-      "orbitAbbrev": "LEO",
-      "orbitName": "Low Earth Orbit",
-      "targetInclination": 43,
-      "status": "TBD",
-      "statusName": "To Be Determined",
-      "net": "2026-12-31T00:00:00Z",
-      "netPrecision": "M",
-      "netPrecisionName": "Month",
-      "windowStart": "2026-12-31T00:00:00Z",
-      "windowEnd": "2026-12-31T00:00:00Z",
-      "webcastLive": false,
-      "livestreams": [],
-      "padName": "Unknown Pad",
-      "padLat": -39.260881,
-      "padLon": 177.865826,
-      "locationName": "Rocket Lab Launch Complex 1, Mahia Peninsula, New Zealand",
-      "siteId": "mahia",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg"
     },
     {
       "id": "5aa3575e-f3ff-48ec-969f-e7e4c669f866",
@@ -475,32 +487,6 @@
       "locationName": "Jiuquan Satellite Launch Center, People's Republic of China",
       "siteId": "jiuquan",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/long_march_12a__image_20251224005749.jpg"
-    },
-    {
-      "id": "9e27a1ed-e81a-4918-b32b-0380cf3a9f8f",
-      "name": "Mir | Demo Flight",
-      "rocket": "Mir",
-      "provider": "Agency for Defense Development",
-      "mission": "Demo Flight",
-      "missionDesc": "Note: Launch vehicle name is provisional. First orbital full version launch of the South Korean military small satellite launch vehicle, after 2 sub-orbital tests of individual stages on 30 March and 30 December 2022, and 1 orbital test flight without the 2nd stage on 4 December ",
-      "orbitAbbrev": "LEO",
-      "orbitName": "Low Earth Orbit",
-      "targetInclination": 43,
-      "status": "TBD",
-      "statusName": "To Be Determined",
-      "net": "2026-12-31T00:00:00Z",
-      "netPrecision": "Y",
-      "netPrecisionName": "Year",
-      "windowStart": "2026-12-31T00:00:00Z",
-      "windowEnd": "2026-12-31T00:00:00Z",
-      "webcastLive": false,
-      "livestreams": [],
-      "padName": "ADD Offshore launch platform",
-      "padLat": 33.216667,
-      "padLon": 126.366667,
-      "locationName": "Sea Launch",
-      "siteId": null,
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/south2520korea_image_20231204145331.png"
     },
     {
       "id": "56ca6058-7ccc-4ec0-b1b0-fb49f3bfee49",
@@ -1099,6 +1085,32 @@
       "locationName": "Cape Canaveral SFS, FL, USA",
       "siteId": "ksc",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon2520925_image_20220301072106.jpeg"
+    },
+    {
+      "id": "cedcc397-f2c2-439f-9bed-b983669fc205",
+      "name": "Falcon 9 Block 5 | SDA Tranche 2 Transport Layer H",
+      "rocket": "Falcon 9 Block 5",
+      "provider": "SpaceX",
+      "mission": "SDA Tranche 2 Transport Layer H",
+      "missionDesc": "Classified mission launched by the Space Development Agency (SDA) for Tranche 2 Transport Layer.",
+      "orbitAbbrev": "PO",
+      "orbitName": "Polar Orbit",
+      "targetInclination": 90,
+      "status": "TBD",
+      "statusName": "To Be Determined",
+      "net": "2027-03-31T00:00:00Z",
+      "netPrecision": "M",
+      "netPrecisionName": "Month",
+      "windowStart": "2027-03-31T00:00:00Z",
+      "windowEnd": "2027-03-31T00:00:00Z",
+      "webcastLive": false,
+      "livestreams": [],
+      "padName": "Space Launch Complex 4E",
+      "padLat": 34.632,
+      "padLon": -120.611,
+      "locationName": "Vandenberg SFB, CA, USA",
+      "siteId": "vsfb",
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_image_20230807133459.jpeg"
     }
   ]
 }
