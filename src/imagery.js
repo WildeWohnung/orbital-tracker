@@ -33,6 +33,7 @@ import {
   utcDateString,
   defaultGibsDate,
   gibsDailyDateOptions,
+  resolveProbedGibsDailyOptions,
   formatRelativeAge,
   formatCaptureTime,
   parseEumetsatLayerTimes,
@@ -102,6 +103,9 @@ export function initImagery({
   const mosaicCache = new Map();
   const headAgeCache = new Map();
   const gibsTimeCache = new Map();
+  const GIBS_DAILY_CACHE_TTL_MS = 15 * 60_000;
+  const gibsDailyCache = new Map();
+  const gibsDailyInflight = new Map();
   const realEarthTimeCache = new Map();
   const realEarthInflight = new Map();
   let eumetsatTimesCache = null;
@@ -134,24 +138,32 @@ export function initImagery({
 
   // ------------------------------------------------------- helpers ----
 
+  function getGibsDailyOptions(spec, nowMs = Date.now()) {
+    const cached = spec?.id ? gibsDailyCache.get(spec.id) : null;
+    if (cached?.resolved?.options?.length) return cached.resolved;
+    return spec?.useDefaultDate ? null : gibsDailyDateOptions(nowMs);
+  }
+
   function effectiveDateMode(spec, mode) {
-    if (spec.useDefaultDate) return 'default';
+    if (spec.useDefaultDate && !gibsDailyCache.get(spec.id)?.resolved) return 'default';
     if (mode === 'today') return 'partial';
     if (mode === 'yesterday') return 'complete';
-    if (mode === 'partial' || mode === 'complete') return mode;
+    if (mode === 'partial' || mode === 'complete' || mode === 'prev') return mode;
     return 'complete';
   }
 
   function currentDateOption(spec, mode, nowMs = Date.now()) {
-    if (spec?.useDefaultDate) return null;
+    const daily = getGibsDailyOptions(spec, nowMs);
+    if (!daily?.options?.length) return null;
     const eff = effectiveDateMode(spec, mode);
-    const { options } = gibsDailyDateOptions(nowMs);
-    return options.find((o) => o.mode === eff) || options.find((o) => o.complete) || options[0] || null;
+    return daily.options.find((o) => o.mode === eff) || daily.options.find((o) => o.complete) || daily.options[0] || null;
   }
 
   function currentDateStr(spec, mode) {
+    const opt = currentDateOption(spec, mode);
+    if (opt?.dateStr) return opt.dateStr;
     if (spec.useDefaultDate) return 'default';
-    return currentDateOption(spec, mode)?.dateStr || defaultGibsDate(Date.now());
+    return defaultGibsDate(Date.now());
   }
 
   function currentVariant(spec, idx = 0) {
@@ -297,6 +309,59 @@ export function initImagery({
     } catch {
       return null;
     }
+  }
+
+  async function discoverGibsDailyOptions(spec, force = false) {
+    if (!spec || spec.kind !== 'gibs-daily') return null;
+    const cached = gibsDailyCache.get(spec.id);
+    if (!force && cached && Date.now() - cached.ts < GIBS_DAILY_CACHE_TTL_MS) return cached.resolved;
+    if (!force && gibsDailyInflight.has(spec.id)) return gibsDailyInflight.get(spec.id);
+
+    const p = (async () => {
+      try {
+        const headUrl = `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${encodeURIComponent(spec.gibsLayer)}/default/default/${encodeURIComponent(spec.matrixSet)}/0/0/0.${spec.ext}`;
+        let latestMs = Date.now();
+        try {
+          const hr = await fetch(headUrl, {
+            method: 'HEAD',
+            credentials: 'omit',
+            cache: force ? 'no-cache' : 'default',
+            signal: AbortSignal.timeout(7000),
+          });
+          const iso = hr.ok ? hr.headers.get('layer-time-actual') : null;
+          const parsed = iso ? Date.parse(iso) : NaN;
+          if (Number.isFinite(parsed)) latestMs = parsed;
+        } catch { /* fall back to today UTC */ }
+
+        const candidateDates = [0, -1, -2, -3, -4].map((off) => utcDateString(latestMs, off));
+        const probed = await Promise.all(candidateDates.map(async (dateStr) => {
+          try {
+            const url = `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${encodeURIComponent(spec.gibsLayer)}/default/${encodeURIComponent(dateStr)}/${encodeURIComponent(spec.matrixSet)}/0/0/0.${spec.ext}`;
+            const res = await fetch(url, {
+              credentials: 'omit',
+              cache: force ? 'no-cache' : 'default',
+              signal: AbortSignal.timeout(8000),
+            });
+            if (!res.ok) return { dateStr, ok: false, bytes: 0 };
+            const buf = await res.arrayBuffer();
+            return { dateStr, ok: true, bytes: buf.byteLength };
+          } catch {
+            return { dateStr, ok: false, bytes: 0 };
+          }
+        }));
+        const resolved = resolveProbedGibsDailyOptions(probed, Date.now());
+        if (resolved) {
+          gibsDailyCache.set(spec.id, { ts: Date.now(), resolved });
+          return resolved;
+        }
+        return null;
+      } finally {
+        gibsDailyInflight.delete(spec.id);
+      }
+    })();
+
+    gibsDailyInflight.set(spec.id, p);
+    return p;
   }
 
   async function fetchRealEarthLatestTime(product, force = false) {
@@ -918,6 +983,8 @@ export function initImagery({
           sublabel = [v.label, geoRes, 'Live'].filter(Boolean).join(' · ');
         }
       } else if (spec.kind === 'gibs-daily') {
+        await discoverGibsDailyOptions(spec, !!bust);
+        if (myToken !== overlayToken) return;
         const opt = currentDateOption(spec, dateMode);
         const dateStr = opt?.dateStr || currentDateStr(spec, dateMode);
         const dailyRes = resolveResolutionLabel(spec);
@@ -1366,6 +1433,7 @@ export function initImagery({
     cacheBust = Date.now();
     headAgeCache.clear();
     gibsTimeCache.clear();
+    gibsDailyCache.delete(activeSpec.id);
     realEarthTimeCache.clear();
     mosaicCache.clear();
     eumetsatTimesCache = null;
@@ -1373,6 +1441,8 @@ export function initImagery({
     if (activeSpec.kind === 'stac') {
       stacCache.delete(`${activeSpec.id}:${activeSpec.platform}`);
       loadStacForPanel(true);
+    } else if (activeSpec.kind === 'gibs-daily') {
+      loadGibsDailyForPanel(true);
     } else {
       renderPanel();
     }
@@ -1391,6 +1461,7 @@ export function initImagery({
     cacheBust = Date.now();
     headAgeCache.clear();
     gibsTimeCache.clear();
+    gibsDailyCache.clear();
     realEarthTimeCache.clear();
     mosaicCache.clear();
     eumetsatTimesCache = null;
@@ -1406,6 +1477,7 @@ export function initImagery({
     if (activeSpec && activeSpec.id === activeOverlay.spec.id) {
       panelState.captureIso = null;
       if (activeSpec.kind === 'stac') loadStacForPanel(true);
+      else if (activeSpec.kind === 'gibs-daily') loadGibsDailyForPanel(true);
       else renderPanel();
     }
   }
@@ -1574,7 +1646,9 @@ export function initImagery({
         ? formatCaptureTime(panelState.captureIso, { dateOnly: true })
         : (dateStr === 'default' ? 'Latest global mosaic' : dateStr);
       const dailyRes = resolveResolutionLabel(activeSpec);
-      const statusLabel = opt ? (opt.complete ? 'complete' : `in progress (~${opt.coveragePct}%)`) : '';
+      const statusLabel = opt
+        ? (opt.complete ? (opt.delayed ? 'latest available' : 'complete') : `in progress (~${opt.coveragePct}%)`)
+        : '';
       metaEl.textContent = [
         dateStr === 'default' ? `Mosaic date: ${resolvedDate}` : `Mosaic date: ${resolvedDate} UTC`,
         statusLabel,
@@ -1753,9 +1827,10 @@ export function initImagery({
       const controls = document.createElement('div');
       controls.className = 'imagery-pills';
 
-      if (spec.supportsDateToggle) {
+      if (spec.supportsDateToggle && !panelState.loading) {
         const effMode = effectiveDateMode(spec, panelState.dateMode);
-        for (const opt of gibsDailyDateOptions(Date.now()).options) {
+        const dailyOpts = getGibsDailyOptions(spec, Date.now());
+        for (const opt of (dailyOpts?.options || gibsDailyDateOptions(Date.now()).options)) {
           const b = document.createElement('button');
           b.type = 'button';
           b.className = `im-pill${effMode === opt.mode ? ' active' : ''}`;
@@ -1786,14 +1861,18 @@ export function initImagery({
       }
       box.appendChild(controls);
 
-      const activeDateOpt = currentDateOption(spec, panelState.dateMode);
-      if (activeDateOpt) {
-        pill.textContent = activeDateOpt.complete
-          ? activeDateOpt.dateStr
-          : `${activeDateOpt.dateStr} · ~${activeDateOpt.coveragePct}%`;
+      if (panelState.loading) {
+        pill.textContent = 'Checking…';
       } else {
-        const dStr = currentDateStr(spec, panelState.dateMode);
-        pill.textContent = dStr === 'default' ? 'Latest' : dStr;
+        const activeDateOpt = currentDateOption(spec, panelState.dateMode);
+        if (activeDateOpt) {
+          pill.textContent = activeDateOpt.complete
+            ? activeDateOpt.dateStr
+            : `${activeDateOpt.dateStr} · ~${activeDateOpt.coveragePct}%`;
+        } else {
+          const dStr = currentDateStr(spec, panelState.dateMode);
+          pill.textContent = dStr === 'default' ? 'Latest' : dStr;
+        }
       }
     }
 
@@ -2003,6 +2082,11 @@ export function initImagery({
         olciBtn.addEventListener('click', () => toggleOverlay(spec, {}));
         box.appendChild(olciBtn);
       }
+    } else if (spec.kind === 'gibs-daily' && panelState.loading) {
+      const loading = document.createElement('div');
+      loading.className = 'imagery-note';
+      loading.textContent = 'Checking latest available mosaic…';
+      box.appendChild(loading);
     } else {
       const activeVar = currentVariant(spec, panelState.variantIdx);
       const hasCachedEumTime = spec.kind === 'eumetsat-wms'
@@ -2027,13 +2111,20 @@ export function initImagery({
       const panelRes = resolveResolutionLabel(spec, { variantIdx: panelState.variantIdx });
       const resSuffix = panelRes ? ` · ${panelRes}` : '';
 
-      if (spec.kind === 'gibs-daily' && !spec.useDefaultDate) {
-        const opt = currentDateOption(spec, panelState.dateMode);
-        const dStr = opt?.dateStr || currentDateStr(spec, panelState.dateMode);
+      const dailyOpt = spec.kind === 'gibs-daily' ? currentDateOption(spec, panelState.dateMode) : null;
+      if (spec.kind === 'gibs-daily' && (dailyOpt || !spec.useDefaultDate)) {
+        const dStr = dailyOpt?.dateStr || currentDateStr(spec, panelState.dateMode);
         panelState.captureIso = `${dStr}T00:00:00Z`;
-        captureMeta.textContent = opt && !opt.complete
-          ? `Mosaic date: ${dStr} UTC · in progress (~${opt.coveragePct}%, finishes ~04:00 UTC)${resSuffix}`
-          : `Mosaic date: ${dStr} UTC · complete global mosaic${resSuffix}`;
+        if (spec.useDefaultDate) {
+          captureMeta.textContent = `Mosaic date: ${dStr} UTC · latest archive${resSuffix}`;
+          pill.textContent = dStr;
+        } else if (dailyOpt && !dailyOpt.complete) {
+          captureMeta.textContent = `Mosaic date: ${dStr} UTC · in progress (~${dailyOpt.coveragePct}%, finishes ~04:00 UTC)${resSuffix}`;
+        } else if (dailyOpt?.delayed) {
+          captureMeta.textContent = `Mosaic date: ${dStr} UTC · latest available (newer day not yet on NASA GIBS)${resSuffix}`;
+        } else {
+          captureMeta.textContent = `Mosaic date: ${dStr} UTC · complete global mosaic${resSuffix}`;
+        }
       } else {
         if (panelState.captureIso) {
           if (spec.kind === 'gibs-daily') {
@@ -2171,6 +2262,31 @@ export function initImagery({
     }
   }
 
+  async function loadGibsDailyForPanel(force = false) {
+    if (!activeSpec || activeSpec.kind !== 'gibs-daily') return;
+    const spec = activeSpec;
+    const myToken = panelToken;
+    const cached = gibsDailyCache.get(spec.id);
+    if (!force && cached && Date.now() - cached.ts < GIBS_DAILY_CACHE_TTL_MS) {
+      if (cached.resolved?.options?.length
+        && !cached.resolved.options.some((o) => o.mode === panelState.dateMode)) {
+        panelState.dateMode = cached.resolved.defaultMode || 'complete';
+      }
+      renderPanel();
+      return;
+    }
+    panelState.loading = true;
+    renderPanel();
+    const resolved = await discoverGibsDailyOptions(spec, force);
+    if (myToken !== panelToken) return;
+    panelState.loading = false;
+    if (resolved?.options?.length
+      && !resolved.options.some((o) => o.mode === panelState.dateMode)) {
+      panelState.dateMode = resolved.defaultMode || 'complete';
+    }
+    renderPanel();
+  }
+
   function show(sat, satrec) {
     clearPanel();
     const spec = resolveImagerySpec(sat);
@@ -2194,6 +2310,8 @@ export function initImagery({
 
     if (spec.kind === 'stac') {
       loadStacForPanel(false);
+    } else if (spec.kind === 'gibs-daily') {
+      loadGibsDailyForPanel(false);
     } else {
       renderPanel();
     }

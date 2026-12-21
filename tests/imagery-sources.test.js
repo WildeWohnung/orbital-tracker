@@ -10,6 +10,7 @@ import {
   utcDateString,
   defaultGibsDate,
   gibsDailyDateOptions,
+  resolveProbedGibsDailyOptions,
   formatRelativeAge,
   formatCaptureTime,
   parseEumetsatLayerTimes,
@@ -131,6 +132,53 @@ describe('date and age helpers', () => {
     const lateUtc = gibsDailyDateOptions(Date.UTC(2026, 11, 11, 23, 30, 0));
     expect(lateUtc.options[0]).toMatchObject({ mode: 'partial', dateStr: '2026-12-11', complete: false, label: 'Today UTC · ~81%' });
     expect(lateUtc.options[1]).toMatchObject({ mode: 'complete', dateStr: '2026-12-10', complete: true, label: 'Yesterday · Full' });
+  });
+
+  it('skips blank GIBS days and selects the latest non-blank complete mosaic', () => {
+    const now = Date.UTC(2026, 11, 21, 12, 30, 0);
+
+    // NOAA-20 blank-yesterday gap: 2026-12-20 is a 1,835-byte blank tile
+    const noaa20 = resolveProbedGibsDailyOptions([
+      { dateStr: '2026-12-21', ok: false, bytes: 0 },
+      { dateStr: '2026-12-20', ok: true, bytes: 1835 },
+      { dateStr: '2026-12-19', ok: true, bytes: 15512 },
+      { dateStr: '2026-12-18', ok: true, bytes: 16000 },
+    ], now);
+    expect(noaa20).toMatchObject({ defaultMode: 'complete', delayed: true });
+    expect(noaa20.options.map((o) => ({ mode: o.mode, dateStr: o.dateStr, label: o.label, complete: o.complete }))).toEqual([
+      { mode: 'complete', dateStr: '2026-12-19', label: 'Dec 19 · Full', complete: true },
+      { mode: 'prev', dateStr: '2026-12-18', label: 'Dec 18 · Full', complete: true },
+    ]);
+
+    // Terra archive gap: 2026-12-02 is a 1,858-byte blank tile
+    const terra = resolveProbedGibsDailyOptions([
+      { dateStr: '2026-12-02', ok: true, bytes: 1858 },
+      { dateStr: '2026-12-01', ok: true, bytes: 13749 },
+      { dateStr: '2026-11-30', ok: true, bytes: 17127 },
+    ], now);
+    expect(terra).toMatchObject({ defaultMode: 'complete', delayed: true });
+    expect(terra.options.map((o) => ({ mode: o.mode, dateStr: o.dateStr, label: o.label, complete: o.complete }))).toEqual([
+      { mode: 'complete', dateStr: '2026-12-01', label: 'Dec 1 · Full', complete: true },
+      { mode: 'prev', dateStr: '2026-11-30', label: 'Nov 30 · Full', complete: true },
+    ]);
+
+    // Healthy NOAA-21: partial today + complete yesterday
+    const noaa21 = resolveProbedGibsDailyOptions([
+      { dateStr: '2026-12-21', ok: true, bytes: 6805 },
+      { dateStr: '2026-12-20', ok: true, bytes: 16341 },
+      { dateStr: '2026-12-19', ok: true, bytes: 16500 },
+    ], now);
+    expect(noaa21).toMatchObject({ defaultMode: 'complete', delayed: false });
+    expect(noaa21.options.map((o) => ({ mode: o.mode, dateStr: o.dateStr, label: o.label, complete: o.complete }))).toEqual([
+      { mode: 'partial', dateStr: '2026-12-21', label: 'Today UTC · ~41%', complete: false },
+      { mode: 'complete', dateStr: '2026-12-20', label: 'Yesterday · Full', complete: true },
+    ]);
+
+    // All 404 or all blank tiles return null
+    expect(resolveProbedGibsDailyOptions([
+      { dateStr: '2026-12-21', ok: false, bytes: 0 },
+      { dateStr: '2026-12-20', ok: true, bytes: 1835 },
+    ], now)).toBeNull();
   });
 
   it('formats relative age strings cleanly', () => {

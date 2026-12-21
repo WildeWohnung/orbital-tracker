@@ -5,6 +5,15 @@
 
 const DAY_MS = 86_400_000;
 const GIBS_LAG_HOURS = 4;
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function formatShortUtcDate(dateStr) {
+  if (typeof dateStr !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return String(dateStr || '');
+  const monthIdx = Number(dateStr.slice(5, 7)) - 1;
+  const day = Number(dateStr.slice(8, 10));
+  const mon = MONTHS_SHORT[monthIdx] || dateStr.slice(5, 7);
+  return `${mon} ${day}`;
+}
 
 /**
  * Format a timestamp as UTC 'YYYY-MM-DD' with an optional day offset.
@@ -91,6 +100,109 @@ export function gibsDailyDateOptions(nowMs = Date.now()) {
 export function defaultGibsDate(nowMs = Date.now()) {
   const { options } = gibsDailyDateOptions(nowMs);
   return options.find((o) => o.complete)?.dateStr || utcDateString(nowMs, -1);
+}
+
+/**
+ * Inspect probed NASA GIBS tile `0/0/0.{ext}` results (`[{ dateStr, ok, bytes }]`,
+ * ordered newest -> oldest), reject 404s and blank black tiles, and build date
+ * selector options anchored on the newest non-blank mosaic.
+ */
+export function resolveProbedGibsDailyOptions(
+  candidates,
+  nowMs = Date.now(),
+  { minNonBlankBytes = 2400, minNonBlankRatio = 0.22, completeRatio = 0.68 } = {},
+) {
+  if (!Array.isArray(candidates) || !candidates.length) return null;
+  const okCandidates = candidates.filter((c) => (
+    c
+    && c.ok === true
+    && typeof c.dateStr === 'string'
+    && /^\d{4}-\d{2}-\d{2}$/.test(c.dateStr)
+    && Number.isFinite(c.bytes)
+    && c.bytes >= minNonBlankBytes
+  ));
+  if (!okCandidates.length) return null;
+
+  const maxBytes = Math.max(...okCandidates.map((c) => c.bytes));
+  const minAccepted = Math.max(minNonBlankBytes, maxBytes * minNonBlankRatio);
+  const nonBlank = okCandidates.filter((c) => c.bytes >= minAccepted);
+  if (!nonBlank.length) return null;
+
+  const sortedOlder = nonBlank.slice(1).map((c) => c.bytes).sort((a, b) => a - b);
+  const refBytes = sortedOlder.length
+    ? sortedOlder[Math.floor(sortedOlder.length / 2)]
+    : nonBlank[0].bytes;
+  const completeThreshold = refBytes * completeRatio;
+
+  const tagged = nonBlank.map((c) => ({
+    ...c,
+    complete: c.bytes >= completeThreshold,
+  }));
+  const latestComplete = tagged.find((c) => c.complete) || tagged[0];
+  const latestPartial = tagged[0] !== latestComplete && !tagged[0].complete ? tagged[0] : null;
+  const expectedComplete = defaultGibsDate(nowMs);
+  const isDelayed = latestComplete.dateStr < expectedComplete;
+  const todayStr = utcDateString(nowMs, 0);
+  const yesterdayStr = utcDateString(nowMs, -1);
+
+  const completeWord = latestComplete.dateStr === todayStr
+    ? 'Today'
+    : latestComplete.dateStr === yesterdayStr
+      ? 'Yesterday'
+      : formatShortUtcDate(latestComplete.dateStr);
+  const completeOpt = {
+    mode: 'complete',
+    dateStr: latestComplete.dateStr,
+    coveragePct: 100,
+    label: `${completeWord} · Full`,
+    title: isDelayed
+      ? `${latestComplete.dateStr} UTC · latest available complete mosaic (newer day not yet published on NASA GIBS)`
+      : `${latestComplete.dateStr} UTC · latest complete global mosaic`,
+    complete: true,
+    delayed: isDelayed,
+  };
+
+  if (latestPartial) {
+    const partialWord = latestPartial.dateStr === todayStr
+      ? 'Today UTC'
+      : latestPartial.dateStr === yesterdayStr
+        ? 'Yesterday'
+        : formatShortUtcDate(latestPartial.dateStr);
+    const coveragePct = Math.min(95, Math.max(5, Math.round((latestPartial.bytes / refBytes) * 100)));
+    const partialOpt = {
+      mode: 'partial',
+      dateStr: latestPartial.dateStr,
+      coveragePct,
+      label: `${partialWord} · ~${coveragePct}%`,
+      title: `${latestPartial.dateStr} UTC · in progress (~${coveragePct}%)`,
+      complete: false,
+      delayed: false,
+    };
+    return {
+      defaultMode: 'complete',
+      options: [partialOpt, completeOpt],
+      delayed: isDelayed,
+    };
+  }
+
+  const prevComplete = tagged.find((c) => c.complete && c.dateStr !== latestComplete.dateStr);
+  const prevOpt = prevComplete
+    ? {
+      mode: 'prev',
+      dateStr: prevComplete.dateStr,
+      coveragePct: 100,
+      label: `${formatShortUtcDate(prevComplete.dateStr)} · Full`,
+      title: `${prevComplete.dateStr} UTC · previous complete global mosaic`,
+      complete: true,
+      delayed: isDelayed,
+    }
+    : null;
+
+  return {
+    defaultMode: 'complete',
+    options: prevOpt ? [completeOpt, prevOpt] : [completeOpt],
+    delayed: isDelayed,
+  };
 }
 
 /**
