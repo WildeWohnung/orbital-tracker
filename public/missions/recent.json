@@ -1,6 +1,33 @@
 {
- "updated": "2026-12-17",
+ "updated": "2026-12-21",
  "previous": [
+  {
+   "name": "Long March 8A | SatNet LEO Group 32",
+   "date": "2026-12-21T00:46:00Z",
+   "agency": "China Aerospace Science and Technology Corporation",
+   "status": "Success",
+   "desc": "A batch of 9 Low Earth Orbit communication satellites for the Chinese state owned SatNet constellation operated by the China Satellite Network Group. The constellation will eventually consists of 13000 satellites.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/cz-8a_launch_2_image_20251206093107.jpeg",
+   "pad": "Wenchang Space Launch Site, People's Republic of China"
+  },
+  {
+   "name": "Falcon 9 Block 5 | Amazon Leo (LF-04)",
+   "date": "2026-12-19T11:18:00Z",
+   "agency": "SpaceX",
+   "status": "Success",
+   "desc": "Amazon Leo, formerly known as Project Kuiper, is a mega constellation of satellites in Low Earth Orbit designed to offer broadband internet access managed by Kuiper Systems LLC, a subsidiary of Amazon. This constellation is planned to be composed of 3,276 sate",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_image_20230807133459.jpeg",
+   "pad": "Cape Canaveral SFS, FL, USA"
+  },
+  {
+   "name": "Long March 6A | Yaogan 50-05",
+   "date": "2026-12-18T17:12:00Z",
+   "agency": "China Aerospace Science and Technology Corporation",
+   "status": "Success",
+   "desc": "The Yaogan 50-05 is a Chinese military “remote sensing” satellite of unknown purposes.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/long_march_6a__image_20251209050223.jpeg",
+   "pad": "Taiyuan Satellite Launch Center, People's Republic of China"
+  },
   {
    "name": "Falcon 9 Block 5 | USSF-491",
    "date": "2026-12-17T06:19:16Z",
@@ -14,7 +41,7 @@
    "name": "HASTE | Blizzard",
    "date": "2026-12-16T20:39:00Z",
    "agency": "Rocket Lab",
-   "status": "In Flight",
+   "status": "Success",
    "desc": "Sub-orbital launch under Rocket Lab’s Hypersonic Accelerator Suborbital Test Electron (HASTE) program, details TBD.",
    "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg",
    "pad": "Wallops Flight Facility, Virginia, USA"
@@ -45,93 +72,30 @@
    "desc": "A batch of 9 Low Earth Orbit communication satellites for the Chinese state owned SatNet constellation operated by the China Satellite Network Group. The constellation will eventually consists of 13000 satellites.",
    "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/cz-12_on_its_la_image_20241128132937.jpg",
    "pad": "Wenchang Space Launch Site, People's Republic of China"
-  },
-  {
-   "name": "Falcon 9 Block 5 | USSF-321",
-   "date": "2026-12-14T02:10:58Z",
-   "agency": "SpaceX",
-   "status": "Success",
-   "desc": "A classified mission for the United States Space Force, possibly with a batch of Starshield satellites for the SB-AMTI program. The Space Based Airborne Target Indicator Program (SB-AMTI) aims to enhance the Space Force’s capabilities to the Joint Force throug",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20260816171423.jpg",
-   "pad": "Vandenberg SFB, CA, USA"
-  },
-  {
-   "name": "Falcon 9 Block 5 | NROL-53",
-   "date": "2026-12-11T14:00:00Z",
-   "agency": "SpaceX",
-   "status": "Success",
-   "desc": "Classified payload for the National Reconnaissance Office. It is suspected to be a next-generation radar imaging satellite based on the launch azimuth that shows it being launched to a retrograde orbit.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_image_20230807133459.jpeg",
-   "pad": "Vandenberg SFB, CA, USA"
-  },
-  {
-   "name": "Angara 1.2 | Kosmos (Unknown Payload)",
-   "date": "2026-12-11T10:50:00Z",
-   "agency": "Russian Space Forces",
-   "status": "Success",
-   "desc": "Classified satellite(s) for the Russian military.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/angara_1.2_-_ko_image_20261211062959.jpg",
-   "pad": "Plesetsk Cosmodrome, Russian Federation"
   }
  ],
  "upcoming": [
   {
-   "name": "HASTE | Blizzard",
-   "date": "2026-12-16T20:39:00Z",
-   "agency": "Rocket Lab",
-   "status": "In Flight",
-   "desc": "Sub-orbital launch under Rocket Lab’s Hypersonic Accelerator Suborbital Test Electron (HASTE) program, details TBD.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg",
-   "pad": "Wallops Flight Facility, Virginia, USA"
-  },
-  {
-   "name": "Falcon 9 Block 5 | USSF-491",
-   "date": "2026-12-17T06:19:16Z",
-   "agency": "SpaceX",
-   "status": "Success",
-   "desc": "A classified mission for the United States Space Force, with a batch of Starshield satellites for the SDN Backbone program. The Space Data Network Backbone (SDN Backbone) is a proliferated LEO satellite constellation which functions as an integrated communicat",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20260816171423.jpg",
-   "pad": "Vandenberg SFB, CA, USA"
-  },
-  {
-   "name": "Ariane 62 | Metop-SG B1",
-   "date": "2026-12-18T00:36:00Z",
-   "agency": "Arianespace",
-   "status": "Go",
-   "desc": "Second of EUMETSAT's second generation of Metop weather satellites.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/ariane_62_lifto_image_20240711132056.jpeg",
-   "pad": "Guiana Space Centre, French Guiana"
-  },
-  {
-   "name": "Long March 6A | Unknown Payload",
-   "date": "2026-12-18T17:10:00Z",
+   "name": "Long March 8A | SatNet LEO Group 32",
+   "date": "2026-12-21T00:46:00Z",
    "agency": "China Aerospace Science and Technology Corporation",
+   "status": "Success",
+   "desc": "A batch of 9 Low Earth Orbit communication satellites for the Chinese state owned SatNet constellation operated by the China Satellite Network Group. The constellation will eventually consists of 13000 satellites.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/cz-8a_launch_2_image_20251206093107.jpeg",
+   "pad": "Wenchang Space Launch Site, People's Republic of China"
+  },
+  {
+   "name": "Kuaizhou 11 | Unknown Payload",
+   "date": "2026-12-21T18:35:00Z",
+   "agency": "ExPace",
    "status": "Go",
    "desc": "Details TBD.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/long_march_6a__image_20251209050223.jpeg",
-   "pad": "Taiyuan Satellite Launch Center, People's Republic of China"
-  },
-  {
-   "name": "Falcon 9 Block 5 | Amazon Leo (LF-04)",
-   "date": "2026-12-19T08:53:00Z",
-   "agency": "SpaceX",
-   "status": "Go",
-   "desc": "Amazon Leo, formerly known as Project Kuiper, is a mega constellation of satellites in Low Earth Orbit designed to offer broadband internet access managed by Kuiper Systems LLC, a subsidiary of Amazon. This constellation is planned to be composed of 3,276 sate",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_image_20230807133459.jpeg",
-   "pad": "Cape Canaveral SFS, FL, USA"
-  },
-  {
-   "name": "Falcon 9 Block 5 | Starlink Group 15-21",
-   "date": "2026-12-19T16:35:00Z",
-   "agency": "SpaceX",
-   "status": "Go",
-   "desc": "A batch of 27 satellites for the Starlink mega-constellation - SpaceX's project for space-based Internet communication system.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon2520925_image_20221009234147.png",
-   "pad": "Vandenberg SFB, CA, USA"
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/kuaizhou_11_lif_image_20240520155835.jpg",
+   "pad": "Jiuquan Satellite Launch Center, People's Republic of China"
   },
   {
    "name": "Starship | Starlink Group 31-3 (Starship Flight 16)",
-   "date": "2026-12-20T21:00:00Z",
+   "date": "2026-12-21T21:10:35Z",
    "agency": "SpaceX",
    "status": "Go",
    "desc": "16th test flight of the two-stage Starship launch vehicle and 5th flight of Starship V3. 3rd Starship flight to deploy Starlink satellites (Starlink Group 31-3) into Low Earth Orbit. Both the booster and the ship are planned to be returned to their launch site",
@@ -139,13 +103,49 @@
    "pad": "SpaceX Starbase, TX, USA"
   },
   {
-   "name": "Long March 8A | SatNet LEO Group TBD?",
-   "date": "2026-12-20T23:00:00Z",
+   "name": "Ariane 62 | Metop-SG B1",
+   "date": "2026-12-22T00:36:00Z",
+   "agency": "Arianespace",
+   "status": "Go",
+   "desc": "Second of EUMETSAT's second generation of Metop weather satellites.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/ariane_62_lifto_image_20240711132056.jpeg",
+   "pad": "Guiana Space Centre, French Guiana"
+  },
+  {
+   "name": "Electron | LOX'd & Loaded (LOXSAT 1)",
+   "date": "2026-12-23T01:45:00Z",
+   "agency": "Rocket Lab",
+   "status": "Go",
+   "desc": "LOXSAT 1 is a demonstration satellite of a complete cryogenic oxygen fluid management system in orbit, developed by Eta Space and sponsored by NASA's Tipping Point program. The system will be integrated on a Rocket Lab Photon-LEO satellite bus and collect crit",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg",
+   "pad": "Rocket Lab Launch Complex 1, Mahia Peninsula, New Zealand"
+  },
+  {
+   "name": "Vega-C | IRIDE 1",
+   "date": "2026-12-23T09:44:25Z",
+   "agency": "Avio S.p.A",
+   "status": "Go",
+   "desc": "First dedicated launch for the European Space Agency's IRIDE Earth observation constellation, with six Nimbus SAR satellites onboard.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/vega-c_image_20220713154437.jpg",
+   "pad": "Guiana Space Centre, French Guiana"
+  },
+  {
+   "name": "Falcon 9 Block 5 | Starlink Group 15-21",
+   "date": "2026-12-23T20:02:00Z",
+   "agency": "SpaceX",
+   "status": "Go",
+   "desc": "A batch of 27 satellites for the Starlink mega-constellation - SpaceX's project for space-based Internet communication system.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon2520925_image_20221009234147.png",
+   "pad": "Vandenberg SFB, CA, USA"
+  },
+  {
+   "name": "Long March 2C | Unknown Payload",
+   "date": "2026-12-24T14:25:00Z",
    "agency": "China Aerospace Science and Technology Corporation",
-   "status": "TBC",
-   "desc": "A batch of 9 Low Earth Orbit communication satellites for the Chinese state owned SatNet constellation operated by the China Satellite Network Group. The constellation will eventually consists of 13000 satellites.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/cz-8a_launch_2_image_20251206093107.jpeg",
-   "pad": "Wenchang Space Launch Site, People's Republic of China"
+   "status": "Go",
+   "desc": "Details TBD.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/long_march_2_image_20230803100234.jpeg",
+   "pad": "Xichang Satellite Launch Center, People's Republic of China"
   }
  ]
 }
