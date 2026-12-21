@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-21T05:53:22.642Z",
+  "updatedAt": "2026-12-21T15:45:52.357Z",
   "launches": [
     {
       "id": "b6d8c3ba-e676-4366-b3fe-5769486a91ce",
@@ -71,28 +71,28 @@
       "targetInclination": 43,
       "status": "Go",
       "statusName": "Go for Launch",
-      "net": "2026-12-21T21:00:00Z",
-      "netPrecision": "MIN",
-      "netPrecisionName": "Minute",
+      "net": "2026-12-21T21:01:35Z",
+      "netPrecision": "SEC",
+      "netPrecisionName": "Second",
       "windowStart": "2026-12-21T21:00:00Z",
       "windowEnd": "2026-12-21T22:15:00Z",
       "webcastLive": false,
       "livestreams": [
         {
-          "url": "https://www.youtube.com/watch?v=xf5Wf5uXIdI",
-          "title": "SCRUBBED - SpaceX - Starship - Flight 16 - Starlink 31-3 - Pad 2 - Starbase, TX "
+          "url": "https://www.youtube.com/watch?v=sZ1Q-9AcoAs",
+          "title": "GO! - SpaceX - Starship - Flight 16 - Starlink 31-3 - Pad 2 - Starbase, TX - Spa"
         },
         {
-          "url": "https://x.com/i/broadcasts/2MELkbklKBlopK",
+          "url": "https://x.com/i/broadcasts/2YRrVkRznZoApm",
           "title": "Starship Flight 16"
         },
         {
-          "url": "https://www.youtube.com/watch?v=kzja17_1Lmc",
-          "title": "SpaceX Starship Flight 16 launch scrubbed (Dec. 20, 2026)"
+          "url": "https://www.youtube.com/watch?v=7A95TdC6PCg",
+          "title": "Watch Live: SpaceX Starship launch plus double catch planned"
         },
         {
-          "url": "https://www.youtube.com/watch?v=HP8cnsgYsn8",
-          "title": "[SCRUB] SPACEX LAUNCHES STARSHIP FLIGHT 16 - Launch & Booster Catch Attempt"
+          "url": "https://www.youtube.com/watch?v=Mx-Z-yyhORk",
+          "title": "SPACEX LAUNCHES STARSHIP FLIGHT 16 - Launch & Booster Catch Attempt 2"
         }
       ],
       "padName": "Orbital Launch Pad 2",

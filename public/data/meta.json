@@ -1,16 +1,16 @@
 {
- "stamp": "099f976ecc308b26",
- "fetchedAt": 1797832399994,
+ "stamp": "9ff741dd0c36fe2b",
+ "fetchedAt": 1797867946294,
  "satcatFetchedAt": 1797803146003,
- "activeListAt": 1797832399994,
+ "activeListAt": 1797867946294,
  "catalogueAt": null,
  "source": "celestrak",
- "epoch": 1797774335175,
+ "epoch": 1797817943807,
  "counts": {
   "active": 16949,
   "inactive": 0,
   "rocketbodies": 0,
-  "debris": 2684,
+  "debris": 2683,
   "details": 19631,
   "sixDigit": 1205
  },
