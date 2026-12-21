@@ -1372,6 +1372,11 @@ body.tl-on:not(.system-mode):not(.moon-mode):not(.clip-mode) #tl-era { top: calc
 }
 .imagery-full-btn:hover { border-color: #FFB454; color: #FFB454; }
 .imagery-secondary-btn { margin-top: 6px; }
+.imagery-globe-controls {
+  margin-top: 8px; padding-top: 8px; border-top: 1px solid #1E2A3A;
+}
+.imagery-globe-controls .imagery-pills { margin-bottom: 6px; }
+.imagery-globe-controls .imagery-secondary-btn { margin-top: 0; }
 .imagery-retry-btn {
   padding: 3px 9px; border-radius: 4px; cursor: pointer;
   background: rgba(255, 180, 84, 0.14); border: 1px solid #FFB454; color: #FFD9A0;

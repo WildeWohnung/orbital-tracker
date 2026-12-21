@@ -206,6 +206,54 @@ export function resolveProbedGibsDailyOptions(
 }
 
 /**
+ * Resolve the EUMETSAT WMS `TIME` parameter for daily Sentinel-3 OLCI global composites.
+ * Completed days use bare 'YYYY-MM-DD' so GeoServer's `nearestValue="1"` does not snap
+ * `23:59:59Z` into the following day.
+ */
+export function resolveEumetsatDailyTime(dateMode = 'complete', latestIso = '', nowMs = Date.now()) {
+  const { options } = gibsDailyDateOptions(nowMs);
+  const effMode = dateMode === 'today'
+    ? 'partial'
+    : dateMode === 'yesterday'
+      ? 'complete'
+      : (dateMode === 'partial' || dateMode === 'complete' ? dateMode : 'complete');
+  const opt = options.find((o) => o.mode === effMode) || options.find((o) => o.complete) || options[0];
+  const parsedLatest = typeof latestIso === 'string' ? Date.parse(latestIso) : NaN;
+  const latestDate = Number.isFinite(parsedLatest) ? new Date(parsedLatest).toISOString().slice(0, 10) : '';
+
+  if (opt.mode === 'partial') {
+    if (latestDate && latestDate === opt.dateStr) {
+      return {
+        mode: 'partial',
+        dateStr: opt.dateStr,
+        timeParam: latestIso,
+        complete: false,
+        coveragePct: opt.coveragePct,
+        displayTime: formatCaptureTime(latestIso),
+      };
+    }
+    return {
+      mode: 'partial',
+      dateStr: opt.dateStr,
+      timeParam: opt.dateStr,
+      complete: false,
+      coveragePct: opt.coveragePct,
+      displayTime: `${opt.dateStr} (~${opt.coveragePct}%)`,
+    };
+  }
+
+  const targetDate = latestDate && latestDate < opt.dateStr ? latestDate : opt.dateStr;
+  return {
+    mode: 'complete',
+    dateStr: targetDate,
+    timeParam: targetDate,
+    complete: true,
+    coveragePct: 100,
+    displayTime: targetDate,
+  };
+}
+
+/**
  * Format an ISO timestamp or epoch milliseconds into a concise relative age.
  */
 export function formatRelativeAge(isoOrMs, nowMs = Date.now()) {
@@ -536,6 +584,408 @@ export function extractSarQuad(feature) {
   return { tl: p2, tr: p1, br: p0, bl: p3 };
 }
 
+function stripClosingVertex(raw) {
+  if (!Array.isArray(raw) || raw.length < 4) return null;
+  const ring = raw.map((pt) => [Number(pt?.[0]), Number(pt?.[1])]);
+  if (ring.some(([lon, lat]) => !Number.isFinite(lon) || !Number.isFinite(lat))) return null;
+  const first = ring[0];
+  const last = ring[ring.length - 1];
+  const unique = (ring.length > 3 && Math.abs(first[0] - last[0]) < 1e-6 && Math.abs(first[1] - last[1]) < 1e-6)
+    ? ring.slice(0, -1)
+    : ring;
+  return unique.length >= 3 ? unique : null;
+}
+
+function ringSignedArea(ring) {
+  let area = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const [x1, y1] = ring[i];
+    const [x2, y2] = ring[(i + 1) % ring.length];
+    area += x1 * y2 - x2 * y1;
+  }
+  return area / 2;
+}
+
+function normalizeAntimeridianRing(ring) {
+  if (!Array.isArray(ring) || !ring.length) return [];
+  const out = [[ring[0][0], ring[0][1]]];
+  for (let i = 1; i < ring.length; i++) {
+    let [lon, lat] = ring[i];
+    const prevLon = out[i - 1][0];
+    while (lon - prevLon > 180) lon -= 360;
+    while (lon - prevLon < -180) lon += 360;
+    out.push([lon, lat]);
+  }
+  return out;
+}
+
+/**
+ * Unwrap a 2-part antimeridian-split GeoJSON `MultiPolygon` (one ring touching
+ * `-180°` and one touching `+180°`) into a single continuous CCW ring in
+ * unwrapped longitude space (e.g. `[-195°, -150°]`), or null if unsupported.
+ */
+export function unwrapAntimeridianMultiPolygon(geometry) {
+  if (!geometry || geometry.type !== 'MultiPolygon' || !Array.isArray(geometry.coordinates)) return null;
+  if (geometry.coordinates.length !== 2) return null;
+  const rA = stripClosingVertex(geometry.coordinates[0]?.[0]);
+  const rB = stripClosingVertex(geometry.coordinates[1]?.[0]);
+  if (!rA || !rB) return null;
+
+  const touchesNeg = (r) => r.some(([lon]) => Math.abs(lon + 180) < 0.05);
+  const touchesPos = (r) => r.some(([lon]) => Math.abs(lon - 180) < 0.05);
+
+  let westRing;
+  let eastRing;
+  if (touchesNeg(rA) && touchesPos(rB)) {
+    westRing = rA;
+    eastRing = rB;
+  } else if (touchesNeg(rB) && touchesPos(rA)) {
+    westRing = rB;
+    eastRing = rA;
+  } else {
+    return null;
+  }
+
+  // Shift the +180 side by -360 so both pieces live continuously around -180°.
+  const u0 = westRing.map(([lon, lat]) => [lon > 0 ? lon - 360 : lon, lat]);
+  const u1 = eastRing.map(([lon, lat]) => [lon > 0 ? lon - 360 : lon, lat]);
+  const onMeridian = ([lon]) => Math.abs(lon + 180) < 0.05;
+  const samePt = (a, b) => Math.abs(a[0] - b[0]) < 0.05 && Math.abs(a[1] - b[1]) < 0.05;
+
+  // Case 1: Both rings share an exact reversed meridian cut edge (a->b in u0, b'->a' in u1).
+  for (let i = 0; i < u0.length; i++) {
+    const iNext = (i + 1) % u0.length;
+    if (!onMeridian(u0[i]) || !onMeridian(u0[iNext])) continue;
+    for (let j = 0; j < u1.length; j++) {
+      const jNext = (j + 1) % u1.length;
+      if (!onMeridian(u1[j]) || !onMeridian(u1[jNext])) continue;
+      if (samePt(u0[i], u1[jNext]) && samePt(u0[iNext], u1[j])) {
+        const merged = [];
+        for (let k = 0; k < u0.length; k++) merged.push(u0[(iNext + k) % u0.length]);
+        for (let k = 1; k < u1.length - 1; k++) merged.push(u1[(jNext + k) % u1.length]);
+        if (merged.length < 4) return null;
+        return ringSignedArea(merged) < 0 ? merged.reverse() : normalizeAntimeridianRing(merged);
+      }
+    }
+  }
+
+  // Case 2: One ring has a meridian edge and the other only touches one shared endpoint
+  // (observed on high-latitude CDSE Sentinel-3 granules where one clip vertex is omitted).
+  const trySingleVertexSplice = (base, other) => {
+    for (let i = 0; i < base.length; i++) {
+      if (!onMeridian(base[i])) continue;
+      for (let j = 0; j < other.length; j++) {
+        if (!samePt(base[i], other[j])) continue;
+        const prevOther = other[(j - 1 + other.length) % other.length];
+        const nextOther = other[(j + 1) % other.length];
+        let splice = null;
+        if (onMeridian(nextOther)) {
+          // Walk backwards from j-1 to (j+1) so the non-meridian arc continues into base[i].
+          splice = [];
+          for (let k = 1; k < other.length; k++) splice.push(other[(j + k) % other.length]);
+        } else if (onMeridian(prevOther)) {
+          splice = [];
+          for (let k = 1; k < other.length; k++) splice.push(other[(j - k + other.length) % other.length]);
+        }
+        if (!splice) continue;
+        const merged = [];
+        for (let k = 0; k < base.length; k++) {
+          const idx = (i + 1 + k) % base.length;
+          if (idx === i) {
+            merged.push(...splice, base[i]);
+          } else {
+            merged.push(base[idx]);
+          }
+        }
+        if (merged.length < 4) return null;
+        return ringSignedArea(merged) < 0 ? merged.reverse() : normalizeAntimeridianRing(merged);
+      }
+    }
+    return null;
+  };
+
+  return trySingleVertexSplice(u0, u1) || trySingleVertexSplice(u1, u0) || null;
+}
+
+function toUnitVec([lon, lat]) {
+  const la = (lat * Math.PI) / 180;
+  const lo = (lon * Math.PI) / 180;
+  return [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)];
+}
+
+function sphericalTurnAngleDeg(prev, curr, next) {
+  const p0 = toUnitVec(prev);
+  const p1 = toUnitVec(curr);
+  const p2 = toUnitVec(next);
+  const projTan = (q) => {
+    const dx = q[0] - p1[0];
+    const dy = q[1] - p1[1];
+    const dz = q[2] - p1[2];
+    const k = dx * p1[0] + dy * p1[1] + dz * p1[2];
+    const tx = dx - k * p1[0];
+    const ty = dy - k * p1[1];
+    const tz = dz - k * p1[2];
+    const len = Math.hypot(tx, ty, tz) || 1;
+    return [tx / len, ty / len, tz / len];
+  };
+  const tin = projTan(p0);
+  const tout = projTan(p2);
+  const c = Math.max(-1, Math.min(1, -(tin[0] * tout[0] + tin[1] * tout[1] + tin[2] * tout[2])));
+  return (Math.acos(c) * 180) / Math.PI;
+}
+
+function buildPatchFromCorners(ring, cornerIdxs, needsNeighborAlign = false) {
+  const sliceEdge = (fromIdx, toIdx) => {
+    const pts = [];
+    let i = fromIdx;
+    const guard = ring.length + 1;
+    for (let step = 0; step < guard; step++) {
+      pts.push(ring[i]);
+      if (i === toIdx) break;
+      i = (i + 1) % ring.length;
+    }
+    return pts;
+  };
+  const [iBL, iBR, iTR, iTL] = cornerIdxs;
+  const bottomEdge = sliceEdge(iBL, iBR);
+  const rightEdge = sliceEdge(iBR, iTR).reverse(); // TR -> BR (top -> bottom)
+  const topEdge = sliceEdge(iTR, iTL).reverse();   // TL -> TR (left -> right)
+  const leftEdge = sliceEdge(iTL, iBL);            // TL -> BL (top -> bottom)
+
+  let minLon = Infinity;
+  let maxLon = -Infinity;
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  for (const [lon, lat] of ring) {
+    if (lon < minLon) minLon = lon;
+    if (lon > maxLon) maxLon = lon;
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+  }
+  return {
+    tl: ring[iTL],
+    tr: ring[iTR],
+    br: ring[iBR],
+    bl: ring[iBL],
+    topEdge,
+    bottomEdge,
+    leftEdge,
+    rightEdge,
+    unwrappedBbox: [minLon, minLat, maxLon, maxLat],
+    crossesAntimeridian: minLon < -180 || maxLon > 180,
+    ...(needsNeighborAlign ? { needsNeighborAlign: true } : {}),
+  };
+}
+
+function rotateOlciPatch(patch, steps) {
+  const s = ((steps % 4) + 4) % 4;
+  if (s === 0) return patch;
+  const c = [patch.bl, patch.br, patch.tr, patch.tl];
+  const ccwEdges = [
+    patch.bottomEdge,                 // c0 -> c1
+    [...patch.rightEdge].reverse(),   // c1 -> c2
+    [...patch.topEdge].reverse(),     // c2 -> c3
+    patch.leftEdge,                   // c3 -> c0
+  ];
+  const rC = [c[s], c[(s + 1) % 4], c[(s + 2) % 4], c[(s + 3) % 4]];
+  const rE = [ccwEdges[s], ccwEdges[(s + 1) % 4], ccwEdges[(s + 2) % 4], ccwEdges[(s + 3) % 4]];
+  return {
+    ...patch,
+    bl: rC[0],
+    br: rC[1],
+    tr: rC[2],
+    tl: rC[3],
+    bottomEdge: rE[0],
+    rightEdge: [...rE[1]].reverse(),
+    topEdge: [...rE[2]].reverse(),
+    leftEdge: rE[3],
+  };
+}
+
+function lonLatDistWrapped(a, b) {
+  let dLon = a[0] - b[0];
+  while (dLon > 180) dLon -= 360;
+  while (dLon < -180) dLon += 360;
+  return Math.hypot(dLon, a[1] - b[1]);
+}
+
+/**
+ * Extract a curved 4-corner Coons patch from a Sentinel-3 OLCI STAC GeoJSON feature.
+ * Handles both standard `Polygon` footprints (4 to 10+ vertices along polar curves)
+ * and 2-part antimeridian-split `MultiPolygon` footprints.
+ */
+export function extractOlciPatch(feature) {
+  const geom = feature?.geometry;
+  if (!geom) return null;
+  let ring = null;
+  let isMulti = false;
+  if (geom.type === 'Polygon') {
+    ring = extractFootprintRing(feature);
+  } else if (geom.type === 'MultiPolygon') {
+    ring = unwrapAntimeridianMultiPolygon(geom);
+    isMulti = true;
+  }
+  if (!ring || ring.length < 4) return null;
+  if (ringSignedArea(ring) < 0) ring = [...ring].reverse();
+
+  const n = ring.length;
+  const angles = ring.map((_, i) => ({
+    i,
+    deg: sphericalTurnAngleDeg(ring[(i - 1 + n) % n], ring[i], ring[(i + 1) % n]),
+  }));
+  const top4 = [...angles].sort((a, b) => b.deg - a.deg).slice(0, 4).sort((a, b) => a.i - b.i);
+  if (top4.length < 4 || Math.min(...top4.map((x) => x.deg)) < 45) return null;
+
+  let cornerIdxs = top4.map((x) => x.i);
+  if (!isMulti) {
+    // Verified on real CDSE Sentinel-3A/3B Polygons (42°N to 84°S and across South Pole):
+    // vertex 0 is always BL (end-left), traversed CCW: BL -> BR -> TR -> TL.
+    let bestPos = 0;
+    let bestDist = Infinity;
+    for (let k = 0; k < 4; k++) {
+      const idx = cornerIdxs[k];
+      const d = Math.min(idx, n - idx);
+      if (d < bestDist) { bestDist = d; bestPos = k; }
+    }
+    cornerIdxs = [
+      cornerIdxs[bestPos],
+      cornerIdxs[(bestPos + 1) % 4],
+      cornerIdxs[(bestPos + 2) % 4],
+      cornerIdxs[(bestPos + 3) % 4],
+    ];
+    return buildPatchFromCorners(ring, cornerIdxs, false);
+  }
+
+  // Initial heuristic for unwrapped MultiPolygons; refined by alignOlciBurstPatches().
+  const basePatch = buildPatchFromCorners(ring, cornerIdxs, true);
+  const orbitState = String(feature?.properties?.['sat:orbit_state'] || '').toLowerCase();
+  const [, sLat, , nLat] = basePatch.unwrappedBbox;
+  const midLat = (sLat + nLat) / 2;
+  let bestRot = 0;
+  let bestScore = -Infinity;
+  for (let rot = 0; rot < 4; rot++) {
+    const p = rotateOlciPatch(basePatch, rot);
+    const startLon = (p.tl[0] + p.tr[0]) / 2;
+    const startLat = (p.tl[1] + p.tr[1]) / 2;
+    const endLon = (p.bl[0] + p.br[0]) / 2;
+    const endLat = (p.bl[1] + p.br[1]) / 2;
+    const dLon = endLon - startLon;
+    const dLat = endLat - startLat;
+    let score = 0;
+    if (orbitState === 'ascending') {
+      score = dLat - dLon * 0.5;
+    } else if (Math.abs(midLat) >= 72) {
+      score = -dLon - Math.abs(dLat) * 0.1;
+    } else {
+      score = -dLat - dLon * 0.2;
+    }
+    if (score > bestScore) { bestScore = score; bestRot = rot; }
+  }
+  return rotateOlciPatch(basePatch, bestRot);
+}
+
+/**
+ * Snap any antimeridian `MultiPolygon` Sentinel-3 patch whose initial corner
+ * rotation is flagged `needsNeighborAlign` onto the shared edge of a consecutive
+ * neighbor granule in the burst (matching within 0.5°).
+ */
+export function alignOlciBurstPatches(scenes, maxEdgeErrDeg = 0.5) {
+  if (!Array.isArray(scenes) || scenes.length < 2) return scenes;
+  const pending = scenes.filter((s) => s?.swathPatch?.needsNeighborAlign);
+  if (!pending.length) return scenes;
+
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const sc of scenes) {
+      const p0 = sc?.swathPatch;
+      if (!p0?.needsNeighborAlign) continue;
+      let bestPatch = null;
+      let bestErr = maxEdgeErrDeg;
+      for (const nb of scenes) {
+        if (nb === sc || !nb?.swathPatch || nb.swathPatch.needsNeighborAlign) continue;
+        const np = nb.swathPatch;
+        for (let rot = 0; rot < 4; rot++) {
+          const cand = rotateOlciPatch(p0, rot);
+          // Compare shared edge: cand top (tl,tr) vs neighbor bottom (bl,br), or reverse.
+          const errTopToBot = Math.max(
+            lonLatDistWrapped(cand.tl, np.bl),
+            lonLatDistWrapped(cand.tr, np.br),
+          );
+          const errBotToTop = Math.max(
+            lonLatDistWrapped(cand.bl, np.tl),
+            lonLatDistWrapped(cand.br, np.tr),
+          );
+          const err = Math.min(errTopToBot, errBotToTop);
+          if (err < bestErr) {
+            bestErr = err;
+            bestPatch = { ...cand };
+            delete bestPatch.needsNeighborAlign;
+          }
+        }
+      }
+      if (bestPatch) {
+        sc.swathPatch = bestPatch;
+        changed = true;
+      }
+    }
+  }
+  return scenes;
+}
+
+function samplePolyline(pts, t) {
+  if (!Array.isArray(pts) || !pts.length) return [0, 0];
+  if (pts.length === 1 || t <= 0) return pts[0];
+  if (t >= 1) return pts[pts.length - 1];
+  if (pts.length === 2) {
+    return [
+      pts[0][0] + (pts[1][0] - pts[0][0]) * t,
+      pts[0][1] + (pts[1][1] - pts[0][1]) * t,
+    ];
+  }
+  const cum = [0];
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    cum.push(total);
+  }
+  if (total < 1e-9) return pts[0];
+  const target = t * total;
+  for (let i = 1; i < pts.length; i++) {
+    if (cum[i] >= target) {
+      const seg = cum[i] - cum[i - 1];
+      const f = seg > 1e-9 ? (target - cum[i - 1]) / seg : 0;
+      return [
+        pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f,
+        pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f,
+      ];
+    }
+  }
+  return pts[pts.length - 1];
+}
+
+/**
+ * Evaluate a bilinearly blended Coons patch at `(u, v) ∈ [0, 1]²`.
+ * Reduces identically to bilinear quad interpolation when edges have 2 vertices
+ * and smoothly follows curved polar swath boundaries when edges have extra vertices.
+ */
+export function evalCoonsPatch(patch, u, v) {
+  const top = samplePolyline(patch.topEdge, u);
+  const bot = samplePolyline(patch.bottomEdge, u);
+  const left = samplePolyline(patch.leftEdge, v);
+  const right = samplePolyline(patch.rightEdge, v);
+  const w00 = (1 - u) * (1 - v);
+  const w10 = u * (1 - v);
+  const w01 = (1 - u) * v;
+  const w11 = u * v;
+  return [
+    (1 - v) * top[0] + v * bot[0] + (1 - u) * left[0] + u * right[0]
+      - (w00 * patch.tl[0] + w10 * patch.tr[0] + w01 * patch.bl[0] + w11 * patch.br[0]),
+    (1 - v) * top[1] + v * bot[1] + (1 - u) * left[1] + u * right[1]
+      - (w00 * patch.tl[1] + w10 * patch.tr[1] + w01 * patch.bl[1] + w11 * patch.br[1]),
+  ];
+}
+
 /**
  * Group scenes into spatial clusters so contiguous/nearby granules stitch into one
  * crisp canvas while large inter-orbit gaps or antimeridian wraps stay separate.
@@ -550,11 +1000,11 @@ export function clusterScenesForDrape(scenes, {
   if (!Array.isArray(scenes) || !scenes.length) return [];
   const clusters = [];
   for (const sc of scenes) {
-    const b = sc?.bbox;
+    const b = sc?.unwrappedBbox || sc?.bbox;
     if (!Array.isArray(b) || b.length < 4) continue;
     const [w, s, e, n] = b.slice(0, 4).map(Number);
     if (![w, s, e, n].every(Number.isFinite) || w >= e || s >= n) continue;
-    if (e - w > 120) continue; // skip antimeridian-wrapping MultiPolygons
+    if (e - w > 120) continue; // skip un-unwrapped antimeridian-wrapping MultiPolygons
     clusters.push({ scenes: [sc], bbox: [w, s, e, n] });
   }
 
@@ -782,6 +1232,11 @@ export function normalizeStacItem(feature, providerKey) {
   const sarMode = String(props['sar:instrument_mode'] || '');
   const footprint = extractFootprintRing(feature);
   const sarQuad = providerKey === 'cdse-s1' ? extractSarQuad(feature) : null;
+  const swathPatch = providerKey === 'cdse-s3' ? extractOlciPatch(feature) : null;
+  const unwrappedBbox = swathPatch?.crossesAntimeridian ? swathPatch.unwrappedBbox : null;
+  const footprintParts = (swathPatch?.crossesAntimeridian && feature?.geometry?.type === 'MultiPolygon')
+    ? feature.geometry.coordinates.map((poly) => stripClosingVertex(poly?.[0])).filter(Boolean)
+    : null;
   const flipPreviewY = providerKey === 'cdse-s1' && orbitState === 'ascending';
 
   return {
@@ -802,7 +1257,10 @@ export function normalizeStacItem(feature, providerKey) {
     ...(orbitState ? { orbitState } : {}),
     ...(sarMode ? { sarMode } : {}),
     ...(footprint ? { footprint } : {}),
+    ...(footprintParts?.length ? { footprintParts } : {}),
     ...(sarQuad ? { sarQuad } : {}),
+    ...(swathPatch ? { swathPatch } : {}),
+    ...(unwrappedBbox ? { unwrappedBbox } : {}),
     ...(flipPreviewY ? { flipPreviewY: true } : {}),
   };
 }
@@ -1252,18 +1710,20 @@ export const IMAGERY_SPECS = [
     collection: 'sentinel-3-olci-1-efr-nrt',
     platform: 'sentinel-3a',
     fetchLatestBurst: true,
+    supportsSwathDrape: true,
     globeOverlay: {
       type: 'eumetsat-wms',
       layer: 'copernicus:daily_sentinel3ab_olci_l1_rgb_fulres',
       attribution: 'EUMETSAT / Copernicus',
       label: 'Sentinel-3 OLCI Daily Global',
       resolution: '~1 km/px',
+      supportsDateToggle: true,
     },
     resolution: '~2 km/px quicklook',
     nativeResLabel: '~2 km/px OLCI quicklook',
-    cadence: 'Latest NRT',
+    cadence: 'Latest scenes',
     attribution: 'ESA Copernicus Data Space / EUMETSAT',
-    description: 'Most recent Sentinel-3A OLCI captures plus daily global OLCI mosaic.',
+    description: 'All tiles from the latest Sentinel-3A OLCI pass plus daily global mosaic.',
   },
   {
     id: 'sentinel-3b',
@@ -1277,18 +1737,20 @@ export const IMAGERY_SPECS = [
     collection: 'sentinel-3-olci-1-efr-nrt',
     platform: 'sentinel-3b',
     fetchLatestBurst: true,
+    supportsSwathDrape: true,
     globeOverlay: {
       type: 'eumetsat-wms',
       layer: 'copernicus:daily_sentinel3ab_olci_l1_rgb_fulres',
       attribution: 'EUMETSAT / Copernicus',
       label: 'Sentinel-3 OLCI Daily Global',
       resolution: '~1 km/px',
+      supportsDateToggle: true,
     },
     resolution: '~2 km/px quicklook',
     nativeResLabel: '~2 km/px OLCI quicklook',
-    cadence: 'Latest NRT',
+    cadence: 'Latest scenes',
     attribution: 'ESA Copernicus Data Space / EUMETSAT',
-    description: 'Most recent Sentinel-3B OLCI captures plus daily global OLCI mosaic.',
+    description: 'All tiles from the latest Sentinel-3B OLCI pass plus daily global mosaic.',
   },
 ];
 

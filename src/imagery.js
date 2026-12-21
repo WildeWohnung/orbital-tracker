@@ -34,6 +34,7 @@ import {
   defaultGibsDate,
   gibsDailyDateOptions,
   resolveProbedGibsDailyOptions,
+  resolveEumetsatDailyTime,
   formatRelativeAge,
   formatCaptureTime,
   parseEumetsatLayerTimes,
@@ -52,6 +53,8 @@ import {
   computeOverviewCanvasSize,
   projectBboxToCanvasRect,
   clusterScenesForDrape,
+  alignOlciBurstPatches,
+  evalCoonsPatch,
   unionBboxes,
   filterLatestBurst,
   stacEndpointFor,
@@ -580,7 +583,9 @@ export function initImagery({
 
     const features = await postStacSearch(endpoint, body);
     const items = features.map((f) => normalizeStacItem(f, spec.stacProvider)).filter(Boolean);
-    return spec.fetchLatestBurst ? filterLatestBurst(items, 15 * 60_000) : items;
+    const burst = spec.fetchLatestBurst ? filterLatestBurst(items, 15 * 60_000) : items;
+    if (spec.stacProvider === 'cdse-s3') alignOlciBurstPatches(burst);
+    return burst;
   }
 
   async function registerMpcMosaic(spec, datetime, force = false) {
@@ -716,6 +721,148 @@ export function initImagery({
   }
 
   /**
+   * Detect non-padding image UV bounds `[uMin, uMax, vMin, vMax]` on a quicklook
+   * (e.g. Sentinel-3 OLCI dark camera side borders ~RGB(2,14,14) and polar-night rows).
+   * Bounds are NOT stretched to [0,1] — they simply restrict which source pixels draw
+   * so adjacent granules never paint dark borders over each other.
+   */
+  function detectValidImageUVBounds(img, threshold = 19) {
+    const sw = img.naturalWidth || img.width;
+    const sh = img.naturalHeight || img.height;
+    if (!sw || !sh) return null;
+    try {
+      const probeW = Math.min(128, sw);
+      const probeH = Math.min(128, sh);
+      const pCanvas = document.createElement('canvas');
+      pCanvas.width = probeW;
+      pCanvas.height = probeH;
+      const pCtx = pCanvas.getContext('2d', { willReadFrequently: true });
+      if (!pCtx) return null;
+      pCtx.drawImage(img, 0, 0, probeW, probeH);
+      const data = pCtx.getImageData(0, 0, probeW, probeH).data;
+
+      const colMeanMax = (x) => {
+        let sum = 0;
+        for (let y = 0; y < probeH; y++) {
+          const i = (y * probeW + x) * 4;
+          sum += Math.max(data[i], data[i + 1], data[i + 2]);
+        }
+        return sum / probeH;
+      };
+      const rowMeanMax = (y) => {
+        let sum = 0;
+        for (let x = 0; x < probeW; x++) {
+          const i = (y * probeW + x) * 4;
+          sum += Math.max(data[i], data[i + 1], data[i + 2]);
+        }
+        return sum / probeW;
+      };
+
+      let left = 0;
+      while (left < probeW - 1 && colMeanMax(left) <= threshold) left++;
+      let right = probeW - 1;
+      while (right > left && colMeanMax(right) <= threshold) right--;
+      let top = 0;
+      while (top < probeH - 1 && rowMeanMax(top) <= threshold) top++;
+      let bottom = probeH - 1;
+      while (bottom > top && rowMeanMax(bottom) <= threshold) bottom--;
+
+      if (right - left < probeW * 0.1 || bottom - top < probeH * 0.1) return null;
+      // Add a slight 1-probe-px inset only on trimmed edges to skip JPEG ringing.
+      const padX = left > 0 ? 1 / probeW : 0;
+      const padXR = right < probeW - 1 ? 1 / probeW : 0;
+      const padY = top > 0 ? 1 / probeH : 0;
+      const padYB = bottom < probeH - 1 ? 1 / probeH : 0;
+      const uMin = Math.min(0.45, Math.max(0, left / probeW + padX));
+      const uMax = Math.max(0.55, Math.min(1, (right + 1) / probeW - padXR));
+      const vMin = Math.min(0.45, Math.max(0, top / probeH + padY));
+      const vMax = Math.max(0.55, Math.min(1, (bottom + 1) / probeH - padYB));
+      if (uMax <= uMin || vMax <= vMin) return null;
+      return { uMin, uMax, vMin, vMax };
+    } catch {
+      return null;
+    }
+  }
+
+  function drawWarpedTriangle(ctx, img, sx0, sy0, sx1, sy1, sx2, sy2, dx0, dy0, dx1, dy1, dx2, dy2) {
+    const denom = (sx0 - sx2) * (sy1 - sy2) - (sx1 - sx2) * (sy0 - sy2);
+    if (Math.abs(denom) < 1e-9) return;
+    const a = ((dx0 - dx2) * (sy1 - sy2) - (dx1 - dx2) * (sy0 - sy2)) / denom;
+    const c = ((dx1 - dx2) * (sx0 - sx2) - (dx0 - dx2) * (sx1 - sx2)) / denom;
+    const e = dx2 - a * sx2 - c * sy2;
+    const b = ((dy0 - dy2) * (sy1 - sy2) - (dy1 - dy2) * (sy0 - sy2)) / denom;
+    const d = ((dy1 - dy2) * (sx0 - sx2) - (dy0 - dy2) * (sx1 - sx2)) / denom;
+    const f = dy2 - b * sx2 - d * sy2;
+
+    const cx = (dx0 + dx1 + dx2) / 3;
+    const cy = (dy0 + dy1 + dy2) / 3;
+    const pad = (x, y) => {
+      const vx = x - cx;
+      const vy = y - cy;
+      const len = Math.hypot(vx, vy);
+      return len > 1e-6 ? [x + (vx / len) * 0.6, y + (vy / len) * 0.6] : [x, y];
+    };
+    const [px0, py0] = pad(dx0, dy0);
+    const [px1, py1] = pad(dx1, dy1);
+    const [px2, py2] = pad(dx2, dy2);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(px0, py0);
+    ctx.lineTo(px1, py1);
+    ctx.lineTo(px2, py2);
+    ctx.closePath();
+    ctx.clip();
+    ctx.setTransform(a, b, c, d, e, f);
+    ctx.drawImage(img, 0, 0);
+    ctx.restore();
+  }
+
+  /**
+   * Warp an image onto a curved Coons patch within `unionBbox`, optionally
+   * restricting source pixels to `uvBounds` without stretching coordinates.
+   */
+  function drawPatchWarpedImage(ctx, img, patch, unionBbox, canvasW, canvasH, subdiv = 12, uvBounds = null) {
+    const [uw, us, ue, un] = unionBbox;
+    const spanLon = Math.max(1e-9, ue - uw);
+    const spanLat = Math.max(1e-9, un - us);
+    const toPx = ([lon, lat]) => [
+      ((lon - uw) / spanLon) * canvasW,
+      ((un - lat) / spanLat) * canvasH,
+    ];
+    const sw = img.naturalWidth || img.width;
+    const sh = img.naturalHeight || img.height;
+    if (!sw || !sh) return;
+
+    const uMin = uvBounds?.uMin ?? 0;
+    const uMax = uvBounds?.uMax ?? 1;
+    const vMin = uvBounds?.vMin ?? 0;
+    const vMax = uvBounds?.vMax ?? 1;
+    const uSpan = uMax - uMin;
+    const vSpan = vMax - vMin;
+    if (uSpan <= 0 || vSpan <= 0) return;
+
+    for (let j = 0; j < subdiv; j++) {
+      const v0 = vMin + (j / subdiv) * vSpan;
+      const v1 = vMin + ((j + 1) / subdiv) * vSpan;
+      const sy0 = v0 * sh;
+      const sy1 = v1 * sh;
+      for (let i = 0; i < subdiv; i++) {
+        const u0 = uMin + (i / subdiv) * uSpan;
+        const u1 = uMin + ((i + 1) / subdiv) * uSpan;
+        const sx0 = u0 * sw;
+        const sx1 = u1 * sw;
+        const p00 = toPx(evalCoonsPatch(patch, u0, v0));
+        const p10 = toPx(evalCoonsPatch(patch, u1, v0));
+        const p11 = toPx(evalCoonsPatch(patch, u1, v1));
+        const p01 = toPx(evalCoonsPatch(patch, u0, v1));
+        drawWarpedTriangle(ctx, img, sx0, sy0, sx1, sy0, sx1, sy1, p00[0], p00[1], p10[0], p10[1], p11[0], p11[1]);
+        drawWarpedTriangle(ctx, img, sx0, sy0, sx1, sy1, sx0, sy1, p00[0], p00[1], p11[0], p11[1], p01[0], p01[1]);
+      }
+    }
+  }
+
+  /**
    * Warp an image onto a 4-corner geographic quadrilateral `{ tl, tr, br, bl }`
    * within `unionBbox` using piecewise affine triangle mapping over an `8×8` grid.
    * Each destination triangle is padded by 0.6 px from its centroid to prevent
@@ -744,40 +891,6 @@ export function initImagery({
     const sh = img.naturalHeight || img.height;
     if (!sw || !sh) return;
 
-    const drawTri = (sx0, sy0, sx1, sy1, sx2, sy2, dx0, dy0, dx1, dy1, dx2, dy2) => {
-      const denom = (sx0 - sx2) * (sy1 - sy2) - (sx1 - sx2) * (sy0 - sy2);
-      if (Math.abs(denom) < 1e-9) return;
-      const a = ((dx0 - dx2) * (sy1 - sy2) - (dx1 - dx2) * (sy0 - sy2)) / denom;
-      const c = ((dx1 - dx2) * (sx0 - sx2) - (dx0 - dx2) * (sx1 - sx2)) / denom;
-      const e = dx2 - a * sx2 - c * sy2;
-      const b = ((dy0 - dy2) * (sy1 - sy2) - (dy1 - dy2) * (sy0 - sy2)) / denom;
-      const d = ((dy1 - dy2) * (sx0 - sx2) - (dy0 - dy2) * (sx1 - sx2)) / denom;
-      const f = dy2 - b * sx2 - d * sy2;
-
-      const cx = (dx0 + dx1 + dx2) / 3;
-      const cy = (dy0 + dy1 + dy2) / 3;
-      const pad = (x, y) => {
-        const vx = x - cx;
-        const vy = y - cy;
-        const len = Math.hypot(vx, vy);
-        return len > 1e-6 ? [x + (vx / len) * 0.6, y + (vy / len) * 0.6] : [x, y];
-      };
-      const [px0, py0] = pad(dx0, dy0);
-      const [px1, py1] = pad(dx1, dy1);
-      const [px2, py2] = pad(dx2, dy2);
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(px0, py0);
-      ctx.lineTo(px1, py1);
-      ctx.lineTo(px2, py2);
-      ctx.closePath();
-      ctx.clip();
-      ctx.setTransform(a, b, c, d, e, f);
-      ctx.drawImage(img, 0, 0);
-      ctx.restore();
-    };
-
     for (let j = 0; j < subdiv; j++) {
       const v0 = j / subdiv;
       const v1 = (j + 1) / subdiv;
@@ -792,24 +905,33 @@ export function initImagery({
         const p10 = bilerp(u1, v0);
         const p11 = bilerp(u1, v1);
         const p01 = bilerp(u0, v1);
-        drawTri(sx0, sy0, sx1, sy0, sx1, sy1, p00[0], p00[1], p10[0], p10[1], p11[0], p11[1]);
-        drawTri(sx0, sy0, sx1, sy1, sx0, sy1, p00[0], p00[1], p11[0], p11[1], p01[0], p01[1]);
+        drawWarpedTriangle(ctx, img, sx0, sy0, sx1, sy0, sx1, sy1, p00[0], p00[1], p10[0], p10[1], p11[0], p11[1]);
+        drawWarpedTriangle(ctx, img, sx0, sy0, sx1, sy1, sx0, sy1, p00[0], p00[1], p11[0], p11[1], p01[0], p01[1]);
       }
     }
   }
 
+  function canvasToDataUrl(canvas) {
+    let dataUrl = canvas.toDataURL('image/webp', 0.9);
+    if (!dataUrl.startsWith('data:image/webp')) {
+      dataUrl = canvas.toDataURL('image/png');
+    }
+    return dataUrl;
+  }
+
   /**
-   * Stitch each scene's lightweight preview (cached by sidebar gallery) into a single
-   * offscreen canvas aligned to unionBbox — warping SAR quads onto their true 4-corner
-   * footprints or drawing rectangular optical thumbnails.
+   * Stitch each scene's lightweight preview (cached by sidebar gallery) into an
+   * offscreen canvas aligned to `unionBbox` — warping SAR quads and curved OLCI
+   * Coons patches, or drawing rectangular optical thumbnails. Returns 1 or 2
+   * `SingleTileImageryProvider`s (split along ±180° if `unionBbox` wraps).
    */
-  async function buildSwathOverviewProvider(scenes, unionBbox, credit, bust, isStale, maxDim = 1536) {
+  async function buildSwathOverviewProviders(scenes, unionBbox, credit, bust, isStale, maxDim = 1536) {
     const { width, height } = computeOverviewCanvasSize(unionBbox, maxDim, 256);
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
+    if (!ctx) return [];
 
     let drawnCount = 0;
     let nextIdx = 0;
@@ -826,12 +948,15 @@ export function initImagery({
     async function worker() {
       while (nextIdx < scenes.length && !isStale()) {
         const sc = scenes[nextIdx++];
-        if (!sc?.bbox) continue;
+        if (!sc?.bbox && !sc?.unwrappedBbox) continue;
         const srcUrl = withCacheBust(sc.thumbUrl || sc.previewUrl, bust);
         if (!srcUrl) continue;
         const img = await loadSceneThumb(srcUrl);
         if (isStale() || !img || img.naturalWidth === 0) continue;
-        if (sc.sarQuad) {
+        if (sc.swathPatch) {
+          const uvBounds = detectValidImageUVBounds(img);
+          drawPatchWarpedImage(ctx, img, sc.swathPatch, unionBbox, width, height, 12, uvBounds);
+        } else if (sc.sarQuad) {
           drawQuadWarpedImage(ctx, img, sc.sarQuad, unionBbox, width, height, 8);
         } else {
           const r = projectBboxToCanvasRect(sc.bbox, unionBbox, width, height);
@@ -842,23 +967,66 @@ export function initImagery({
     }
 
     await Promise.all(Array.from({ length: concurrency }, worker));
-    if (isStale() || drawnCount === 0) return null;
+    if (isStale() || drawnCount === 0) return [];
 
-    let dataUrl = canvas.toDataURL('image/webp', 0.9);
-    if (!dataUrl.startsWith('data:image/webp')) {
-      dataUrl = canvas.toDataURL('image/png');
+    const [uw, us, ue, un] = unionBbox;
+    const makeSplitProvider = async (sx, sw, rectDeg) => {
+      if (sw < 2) return null;
+      const sub = document.createElement('canvas');
+      sub.width = sw;
+      sub.height = height;
+      const sCtx = sub.getContext('2d');
+      if (!sCtx) return null;
+      sCtx.drawImage(canvas, sx, 0, sw, height, 0, 0, sw, height);
+      return SingleTileImageryProvider.fromUrl(canvasToDataUrl(sub), {
+        rectangle: Rectangle.fromDegrees(...rectDeg),
+        credit,
+      });
+    };
+
+    if (uw < -180 && ue > -180) {
+      const splitX = Math.round(((-180 - uw) / (ue - uw)) * width);
+      const parts = await Promise.all([
+        makeSplitProvider(0, splitX, [Math.max(-180, uw + 360), us, 180, un]),
+        makeSplitProvider(splitX, width - splitX, [-180, us, Math.min(180, ue), un]),
+      ]);
+      return parts.filter(Boolean);
     }
-    return SingleTileImageryProvider.fromUrl(dataUrl, {
-      rectangle: Rectangle.fromDegrees(...unionBbox),
+    if (uw < 180 && ue > 180) {
+      const splitX = Math.round(((180 - uw) / (ue - uw)) * width);
+      const parts = await Promise.all([
+        makeSplitProvider(0, splitX, [Math.max(-180, uw), us, 180, un]),
+        makeSplitProvider(splitX, width - splitX, [-180, us, Math.min(180, ue - 360), un]),
+      ]);
+      return parts.filter(Boolean);
+    }
+
+    const clamped = [Math.max(-180, uw), us, Math.min(180, ue), un];
+    if (clamped[0] >= clamped[2]) return [];
+    const single = await SingleTileImageryProvider.fromUrl(canvasToDataUrl(canvas), {
+      rectangle: Rectangle.fromDegrees(...clamped),
       credit,
     });
+    return single ? [single] : [];
+  }
+
+  async function buildSwathOverviewProvider(scenes, unionBbox, credit, bust, isStale, maxDim = 1536) {
+    const list = await buildSwathOverviewProviders(scenes, unionBbox, credit, bust, isStale, maxDim);
+    return list[0] || null;
   }
 
   function buildFootprintEntity(sceneOrBbox, { width = 2.5, alpha = 0.95, hex = '#5EC8E5' } = {}) {
     const h = 1500;
-    const ring = Array.isArray(sceneOrBbox?.footprint) && sceneOrBbox.footprint.length >= 3
-      ? sceneOrBbox.footprint
+    const parts = Array.isArray(sceneOrBbox?.footprintParts) && sceneOrBbox.footprintParts.length
+      ? sceneOrBbox.footprintParts
       : null;
+    const largestPart = parts
+      ? parts.reduce((best, r) => (r.length > (best?.length || 0) ? r : best), null)
+      : null;
+    const ring = largestPart
+      || (Array.isArray(sceneOrBbox?.footprint) && sceneOrBbox.footprint.length >= 3
+        ? sceneOrBbox.footprint
+        : null);
     const coords = [];
     if (ring) {
       for (const [lon, lat] of ring) coords.push(lon, lat, h);
@@ -1030,7 +1198,8 @@ export function initImagery({
         }
       } else if (spec.kind === 'stac' && mosaicAll && scenes?.length && spec.supportsSwathDrape) {
         const latestDt = scenes[0]?.datetime;
-        const clusters = clusterScenesForDrape(scenes);
+        const clusterOpts = spec.stacProvider === 'cdse-s3' ? { maxSpanLon: 150, maxGroundSpanLon: 40 } : undefined;
+        const clusters = clusterScenesForDrape(scenes, clusterOpts);
         const fallbackBox = unionBboxes(scenes);
         const usableClusters = clusters.length
           ? clusters
@@ -1058,8 +1227,11 @@ export function initImagery({
           || usableClusters[0];
         if (shouldFly) {
           disableAutoFollow?.();
+          const flyBoxes = targetCluster.scenes
+            .map((s) => s?.bbox)
+            .filter((b) => Array.isArray(b) && b.length >= 4 && b[2] - b[0] <= 120);
           const flyBox = computePaddedFlyBbox(
-            targetCluster.scenes.map((s) => s?.bbox),
+            flyBoxes.length ? flyBoxes : targetCluster.scenes.map((s) => s?.unwrappedBbox).filter(Boolean).map(([w, s, e, n]) => [Math.max(-180, w), s, Math.min(180, e), n]),
             { padFraction: 0.18, minPadDeg: 0.5 },
           );
           if (flyBox) {
@@ -1078,16 +1250,17 @@ export function initImagery({
           camera?.stopTracking({ levelHorizon: false });
         }
 
-        const built = (await Promise.all(
-          usableClusters.map((c) => buildSwathOverviewProvider(
+        const builtLists = await Promise.all(
+          usableClusters.map((c) => buildSwathOverviewProviders(
             c.scenes,
             c.bbox,
             new Credit(spec.attribution),
             bust,
             () => myToken !== overlayToken,
             2048,
-          ).catch(() => null)),
-        )).filter(Boolean);
+          ).catch(() => [])),
+        );
+        const built = builtLists.flat().filter(Boolean);
         if (myToken !== overlayToken) return;
         if (!built.length) {
           removeFootprintEntities(footprintEntities);
@@ -1097,8 +1270,8 @@ export function initImagery({
         provider = built[0];
         extraProviders = built.slice(1);
         label = spec.label;
-        const sarRes = resolveResolutionLabel(spec, { scene: scenes[0] });
-        sublabel = [`${scenes.length} granules`, sarRes || 'SAR', latestDt ? formatCaptureTime(latestDt) : '']
+        const swathRes = resolveResolutionLabel(spec, { scene: scenes[0] });
+        sublabel = [`${scenes.length} tiles`, swathRes || 'Mosaic', latestDt ? formatCaptureTime(latestDt) : '']
           .filter(Boolean)
           .join(' · ');
       } else if (spec.kind === 'stac' && mosaicAll && scenes?.length) {
@@ -1195,16 +1368,19 @@ export function initImagery({
             maximumLevel: spec.tileMaxLevel || 15,
             credit: new Credit(spec.attribution),
           });
-        } else if (scene.sarQuad) {
-          provider = await buildSwathOverviewProvider(
+        } else if (scene.sarQuad || scene.swathPatch) {
+          const built = await buildSwathOverviewProviders(
             [scene],
-            scene.bbox,
+            scene.unwrappedBbox || scene.bbox,
             new Credit(spec.attribution),
             bust,
             () => myToken !== overlayToken,
             1024,
           );
-          if (!provider && myToken === overlayToken) {
+          if (built.length) {
+            provider = built[0];
+            extraProviders = built.slice(1);
+          } else if (myToken === overlayToken) {
             provider = await SingleTileImageryProvider.fromUrl(scene.previewUrl, {
               rectangle: rect,
               credit: new Credit(spec.attribution),
@@ -1222,8 +1398,12 @@ export function initImagery({
         const resTag = resolveResolutionLabel(spec, { scene, hiResBlocked });
         sublabel = [resTag || 'Scene', dtStr].filter(Boolean).join(' · ');
       } else if (spec.kind === 'stac' && spec.globeOverlay?.type === 'eumetsat-wms') {
-        const olciTime = await fetchEumetsatLayerTime(spec.globeOverlay.layer, !!bust);
+        const olciLatestIso = await fetchEumetsatLayerTime(spec.globeOverlay.layer, !!bust);
         if (myToken !== overlayToken) return;
+        const olciResolved = spec.globeOverlay.supportsDateToggle
+          ? resolveEumetsatDailyTime(dateMode, olciLatestIso, Date.now())
+          : null;
+        const wmsTime = olciResolved ? olciResolved.timeParam : olciLatestIso;
         provider = new WebMapServiceImageryProvider({
           url: 'https://view.eumetsat.int/geoserver/wms',
           layers: spec.globeOverlay.layer,
@@ -1233,17 +1413,22 @@ export function initImagery({
           parameters: {
             transparent: 'true',
             format: 'image/png',
-            ...(olciTime ? { time: olciTime } : (bust ? { _t: String(bust) } : {})),
+            ...(wmsTime ? { time: wmsTime } : (bust ? { _t: String(bust) } : {})),
           },
           credit: new Credit(spec.globeOverlay.attribution),
         });
         label = spec.globeOverlay.label || spec.label;
         const olciRes = resolveResolutionLabel(spec, { isGlobeOverlay: true });
-        if (olciTime) {
-          overlayActualIso = olciTime;
-          sublabel = ['Daily OLCI', olciRes, formatCaptureTime(olciTime)].filter(Boolean).join(' · ');
+        if (olciResolved) {
+          overlayActualIso = olciResolved.timeParam === olciLatestIso
+            ? olciLatestIso
+            : `${olciResolved.dateStr}T00:00:00Z`;
+          sublabel = ['Mosaic', olciRes, olciResolved.displayTime].filter(Boolean).join(' · ');
+        } else if (olciLatestIso) {
+          overlayActualIso = olciLatestIso;
+          sublabel = ['Mosaic', olciRes, formatCaptureTime(olciLatestIso)].filter(Boolean).join(' · ');
         } else {
-          sublabel = ['Daily Global OLCI', olciRes].filter(Boolean).join(' · ');
+          sublabel = ['Mosaic', olciRes].filter(Boolean).join(' · ');
         }
       } else {
         return;
@@ -1400,9 +1585,9 @@ export function initImagery({
             ? formatCaptureTime(iso, { dateOnly: true })
             : formatCaptureTime(iso);
           if (!formatted) return;
-          const prefix = spec.kind === 'gibs-daily'
+          const prefix = spec.kind === 'gibs-daily' || spec.kind === 'stac'
             ? 'Mosaic'
-            : (spec.kind === 'stac' ? 'Daily OLCI' : (currentVariant(spec, variantIdx)?.label || spec.sensorShort));
+            : (currentVariant(spec, variantIdx)?.label || spec.sensorShort);
           const tsRes = resolveResolutionLabel(spec, {
             variantIdx,
             isGlobeOverlay: spec.kind === 'stac' && !!spec.globeOverlay,
@@ -1515,11 +1700,18 @@ export function initImagery({
     }
     hud.appendChild(info);
 
-    if (activeOverlay.spec.supportsDateToggle) {
+    const showHudDates = Boolean(
+      activeOverlay.spec.supportsDateToggle
+      || (!activeOverlay.scene && !activeOverlay.mosaicAll && activeOverlay.spec.globeOverlay?.supportsDateToggle),
+    );
+    if (showHudDates) {
       const dates = document.createElement('div');
       dates.className = 'im-hud-dates';
       const effMode = effectiveDateMode(activeOverlay.spec, activeOverlay.dateMode);
-      for (const opt of gibsDailyDateOptions(Date.now()).options) {
+      const hudDateOpts = activeOverlay.spec.kind === 'gibs-daily'
+        ? (getGibsDailyOptions(activeOverlay.spec, Date.now())?.options || gibsDailyDateOptions(Date.now()).options)
+        : gibsDailyDateOptions(Date.now()).options;
+      for (const opt of hudDateOpts) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = `im-pill${effMode === opt.mode ? ' active' : ''}`;
@@ -1958,7 +2150,8 @@ export function initImagery({
         if (panelState.scenes.length > 1) {
           const countEl = document.createElement('div');
           countEl.className = 'imagery-tile-count';
-          const countWord = spec.fetchAllLatestTimestamp ? 'tiles' : (spec.fetchLatestBurst ? 'granules' : 'scenes');
+          const countWord = (spec.supportsMosaic || spec.supportsSwathDrape) ? 'tiles' : 'scenes';
+          const thumbNoun = (spec.supportsMosaic || spec.supportsSwathDrape) ? 'Tile' : 'Scene';
           const timeNote = spec.fetchAllLatestTimestamp && scene.datetime
             ? ` from ${formatCaptureTime(scene.datetime)}`
             : '';
@@ -1972,7 +2165,7 @@ export function initImagery({
             btn.type = 'button';
             btn.className = `imagery-thumb-btn${idx === panelState.selectedSceneIdx ? ' active' : ''}`;
             const labelParts = [
-              sc.tileCode ? `Tile ${sc.tileCode}` : `Scene ${idx + 1}`,
+              sc.tileCode ? `Tile ${sc.tileCode}` : `${thumbNoun} ${idx + 1}`,
               sc.orbitState ? sc.orbitState : '',
               sc.datetime ? formatCaptureTime(sc.datetime) : '',
               sc.cloudCover != null ? `${Math.round(sc.cloudCover)}% cloud` : '',
@@ -1982,7 +2175,7 @@ export function initImagery({
             im.crossOrigin = 'anonymous';
             if (sc.flipPreviewY) im.className = 'imagery-flip-y';
             im.src = sc.thumbUrl || sc.previewUrl;
-            im.alt = sc.tileCode ? `Tile ${sc.tileCode}` : `Scene ${idx + 1}`;
+            im.alt = sc.tileCode ? `Tile ${sc.tileCode}` : `${thumbNoun} ${idx + 1}`;
             im.loading = 'lazy';
             btn.appendChild(im);
             if (sc.tileCode) {
@@ -2004,8 +2197,8 @@ export function initImagery({
         actions.className = 'imagery-actions';
 
         const hasSwathMosaic = Boolean((spec.supportsMosaic || spec.supportsSwathDrape) && panelState.scenes.length > 1);
-        const unitPlural = spec.fetchLatestBurst ? 'granules' : 'tiles';
-        const unitSingular = spec.fetchLatestBurst ? 'granule' : 'tile';
+        const unitPlural = 'tiles';
+        const unitSingular = 'tile';
         if (hasSwathMosaic) {
           const mosaicOpts = { mosaicAll: true, scenes: panelState.scenes, focusSceneId: scene.id };
           const mosaicKey = overlayKeyFor(spec, mosaicOpts);
@@ -2079,8 +2272,36 @@ export function initImagery({
         olciBtn.dataset.drapeLabel = 'Drape Daily OLCI Globe';
         olciBtn.dataset.removeLabel = 'Remove Daily OLCI Globe';
         olciBtn.textContent = isOverlayActive(gKey) ? olciBtn.dataset.removeLabel : olciBtn.dataset.drapeLabel;
-        olciBtn.addEventListener('click', () => toggleOverlay(spec, {}));
-        box.appendChild(olciBtn);
+        if (spec.globeOverlay.supportsDateToggle) {
+          const wrap = document.createElement('div');
+          wrap.className = 'imagery-globe-controls';
+          const pills = document.createElement('div');
+          pills.className = 'imagery-pills';
+          const effMode = effectiveDateMode(spec, panelState.dateMode);
+          for (const opt of gibsDailyDateOptions(Date.now()).options) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = `im-pill${effMode === opt.mode ? ' active' : ''}`;
+            b.textContent = opt.label;
+            b.title = opt.title;
+            b.addEventListener('click', () => {
+              panelState.dateMode = opt.mode;
+              renderPanel();
+              if (isOverlayActive(gKey)) {
+                applyGlobeOverlay(spec, { dateMode: opt.mode, fly: false });
+              }
+            });
+            pills.appendChild(b);
+          }
+          olciBtn.addEventListener('click', () => toggleOverlay(spec, {
+            dateMode: effectiveDateMode(spec, panelState.dateMode),
+          }));
+          wrap.append(pills, olciBtn);
+          box.appendChild(wrap);
+        } else {
+          olciBtn.addEventListener('click', () => toggleOverlay(spec, {}));
+          box.appendChild(olciBtn);
+        }
       }
     } else if (spec.kind === 'gibs-daily' && panelState.loading) {
       const loading = document.createElement('div');
@@ -2296,7 +2517,9 @@ export function initImagery({
     activeSatrec = satrec;
     activeSpec = spec;
     panelState = {
-      dateMode: effectiveDateMode(spec, 'default'),
+      dateMode: activeOverlay?.spec.id === spec.id && !activeOverlay.scene && !activeOverlay.mosaicAll && activeOverlay.dateMode
+        ? effectiveDateMode(spec, activeOverlay.dateMode)
+        : effectiveDateMode(spec, 'default'),
       previewScope: 'global',
       variantIdx: activeOverlay?.spec.id === spec.id
         ? (activeOverlay.variantIdx ?? 0)

@@ -11,6 +11,7 @@ import {
   defaultGibsDate,
   gibsDailyDateOptions,
   resolveProbedGibsDailyOptions,
+  resolveEumetsatDailyTime,
   formatRelativeAge,
   formatCaptureTime,
   parseEumetsatLayerTimes,
@@ -29,6 +30,10 @@ import {
   projectBboxToCanvasRect,
   extractFootprintRing,
   extractSarQuad,
+  unwrapAntimeridianMultiPolygon,
+  extractOlciPatch,
+  alignOlciBurstPatches,
+  evalCoonsPatch,
   clusterScenesForDrape,
   withCacheBust,
   parseRealEarthTimestamp,
@@ -179,6 +184,182 @@ describe('date and age helpers', () => {
       { dateStr: '2026-12-21', ok: false, bytes: 0 },
       { dateStr: '2026-12-20', ok: true, bytes: 1835 },
     ], now)).toBeNull();
+  });
+
+  it('enables date toggle on Sentinel-3 OLCI daily globe overlays and resolves EUMETSAT TIME params', () => {
+    const s3a = resolveImagerySpec({ norad: 41335, name: 'SENTINEL-3A', kind: 'SAT' });
+    const s3b = resolveImagerySpec({ norad: 43437, name: 'SENTINEL-3B', kind: 'SAT' });
+    expect(s3a?.globeOverlay?.supportsDateToggle).toBe(true);
+    expect(s3b?.globeOverlay?.supportsDateToggle).toBe(true);
+
+    const afternoon = Date.UTC(2026, 11, 21, 12, 30, 0);
+    // Complete day uses bare YYYY-MM-DD (never T23:59:59Z)
+    expect(resolveEumetsatDailyTime('complete', '2026-12-21T08:19:00Z', afternoon)).toMatchObject({
+      mode: 'complete',
+      dateStr: '2026-12-20',
+      timeParam: '2026-12-20',
+      displayTime: '2026-12-20',
+      complete: true,
+    });
+    // Partial day with matching latestIso keeps exact ISO timestamp
+    expect(resolveEumetsatDailyTime('partial', '2026-12-21T08:19:00Z', afternoon)).toMatchObject({
+      mode: 'partial',
+      dateStr: '2026-12-21',
+      timeParam: '2026-12-21T08:19:00Z',
+      displayTime: '2026-12-21 08:19 UTC',
+      complete: false,
+    });
+    // Partial day without latestIso falls back to bare date
+    expect(resolveEumetsatDailyTime('partial', '', afternoon)).toMatchObject({
+      mode: 'partial',
+      dateStr: '2026-12-21',
+      timeParam: '2026-12-21',
+      complete: false,
+    });
+    // Complete day clamps when latestIso is older
+    expect(resolveEumetsatDailyTime('complete', '2026-12-18T12:00:00Z', afternoon)).toMatchObject({
+      mode: 'complete',
+      dateStr: '2026-12-18',
+      timeParam: '2026-12-18',
+      complete: true,
+    });
+    // Pre-04:00 UTC rollover shifts complete to 2 days ago and partial to yesterday
+    const earlyUtc = Date.UTC(2026, 11, 21, 2, 0, 0);
+    expect(resolveEumetsatDailyTime('complete', '2026-12-20T22:00:00Z', earlyUtc)).toMatchObject({
+      mode: 'complete',
+      dateStr: '2026-12-19',
+      timeParam: '2026-12-19',
+    });
+    expect(resolveEumetsatDailyTime('partial', '2026-12-20T22:00:00Z', earlyUtc)).toMatchObject({
+      mode: 'partial',
+      dateStr: '2026-12-20',
+      timeParam: '2026-12-20T22:00:00Z',
+    });
+  });
+
+  it('enables multi-granule swath draping and curved Coons patches for Sentinel-3 OLCI', () => {
+    const s3a = resolveImagerySpec({ norad: 41335, name: 'SENTINEL-3A', kind: 'SAT' });
+    const s3b = resolveImagerySpec({ norad: 43437, name: 'SENTINEL-3B', kind: 'SAT' });
+    expect(s3a?.supportsSwathDrape).toBe(true);
+    expect(s3b?.supportsSwathDrape).toBe(true);
+
+    const makePoly = (ring, orbit = 'descending', id = 'x') => ({
+      id,
+      type: 'Feature',
+      properties: { 'sat:orbit_state': orbit, platform: 'sentinel-3b', datetime: '2026-12-21T11:10:29Z' },
+      geometry: { type: 'Polygon', coordinates: [ring] },
+      assets: { thumbnail: { href: 'https://zipper.creodias.eu/odata/v1/Assets(1)/$value' } },
+      bbox: [
+        Math.min(...ring.map((p) => p[0])),
+        Math.min(...ring.map((p) => p[1])),
+        Math.max(...ring.map((p) => p[0])),
+        Math.max(...ring.map((p) => p[1])),
+      ],
+    });
+
+    // Adjacent mid-latitude Sentinel-3B granules over West Africa (11:10 & 11:13)
+    const p1110 = extractOlciPatch(makePoly([
+      [-24.249, 20.929], [-11.984, 18.500], [-9.032, 29.057], [-22.406, 31.455], [-24.249, 20.929],
+    ], 'descending', '1110'));
+    const p1113 = extractOlciPatch(makePoly([
+      [-26.255, 10.394], [-14.573, 7.896], [-11.985, 18.497], [-24.250, 20.927], [-26.255, 10.394],
+    ], 'descending', '1113'));
+    expect(p1110).not.toBeNull();
+    expect(p1113).not.toBeNull();
+    expect(Math.hypot(p1110.bl[0] - p1113.tl[0], p1110.bl[1] - p1113.tl[1])).toBeLessThan(0.01);
+    expect(Math.hypot(p1110.br[0] - p1113.tr[0], p1110.br[1] - p1113.tr[1])).toBeLessThan(0.01);
+
+    // High-latitude curved granules across the South Pole (11:40, 11:43 desc, 11:46 asc)
+    const p1140 = extractOlciPatch(makePoly([
+      [-107.35, -72.49], [-101.45, -79.80], [-91.65, -83.92], [-60.62, -80.50],
+      [-47.33, -75.89], [-64.68, -72.82], [-77.29, -68.23], [-90.72, -70.98], [-107.35, -72.49],
+    ], 'descending', '1140'));
+    const p1143 = extractOlciPatch(makePoly([
+      [-141.85, -70.84], [-154.40, -76.71], [-172.19, -80.21], [-160.78, -82.22],
+      [-142.87, -83.77], [-91.67, -83.92], [-101.46, -79.80], [-107.36, -72.49], [-125.39, -72.44], [-141.85, -70.84],
+    ], 'descending', '1143'));
+    const p1146 = extractOlciPatch(makePoly([
+      [-148.29, -69.68], [-162.04, -75.11], [-179.10, -78.16], [-172.20, -80.21],
+      [-161.96, -78.59], [-150.03, -75.18], [-141.85, -70.83], [-148.29, -69.68],
+    ], 'ascending', '1146'));
+    expect(p1140).not.toBeNull();
+    expect(p1143).not.toBeNull();
+    expect(p1146).not.toBeNull();
+    // Shared seams stay seamless across high-latitude curvature and desc -> asc pole crossing
+    expect(Math.hypot(p1140.bl[0] - p1143.tl[0], p1140.bl[1] - p1143.tl[1])).toBeLessThan(0.03);
+    expect(Math.hypot(p1140.br[0] - p1143.tr[0], p1140.br[1] - p1143.tr[1])).toBeLessThan(0.03);
+    expect(Math.hypot(p1143.bl[0] - p1146.tl[0], p1143.bl[1] - p1146.tl[1])).toBeLessThan(0.03);
+    expect(Math.hypot(p1143.br[0] - p1146.tr[0], p1143.br[1] - p1146.tr[1])).toBeLessThan(0.03);
+
+    // Coons patch hits all 4 corners and follows intermediate top-edge vertices
+    expect(evalCoonsPatch(p1143, 0, 0)).toEqual(p1143.tl);
+    expect(evalCoonsPatch(p1143, 1, 0)).toEqual(p1143.tr);
+    expect(evalCoonsPatch(p1143, 1, 1)).toEqual(p1143.br);
+    expect(evalCoonsPatch(p1143, 0, 1)).toEqual(p1143.bl);
+    expect(p1143.topEdge.length).toBeGreaterThan(2);
+
+    // Antimeridian-crossing MultiPolygons (S3A 12:22 desc + 12:25 asc)
+    const f1222 = {
+      id: '1222',
+      type: 'Feature',
+      properties: { 'sat:orbit_state': 'descending', platform: 'sentinel-3a', datetime: '2026-12-21T12:22:08Z' },
+      geometry: {
+        type: 'MultiPolygon',
+        coordinates: [
+          [[
+            [-180.00, -80.57], [-152.59, -83.77], [-101.38, -83.91], [-111.21, -79.80],
+            [-114.45, -76.78], [-117.13, -72.49], [-135.17, -72.44], [-151.63, -70.84], [-162.61, -76.22], [-180.00, -80.57],
+          ]],
+          [[
+            [180.00, -80.57], [180.00, -79.96], [178.03, -80.22], [180.00, -80.57],
+          ]],
+        ],
+      },
+      assets: { thumbnail: { href: 'https://zipper.creodias.eu/odata/v1/Assets(2)/$value' } },
+      bbox: [-180, -84.43, 180, -70.84],
+    };
+    const f1225 = {
+      id: '1225',
+      type: 'Feature',
+      properties: { 'sat:orbit_state': 'ascending', platform: 'sentinel-3a', datetime: '2026-12-21T12:25:08Z' },
+      geometry: {
+        type: 'MultiPolygon',
+        coordinates: [
+          [[
+            [-180.00, -79.96], [-162.62, -76.22], [-151.64, -70.84], [-158.17, -69.66],
+            [-167.32, -73.71], [-180.00, -76.84], [-180.00, -79.96],
+          ]],
+          [[
+            [180.00, -79.96], [180.00, -76.84], [178.32, -77.13], [176.02, -77.49],
+            [173.59, -77.83], [171.02, -78.14], [178.02, -80.22], [180.00, -79.96],
+          ]],
+        ],
+      },
+      assets: { thumbnail: { href: 'https://zipper.creodias.eu/odata/v1/Assets(3)/$value' } },
+      bbox: [-180, -80.22, 180, -69.66],
+    };
+    const ring1222 = unwrapAntimeridianMultiPolygon(f1222.geometry);
+    const ring1225 = unwrapAntimeridianMultiPolygon(f1225.geometry);
+    expect(ring1222).not.toBeNull();
+    expect(ring1225).not.toBeNull();
+    expect(Math.min(...ring1225.map((p) => p[0]))).toBeLessThan(-180);
+
+    const n1219 = normalizeStacItem(makePoly([
+      [-117.12, -72.49], [-111.19, -79.80], [-101.36, -83.91], [-70.38, -80.48],
+      [-57.11, -75.88], [-74.48, -72.81], [-87.07, -68.22], [-100.49, -70.98], [-117.12, -72.49],
+    ], 'descending', '1219'), 'cdse-s3');
+    const n1222 = normalizeStacItem(f1222, 'cdse-s3');
+    const n1225 = normalizeStacItem(f1225, 'cdse-s3');
+    expect(n1222?.unwrappedBbox).toBeTruthy();
+    expect(n1225?.unwrappedBbox).toBeTruthy();
+    alignOlciBurstPatches([n1219, n1222, n1225]);
+    expect(Math.hypot(n1219.swathPatch.bl[0] - n1222.swathPatch.tl[0], n1219.swathPatch.bl[1] - n1222.swathPatch.tl[1])).toBeLessThan(0.03);
+    expect(Math.hypot(n1222.swathPatch.bl[0] - n1225.swathPatch.tl[0], n1222.swathPatch.bl[1] - n1225.swathPatch.tl[1])).toBeLessThan(0.03);
+    expect(Math.hypot(n1222.swathPatch.br[0] - n1225.swathPatch.tr[0], n1222.swathPatch.br[1] - n1225.swathPatch.tr[1])).toBeLessThan(0.03);
+
+    const clusters = clusterScenesForDrape([n1219, n1222, n1225], { maxSpanLon: 150, maxGroundSpanLon: 40 });
+    expect(clusters.length).toBe(1);
+    expect(clusters[0].scenes.length).toBe(3);
   });
 
   it('formats relative age strings cleanly', () => {
