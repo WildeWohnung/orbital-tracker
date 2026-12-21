@@ -35,12 +35,13 @@ const $ = (id) => document.getElementById(id);
 let moonViewer = null;   // created lazily on first open
 let visible = false;
 
-function createMoonViewer() {
+function createMoonViewer(earthViewer) {
   const v = new Viewer('moonContainer', {
     // A still scene (no rotation, no animated entities), so render only when the
     // camera moves or a tile arrives instead of a continuous 60 fps loop — a real
     // battery/thermal saving on phones.
     requestRenderMode: true,
+    useBrowserRecommendedResolution: earthViewer.useBrowserRecommendedResolution,
     // `ellipsoid` is what sets scene.ellipsoid — the surface the camera
     // controller collides and clamps against.  Passing only a Moon `globe`
     // renders a Moon-sized sphere but leaves the controller fenced off at
@@ -84,7 +85,7 @@ function createMoonViewer() {
 }
 
 function show(earthViewer) {
-  if (!moonViewer) moonViewer = createMoonViewer();
+  if (!moonViewer) moonViewer = createMoonViewer(earthViewer);
   visible = true;
   $('moonContainer').hidden = false;
   $('moon-exit').hidden = false;
@@ -95,6 +96,7 @@ function show(earthViewer) {
   // paying for two globes at once.
   earthViewer.useDefaultRenderLoop = false;
   moonViewer.useDefaultRenderLoop = true;
+  moonViewer.useBrowserRecommendedResolution = earthViewer.useBrowserRecommendedResolution;
   moonViewer.resize();
   writeHash({ luna: true });
 }

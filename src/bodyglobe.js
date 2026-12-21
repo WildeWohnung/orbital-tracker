@@ -68,7 +68,7 @@ let activeName = null;
 let onExitCb = null;
 let visible = false;
 
-function makeViewer(name) {
+function makeViewer(name, useBrowserRecommendedResolution = true) {
   const R = BODIES[name].radius;
   const ellipsoid = new Ellipsoid(R, R, R);
   const treks = TREKS[name];
@@ -84,6 +84,7 @@ function makeViewer(name) {
   // camera controller to this body — see moon.js for the gory detail.
   const v = new Viewer('bodyContainer', {
     requestRenderMode: true,   // a still surface globe — render on camera move / tile load only (battery)
+    useBrowserRecommendedResolution,
     ellipsoid,
     globe: new Globe(ellipsoid),
     mapProjection: new GeographicProjection(ellipsoid),
@@ -137,9 +138,9 @@ function makeViewer(name) {
   return v;
 }
 
-function show(name, onExit) {
+function show(name, onExit, useBrowserRecommendedResolution = true) {
   if (viewer && activeName !== name) { viewer.destroy(); viewer = null; }
-  if (!viewer) { viewer = makeViewer(name); activeName = name; }
+  if (!viewer) { viewer = makeViewer(name, useBrowserRecommendedResolution); activeName = name; }
   onExitCb = onExit;
   if (window.__orbital) window.__orbital.bodyViewer = viewer;   // debug
   visible = true;
@@ -151,6 +152,7 @@ function show(name, onExit) {
     ? (treks.hires ? `${treks.credit} · ${treks.hires.credit}` : treks.credit)
     : `${name}: ${localCredit(name)}`;
   viewer.useDefaultRenderLoop = true;
+  viewer.useBrowserRecommendedResolution = useBrowserRecommendedResolution;
   viewer.resize();
 }
 

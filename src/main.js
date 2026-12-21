@@ -38,6 +38,7 @@ import { initPayload } from './payload.js';
 import { initImagery } from './imagery.js';
 import { initMapScale } from './map-scale.js';
 import { createInitialEarthLayer, initEarthModel } from './earth-model.js';
+import { useBrowserRecommendedResolutionFor } from './earth-model-config.js';
 import { initAtmosphere } from './atmosphere.js';
 import { esc } from './esc.js';
 import { initAnalytics, track, trackedEvents } from './analytics.js';
@@ -56,6 +57,7 @@ const initialEarth = createInitialEarthLayer();
 const viewer = new Viewer('cesiumContainer', {
   baseLayer: initialEarth.baseLayer,
   terrainProvider: new EllipsoidTerrainProvider(),
+  useBrowserRecommendedResolution: useBrowserRecommendedResolutionFor(initialEarth.prefs.nativeResolution),
   baseLayerPicker: false, geocoder: false, homeButton: false,
   sceneModePicker: false, navigationHelpButton: false, animation: false,
   timeline: false, fullscreenButton: false, infoBox: false,

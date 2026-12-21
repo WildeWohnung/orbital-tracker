@@ -1040,7 +1040,7 @@ function enterPlanet(name) {
     inBodyGlobe = false;
     document.body.classList.remove('body-mode');
     viewer.useDefaultRenderLoop = true;
-  });
+  }, viewer.useBrowserRecommendedResolution);
 }
 
 // --------------------------------------------------------------- viewer ----
@@ -1069,7 +1069,7 @@ function frameWholeSystem(duration = 0) {
   }
 }
 
-function createViewer() {
+function createViewer(earthViewer) {
   const v = new Viewer('systemContainer', {
     globe: false,                 // no body to stand on out here — fly free
     baseLayer: false,
@@ -1078,6 +1078,7 @@ function createViewer() {
     // shape — and that step, which assumes an Earth-sized world, tore the sky
     // sphere to shards at true scale (30 billion km across).
     scene3DOnly: true,
+    useBrowserRecommendedResolution: earthViewer.useBrowserRecommendedResolution,
     baseLayerPicker: false, geocoder: false, homeButton: false,
     sceneModePicker: false, navigationHelpButton: false, animation: false,
     timeline: false, fullscreenButton: false, infoBox: false,
@@ -1163,7 +1164,7 @@ function createViewer() {
 
 function show(earthViewer) {
   if (moonRef && moonRef.visible) moonRef.hide();   // never stack Moon + System (two render loops)
-  if (!viewer) { pendingClock = earthViewer.clock; createViewer(); }
+  if (!viewer) { pendingClock = earthViewer.clock; createViewer(earthViewer); }
   visible = true;
   $('systemContainer').hidden = false;
   $('system-exit').hidden = false;
@@ -1174,6 +1175,7 @@ function show(earthViewer) {
   $('system-toggle').classList.add('active');
   earthViewer.useDefaultRenderLoop = false;
   viewer.useDefaultRenderLoop = true;
+  viewer.useBrowserRecommendedResolution = earthViewer.useBrowserRecommendedResolution;
   viewer.resize();
   writeHash({ system: true });   // a deep-link selection overwrites this in turn
 }

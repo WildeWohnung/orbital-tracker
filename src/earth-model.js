@@ -18,6 +18,9 @@ import {
   effectiveOverlayState,
   effectiveLighting,
   shouldShowTopBorders,
+  useBrowserRecommendedResolutionFor,
+  effectivePixelRatio,
+  formatPixelRatio,
 } from './earth-model-config.js';
 import { initEarthGaiaSky } from './earth-sky.js';
 import { track } from './analytics.js';
@@ -89,6 +92,8 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
   const gaiaSkyToggle = $('toggle-earth-gaia-sky');
   const gaiaStarsRow = $('earth-gaia-stars-row');
   const gaiaStarsToggle = $('toggle-earth-gaia-stars');
+  const hiDpiToggle = $('toggle-earth-hidpi');
+  const hiDpiRatioEl = $('earth-hidpi-ratio');
 
   const prefs = normalizeEarthPrefs(initialPrefs);
   const gaiaSky = initEarthGaiaSky(viewer);
@@ -118,6 +123,20 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     `).join('');
   }
 
+  function syncHiDpiRatio() {
+    if (!hiDpiRatioEl) return;
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1;
+    hiDpiRatioEl.textContent = formatPixelRatio(effectivePixelRatio(prefs.nativeResolution, dpr));
+  }
+
+  function applyViewerResolution() {
+    const useBrowserRec = useBrowserRecommendedResolutionFor(prefs.nativeResolution);
+    if (viewer.useBrowserRecommendedResolution !== useBrowserRec) {
+      viewer.useBrowserRecommendedResolution = useBrowserRec;
+      viewer.resize();
+    }
+  }
+
   function syncUi() {
     const model = getEarthModel(prefs.id);
     if (styleList) {
@@ -144,6 +163,8 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
       gaiaStarsToggle.disabled = !prefs.gaiaSky;
     }
     if (gaiaStarsRow) gaiaStarsRow.classList.toggle('disabled', !prefs.gaiaSky);
+    if (hiDpiToggle) hiDpiToggle.checked = Boolean(prefs.nativeResolution);
+    syncHiDpiRatio();
   }
 
   function applySceneAppearance(model) {
@@ -291,6 +312,14 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     track('use/earth-gaia-stars');
   }
 
+  function setNativeResolution(on) {
+    prefs.nativeResolution = Boolean(on);
+    saveEarthPrefs(prefs);
+    applyViewerResolution();
+    syncUi();
+    track('use/earth-native-resolution');
+  }
+
   function onBordersAboveImageryChange(fn) {
     topBordersListeners.add(fn);
     return () => topBordersListeners.delete(fn);
@@ -323,9 +352,16 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     setGaiaStars(gaiaStarsToggle.checked);
   });
 
+  hiDpiToggle?.addEventListener('change', () => {
+    setNativeResolution(hiDpiToggle.checked);
+  });
+
+  window.addEventListener('resize', syncHiDpiRatio);
+
   const initialModel = getEarthModel(prefs.id);
   syncUi();
   applySceneAppearance(initialModel);
+  applyViewerResolution();
   gaiaSky.setStarsEnabled(prefs.gaiaStars);
   if (prefs.gaiaSky) gaiaSky.setEnabled(true);
   const initOv = effectiveOverlayState(initialModel, prefs);
@@ -340,6 +376,7 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     setBordersAboveImagery,
     setGaiaSky,
     setGaiaStars,
+    setNativeResolution,
     setImageryActive,
     onBordersAboveImageryChange,
     getState: () => ({
@@ -349,6 +386,8 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
       bordersAboveImagery: Boolean(prefs.bordersAboveImagery),
       topBordersActive: !!topBordersLayer,
       gaiaSky: gaiaSky.getState(),
+      nativeResolution: Boolean(prefs.nativeResolution),
+      useBrowserRecommendedResolution: Boolean(viewer.useBrowserRecommendedResolution),
       models: EARTH_MODELS.map((m) => m.id),
     }),
   };

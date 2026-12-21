@@ -10,6 +10,9 @@ import {
   effectiveOverlayState,
   effectiveLighting,
   shouldShowTopBorders,
+  useBrowserRecommendedResolutionFor,
+  effectivePixelRatio,
+  formatPixelRatio,
 } from '../src/earth-model-config.js';
 
 describe('EARTH_MODELS catalog', () => {
@@ -56,6 +59,7 @@ describe('normalizeEarthPrefs', () => {
       bordersAboveImagery: false,
       gaiaSky: false,
       gaiaStars: true,
+      nativeResolution: false,
     };
     expect(normalizeEarthPrefs(null)).toEqual(defaults);
     expect(normalizeEarthPrefs(undefined)).toEqual(defaults);
@@ -69,6 +73,7 @@ describe('normalizeEarthPrefs', () => {
       bordersAboveImagery: 'true',
       gaiaSky: 'yes',
       gaiaStars: 'no',
+      nativeResolution: 'yes',
     })).toEqual(defaults);
   });
 
@@ -82,6 +87,7 @@ describe('normalizeEarthPrefs', () => {
       bordersAboveImagery: true,
       gaiaSky: true,
       gaiaStars: false,
+      nativeResolution: true,
     })).toEqual({
       id: 'dark',
       satBorders: true,
@@ -91,6 +97,7 @@ describe('normalizeEarthPrefs', () => {
       bordersAboveImagery: true,
       gaiaSky: true,
       gaiaStars: false,
+      nativeResolution: true,
     });
   });
 });
@@ -174,5 +181,31 @@ describe('BORDERS_OVERLAY & shouldShowTopBorders', () => {
     expect(shouldShowTopBorders(off, true)).toBe(false);
     expect(shouldShowTopBorders(on, false)).toBe(false);
     expect(shouldShowTopBorders(on, true)).toBe(true);
+  });
+});
+
+describe('native resolution (HiDPI) helpers', () => {
+  it('maps nativeResolution to Cesium useBrowserRecommendedResolution', () => {
+    expect(useBrowserRecommendedResolutionFor(false)).toBe(true);
+    expect(useBrowserRecommendedResolutionFor(true)).toBe(false);
+  });
+
+  it('computes effectivePixelRatio with safe fallbacks', () => {
+    expect(effectivePixelRatio(false, 1.5)).toBe(1);
+    expect(effectivePixelRatio(true, 1.5)).toBe(1.5);
+    expect(effectivePixelRatio(true, 2)).toBe(2);
+    expect(effectivePixelRatio(true, 0)).toBe(1);
+    expect(effectivePixelRatio(true, -2)).toBe(1);
+    expect(effectivePixelRatio(true, Number.NaN)).toBe(1);
+    expect(effectivePixelRatio(true, Number.POSITIVE_INFINITY)).toBe(1);
+  });
+
+  it('formats pixel ratio labels concisely', () => {
+    expect(formatPixelRatio(1)).toBe('1×');
+    expect(formatPixelRatio(1.5)).toBe('1.5×');
+    expect(formatPixelRatio(1.25)).toBe('1.25×');
+    expect(formatPixelRatio(1.3333)).toBe('1.33×');
+    expect(formatPixelRatio(0)).toBe('1×');
+    expect(formatPixelRatio(Number.NaN)).toBe('1×');
   });
 });

@@ -102,6 +102,7 @@ const DEFAULT_PREFS = {
   bordersAboveImagery: false,
   gaiaSky: false,
   gaiaStars: true,
+  nativeResolution: false,
 };
 
 /** Look up an Earth basemap configuration by ID, defaulting to Satellite. */
@@ -123,6 +124,9 @@ export function normalizeEarthPrefs(raw) {
       : DEFAULT_PREFS.bordersAboveImagery,
     gaiaSky: typeof obj.gaiaSky === 'boolean' ? obj.gaiaSky : DEFAULT_PREFS.gaiaSky,
     gaiaStars: typeof obj.gaiaStars === 'boolean' ? obj.gaiaStars : DEFAULT_PREFS.gaiaStars,
+    nativeResolution: typeof obj.nativeResolution === 'boolean'
+      ? obj.nativeResolution
+      : DEFAULT_PREFS.nativeResolution,
   };
 }
 
@@ -152,4 +156,21 @@ export function effectiveLighting(model, prefs) {
   return model?.lightingGroup === 'satellite'
     ? Boolean(prefs?.satLighting)
     : Boolean(prefs?.mapLighting);
+}
+
+/** Return the Cesium Viewer useBrowserRecommendedResolution flag for the HiDPI preference. */
+export function useBrowserRecommendedResolutionFor(nativeResolution) {
+  return !Boolean(nativeResolution);
+}
+
+/** Return the effective canvas pixel ratio for the HiDPI preference and display DPR. */
+export function effectivePixelRatio(nativeResolution, devicePixelRatio = 1) {
+  if (!nativeResolution) return 1;
+  return Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
+}
+
+/** Format a pixel ratio badge label (e.g. "1×", "1.5×", "2×"). */
+export function formatPixelRatio(ratio) {
+  const safe = Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+  return `${Number(safe.toFixed(2))}×`;
 }
