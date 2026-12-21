@@ -5,9 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Orbital — User Guide</title>
   <meta name="description" content="The complete illustrated guide to Orbital: the live satellite tracker and solar-system explorer." />
+  <meta name="color-scheme" content="dark" />
   <link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-32.png" />
   <style>
     :root {
+      color-scheme: dark;
       --void: #05070C; --panel: #0D131D; --panel2: #0B1018; --hair: #1E2A3A;
       --ink: #C9D4E3; --dim: #8595A8; --faint: #5D6B82; --amber: #FFB454;
       --leo: #5EC8E5; --meo: #C9A0FF; --geo: #FFD166; --heo: #FF8C66; --deb: #8B93A1;
@@ -19,6 +21,50 @@
       background: var(--void); color: var(--ink);
       font: 16px/1.65 Inter, system-ui, -apple-system, sans-serif;
       -webkit-font-smoothing: antialiased;
+    }
+
+    /* Subtle dark scrollbars matching the glass-slate chrome (Blink / WebKit). */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-track:vertical {
+      margin: 3px 0;
+    }
+    ::-webkit-scrollbar-track:horizontal {
+      margin: 0 3px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background-color: rgba(133, 149, 168, 0.34);
+      border: 2px solid transparent;
+      background-clip: content-box;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background-color: rgba(133, 149, 168, 0.58);
+    }
+    ::-webkit-scrollbar-thumb:active {
+      background-color: rgba(255, 180, 84, 0.72);
+    }
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-button {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+
+    /* Standard scrollbar fallback for browsers without ::-webkit-scrollbar (e.g. Firefox).
+       Guarded with @supports so Chromium 121+ keeps the custom ::-webkit-scrollbar styling. */
+    @supports not selector(::-webkit-scrollbar) {
+      :root, * {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(133, 149, 168, 0.42) transparent;
+      }
     }
     a { color: var(--amber); text-decoration: none; }
     a:hover { text-decoration: underline; }
