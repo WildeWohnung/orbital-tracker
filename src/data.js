@@ -90,7 +90,7 @@ try {
 
 /** When the data on screen was fetched from its sources (ms), or null if that is not known (the bundled snapshot). */
 export function dataFetchedAt() {
-  const at = (readState() ?? shown)?.fetchedAt;
+  const at = (shown ?? readState())?.fetchedAt;
   return Number.isFinite(at) ? at : null;
 }
 
@@ -115,13 +115,13 @@ export function activeListNote({ fetchedAt, activeListAt }) {
 }
 /** That line for the data on screen. */
 export function dataListNote() {
-  const s = readState() ?? shown;
+  const s = shown ?? readState();
   return activeListNote({ fetchedAt: s?.fetchedAt, activeListAt: s?.activeListAt });
 }
 
 /** Milliseconds until the site should next be asked for newer data (0 = now). */
 export function cacheExpiresInMs() {
-  const s = readState() ?? shown;
+  const s = shown ?? readState();
   if (!s || s.t > Date.now()) return 0;   // nothing saved, or a clock that has been set back
   return Math.max(0, s.t + CHECK_EVERY_MS - Date.now());
 }

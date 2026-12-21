@@ -254,6 +254,7 @@ export function initCameraController({ viewer, onReleaseFollow } = {}) {
           cancel: () => {
             if (myToken === flightToken) {
               approachingFollow = false;
+              onReleaseFollow?.();
             }
           },
         });

@@ -115,7 +115,7 @@ export function buildHorizonPolygon(station, refAltKm = 800, steps = 64) {
   const count = Math.max(12, Math.round((span / 360) * steps));
   for (let k = 0; k <= count; k++) {
     const az = (minAz + (span * k) / count) * DEG2RAD;
-    const lat2 = Math.asin(sinLat1 * cosL + cosLat1 * sinL * Math.cos(az));
+    const lat2 = Math.asin(Math.max(-1, Math.min(1, sinLat1 * cosL + cosLat1 * sinL * Math.cos(az))));
     const lon2 = lon1 + Math.atan2(Math.sin(az) * sinL * cosLat1, cosL - sinLat1 * Math.sin(lat2));
     pts.push([((lon2 * RAD2DEG + 540) % 360) - 180, lat2 * RAD2DEG]);
   }

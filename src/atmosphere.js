@@ -776,6 +776,13 @@ export function initAtmosphere({
     if (tip) tip.hidden = true;
   }
 
+  function dismissTooltip() {
+    const tip = $('atmo-tooltip');
+    if (!tip || tip.hidden) return false;
+    tip.hidden = true;
+    return true;
+  }
+
   function setEoDate(dateStr) {
     const cfg = getHeatmapConfig(state.heatmap);
     if (cfg.kind !== 'gibs' || !/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr))) return;
@@ -848,9 +855,6 @@ export function initAtmosphere({
     }
     document.addEventListener('click', (e) => {
       if (!e.target.closest('[data-atmo-info]')) hideTooltip();
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') hideTooltip();
     });
 
     $('atmo-eo-date-row')?.addEventListener('click', (e) => {
@@ -947,7 +951,11 @@ export function initAtmosphere({
 
     const tecHtml = Number.isFinite(subTec)
       ? `<div><dt>Sub-sat TEC</dt><dd>${subTec.toFixed(1)} TECU (${l1Delay.toFixed(1)} m L1 zenith)</dd></div>`
-      : `<div><dt>Sub-sat TEC</dt><dd>loading GloTEC…</dd></div>`;
+      : cached.glotec?.source === 'unavailable'
+        ? `<div><dt>Sub-sat TEC</dt><dd>unavailable</dd></div>`
+        : glotec
+          ? `<div><dt>Sub-sat TEC</dt><dd>—</dd></div>`
+          : `<div><dt>Sub-sat TEC</dt><dd>loading GloTEC…</dd></div>`;
 
     el.hidden = false;
     el.innerHTML =
@@ -1100,6 +1108,7 @@ export function initAtmosphere({
     clearSelectedSatReadout,
     renderGnssBudgetInto,
     clearGnssBudget,
+    dismissTooltip,
     onPositionsTick,
     getState: () => ({ ...state, summaryLoaded }),
   };

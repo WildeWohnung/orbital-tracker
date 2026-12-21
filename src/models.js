@@ -94,7 +94,7 @@ export function modelFor(sat) {
   if (sat.name.startsWith('STARLINK')) return { uri: `${MODELS}starlink.glb`, scale: 1 };
   // Nav constellations (Galileo keyed off the GALILEO token, not GSAT — that
   // also names ISRO's comms birds; GPS BIIx/BIII and NAVSTAR are the same GPS).
-  if (/GALILEO|NAVSTAR|BEIDOU/.test(sat.name) || /^GPS\b/.test(sat.name)) {
+  if (/GALILEO|NAVSTAR|GLONASS|BEIDOU/.test(sat.name) || /^GPS\b/.test(sat.name)) {
     return { uri: `${MODELS}navsat.glb`, scale: 1 };
   }
   // Sentinel EO/SAR (1/2/3/5P); Sentinel-6 has a real model and is caught above.

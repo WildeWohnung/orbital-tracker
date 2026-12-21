@@ -25,7 +25,7 @@ const OWNERS = [
   { id: 'us', label: '🇺🇸 USA', codes: ['US'] },
   { id: 'prc', label: '🇨🇳 China', codes: ['PRC'] },
   { id: 'cis', label: '🇷🇺 Russia', codes: ['CIS'] },
-  { id: 'esa', label: '🇪🇺 Europe', codes: ['ESA', 'FR', 'GER', 'IT', 'SPN', 'UK', 'EUME', 'EUTE', 'LUXE', 'NETH', 'BEL', 'NOR', 'SWED'] },
+  { id: 'esa', label: '🇪🇺 Europe', codes: ['ESA', 'FR', 'GER', 'IT', 'SPN', 'UK', 'FIN', 'EUME', 'EUTE', 'LUXE', 'NETH', 'BEL', 'NOR', 'SWED'] },
   { id: 'ind', label: '🇮🇳 India', codes: ['IND', 'ISRO'] },
   { id: 'jpn', label: '🇯🇵 Japan', codes: ['JPN'] },
 ];

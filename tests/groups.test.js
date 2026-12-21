@@ -35,4 +35,9 @@ describe('group chip numbers', () => {
     expect(all.oneweb).toBe(0);
     expect(shown.oneweb).toBe(0);
   });
+  it('includes Finnish (FIN) satellites under Europe', () => {
+    const { all, shown } = tallyGroups([sat('ICEYE-X2', 'SAT', 'FIN')], (s) => s.kind === 'SAT');
+    expect(all.esa).toBe(1);
+    expect(shown.esa).toBe(1);
+  });
 });

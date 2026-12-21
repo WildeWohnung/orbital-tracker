@@ -63,7 +63,7 @@ export function initConjunctions({
     if (msg.type === 'screen-progress' && screening) {
       screening.done = msg.done;
       screening.found.push(...msg.found);
-      const pct = Math.round((msg.done / msg.total) * 100);
+      const pct = msg.total > 0 ? Math.round((msg.done / msg.total) * 100) : 100;
       $('info-screen').textContent = `Screening ${msg.total.toLocaleString()} candidates… ${pct}%`;
       if (msg.found.length) renderScreenResults();
       return;

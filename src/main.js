@@ -81,7 +81,11 @@ const earthModel = initEarthModel({
 
 // The "◐ Moon" toggle flies to a separate lunar globe (LRO imagery on the
 // Moon ellipsoid) you can zoom into; see src/moon.js.
-const moonView = initMoonView(viewer, () => writeHash(selected ? { sat: catalog[selected.index].norad } : null));
+const moonView = initMoonView(
+  viewer,
+  () => writeHash(selected ? { sat: catalog[selected.index].norad } : null),
+  () => { if (systemView.visible) systemView.hide({ recenter: false }); },
+);
 
 // The "☉ System" toggle flies out to a heliocentric solar-system view (globe
 // off, planets on real Keplerian orbits); see src/solarsystem.js.  It can hand
@@ -467,7 +471,12 @@ async function refreshCatalog({ patient = false } = {}) {
     const list = await loadCatalog(status, { patient, have: true });
     if (!list) { status(`${catalog.length.toLocaleString()} objects on orbit`); return; }
     const unchanged = list.length === catalog.length
-      && list.every((s, i) => s.norad === catalog[i].norad);
+      && list.every((s, i) => (
+        s.norad === catalog[i].norad
+        && s.name === catalog[i].name
+        && s.kind === catalog[i].kind
+        && s.regime === catalog[i].regime
+      ));
     if (unchanged) {
       // Same objects, but freshly fetched element sets carry new epochs.  Update
       // them in place (indices unchanged, so selection / passes / TCA stay valid)
@@ -484,6 +493,7 @@ async function refreshCatalog({ patient = false } = {}) {
       conj.onElementsRefresh();   // clears TCA cache and resets any running screen (indices still valid)
       worker.post(initMsg());
       groundStation.onElementsRefresh();
+      gsNetwork.onElementsRefresh();
       // The swarm/passes/TCA now use the fresh elements, but the selected
       // satellite's satrec (and its model's CallbackProperties, readout, orbit
       // ring) still close over the boot-time elements — rebuild the selection so
@@ -695,7 +705,7 @@ viewer.clock.onTick.addEventListener((clock) => {
   if (!selected) return;
   // The System view hand-ticks this same clock while Earth's loop idles; the
   // Earth selection is invisible then, so don't burn a per-frame propagation on it.
-  if (document.body.classList.contains('system-mode')) return;
+  if (document.hidden || document.body.classList.contains('system-mode') || document.body.classList.contains('moon-mode')) return;
   const date = JulianDate.toDate(clock.currentTime);
   const pv = satellite.propagate(selected.satrec, date);
   if (!pv?.position) return;
@@ -760,9 +770,16 @@ handler.setInputAction((click) => {
 function formatEpochAge(epochMs) {
   if (!Number.isFinite(epochMs)) return '—';
   const diffH = (Date.now() - epochMs) / 3_600_000;
-  if (Math.abs(diffH) < 1) return `${Math.round(diffH * 60)} min ago`;
-  if (Math.abs(diffH) < 48) return `${diffH.toFixed(1)} h ago`;
-  return `${(diffH / 24).toFixed(1)} d ago`;
+  const absH = Math.abs(diffH);
+  if (diffH < -1 / 60) {
+    if (absH < 1) return `in ${Math.round(absH * 60)} min (predicted)`;
+    if (absH < 48) return `in ${absH.toFixed(1)} h (predicted)`;
+    return `in ${(absH / 24).toFixed(1)} d (predicted)`;
+  }
+  if (absH < 1 / 60) return 'just now';
+  if (absH < 1) return `${Math.round(absH * 60)} min ago`;
+  if (absH < 48) return `${absH.toFixed(1)} h ago`;
+  return `${(absH / 24).toFixed(1)} d ago`;
 }
 
 const about = initAbout({ $ });
@@ -825,7 +842,11 @@ function fillInfoPanel(sat) {
 }
 
 function onOrbitAge(launchDate) {
-  const days = Math.floor((Date.now() - new Date(launchDate)) / 86_400_000);
+  const ms = Date.parse(launchDate);
+  if (!Number.isFinite(ms)) return '—';
+  const days = Math.floor((Date.now() - ms) / 86_400_000);
+  if (days <= 0) return 'launched today';
+  if (days === 1) return '1 day';
   if (days < 365) return `${days} days`;
   const years = Math.floor(days / 365.25);
   return `${years} yr ${Math.floor(days - years * 365.25)} d`;
@@ -916,6 +937,7 @@ catBoxes.forEach((box) => {
     syncAllCatsCheckbox();
     timeline.refreshVisibility();
     groups.recount();   // the group chips count what is ticked
+    satTypes.recount();
     saveLegendPrefs();
   });
 });
@@ -929,6 +951,7 @@ allSatsBox?.addEventListener('change', () => {
   }
   timeline.refreshVisibility();
   groups.recount();
+  satTypes.recount();
   saveLegendPrefs();
 });
 
@@ -1177,14 +1200,15 @@ function destFromSpec(spec) {
 document.querySelectorAll('.welcome-chip').forEach((chip) => chip.addEventListener('click', () => {
   closeWelcome();
   const go = chip.dataset.go;
-  if (go === 'jwst') inspectShowpiece('jwst');
-  else if (go.startsWith('sat:')) inspectByNorad(go.slice(4));   // fly into the model close-up
+  if (go === 'jwst') { leaveRemoteViews(); inspectShowpiece('jwst'); }
+  else if (go.startsWith('sat:')) { leaveRemoteViews(); inspectByNorad(go.slice(4)); }   // fly into the model close-up
   else navigateTo(destFromSpec(go));
 }));
 
 // -------------------------------------------------------------- type & group focus ----
 const satTypes = initSatTypes({
   getCatalog: () => catalog,
+  isShown: (s) => catVisible[catOf(s)],
   onChange: () => {
     timeline.refreshVisibility();
     timeline.refreshCounts();
@@ -1373,6 +1397,8 @@ const tour = initTour({
     if (cov.checked) cov.click();
     const g = groups.activeId();
     if (g) groups.setActive(g);
+    const t = satTypes.activeId();
+    if (t) satTypes.setActive(t);
     const tl = $('toggle-timeline');
     if (tl.checked) tl.click();
   },
@@ -1436,6 +1462,11 @@ function flyToSat(i) {
   engageFollow({ smooth: true });
 }
 
+function leaveRemoteViews() {
+  if (systemView.visible) systemView.hide({ recenter: false });
+  if (moonView.visible) moonView.hide();
+}
+
 // Navigate to a view described by a deep-link state object — shared by the
 // on-load hash restore (applyDeepLink) and the welcome overlay's quick-jump
 // chips.  A #sat= target needs the catalog; if it isn't in yet (a chip tapped
@@ -1444,7 +1475,7 @@ function navigateTo(s, tries = 0) {
   if (!s) return;
   if (s.sat != null) {
     const i = catalog.findIndex((c) => String(c.norad) === String(s.sat));
-    if (i >= 0) { selectByIndex(i); flyToSat(i); }
+    if (i >= 0) { leaveRemoteViews(); selectByIndex(i); flyToSat(i); }
     else if (!catalog.length && tries < 30) setTimeout(() => navigateTo(s, tries + 1), 400);   // give up after ~12 s
     return;
   }
@@ -1452,11 +1483,11 @@ function navigateTo(s, tries = 0) {
   if (s.tour) { tour.start(); return; }
   if (s.missions) { openMissions(); return; }
   if (s.catalog) { openCatalog(); return; }
-  if (s.timeline) { startTimelineShow(); return; }
+  if (s.timeline) { leaveRemoteViews(); startTimelineShow(); return; }
   if (s.luna) { moonView.show(); return; }
-  if (s.show) { inspectShowpiece(s.show); return; }
+  if (s.show) { leaveRemoteViews(); inspectShowpiece(s.show); return; }
   if (s.system) { systemView.show(); return; }
-  if (s.group) { if (groups.has(s.group) && groups.activeId() !== s.group) groups.setActive(s.group); return; }
+  if (s.group) { leaveRemoteViews(); if (groups.has(s.group) && groups.activeId() !== s.group) groups.setActive(s.group); return; }
   const name = s.body || s.moon || s.probe;
   if (name) { systemView.show(); systemView.focus(name); }
 }
@@ -1625,16 +1656,23 @@ searchBox.addEventListener('keydown', (e) => {
 resultsEl.addEventListener('mousedown', (e) => e.preventDefault());
 searchBox.addEventListener('focusout', (e) => { if (!resultsEl.contains(e.relatedTarget)) closeResults(); });
 
+const isEditable = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+const hasOpenModal = () => !welcome.hidden || !guide.hidden || !missionsEl.hidden || !catalogUI.hidden || Boolean(imageryModal && !imageryModal.hidden);
+
 // Single Esc dispatcher — one keypress, one action, in strict priority order.
 // (Previously four capture-phase listeners across the view modules all fired on
 // the same Esc because stopPropagation doesn't stop siblings on the same node.)
 document.addEventListener('keydown', (e) => {
-  if (e.key === '/' && document.activeElement !== searchBox) {
+  if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey
+      && document.activeElement !== searchBox
+      && !isEditable(document.activeElement)
+      && !hasOpenModal()) {
     e.preventDefault(); searchBox.focus(); return;
   }
   if (e.key !== 'Escape') return;
   if (!resultsEl.hidden) { closeResults(); return; }        // an open search dropdown consumes Esc (one key, one action)
   if (exploreDropdown && !exploreDropdown.hidden) { setExploreOpen(false); return; }
+  if (atmosphere.dismissTooltip()) return;
   if (imageryModal && !imageryModal.hidden) { closeModal(imageryModal); return; }
   if (!guide.hidden) { closeGuide(); return; }              // modal overlays first
   if (!welcome.hidden) { closeWelcome(); return; }

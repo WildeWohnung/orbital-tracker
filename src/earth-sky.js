@@ -174,6 +174,7 @@ function prepareStars(decoded) {
 class GaiaSkyBox {
   constructor(defaultSkyBox) {
     this._defaultSkyBox = defaultSkyBox;
+    this._destroyed = false;
     this.show = true;
 
     this._image = null;
@@ -362,7 +363,7 @@ class GaiaSkyBox {
   }
 
   isDestroyed() {
-    return false;
+    return this._destroyed;
   }
 
   destroy() {
@@ -372,12 +373,15 @@ class GaiaSkyBox {
     }
     if (this._backdropCmd) {
       this._backdropCmd.vertexArray?.destroy();
+      this._backdropCmd.shaderProgram?.destroy();
       this._backdropCmd = null;
     }
     if (this._starsCmd) {
       this._starsCmd.vertexArray?.destroy();
+      this._starsCmd.shaderProgram?.destroy();
       this._starsCmd = null;
     }
+    this._destroyed = true;
     return undefined;
   }
 }
@@ -402,6 +406,9 @@ export function initEarthGaiaSky(viewer) {
       gaiaSkyBox.setSkyImage(img);
       viewer.scene.requestRender();
     };
+    img.onerror = () => {
+      skyLoadStarted = false;
+    };
     img.src = SKY_TEX_URL;
   }
 
@@ -418,7 +425,7 @@ export function initEarthGaiaSky(viewer) {
         gaiaSkyBox.setStars(prepareStars(decoded));
         viewer.scene.requestRender();
       })
-      .catch(() => { /* sky picture still renders without star points */ });
+      .catch(() => { starsLoadStarted = false; /* sky picture still renders without star points */ });
   }
 
   function setEnabled(on) {

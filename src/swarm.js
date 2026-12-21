@@ -79,6 +79,7 @@ export class SatSwarm {
   constructor(count, opts = {}) {
     this._count = count;
     this._boundingRadius = opts.boundingRadius ?? 6.0e8;
+    this._destroyed = false;
     this.show = true;
 
     this._high = new Float32Array(count * 3);
@@ -236,7 +237,7 @@ export class SatSwarm {
   }
 
   isDestroyed() {
-    return false;
+    return this._destroyed;
   }
 
   destroy() {
@@ -244,6 +245,7 @@ export class SatSwarm {
     this._sp = this._sp && this._sp.destroy();
     for (const p of this._pickIds) p.destroy();
     this._pickIds.length = 0;
+    this._destroyed = true;
     return undefined;
   }
 }

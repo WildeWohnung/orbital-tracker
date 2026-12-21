@@ -84,7 +84,8 @@ function createMoonViewer(earthViewer) {
   return v;
 }
 
-function show(earthViewer) {
+function show(earthViewer, beforeShow) {
+  beforeShow?.();
   if (!moonViewer) moonViewer = createMoonViewer(earthViewer);
   visible = true;
   $('moonContainer').hidden = false;
@@ -118,14 +119,14 @@ function hide(earthViewer, onHide) {
 
 // Wire the topbar toggle, the in-view exit button, and Esc-to-leave.  onHide lets
 // main restore the shareable hash on exit.
-export function initMoonView(earthViewer, onHide) {
+export function initMoonView(earthViewer, onHide, beforeShow) {
   $('moon-toggle').addEventListener('click', () => {
     if (visible) hide(earthViewer, onHide);
-    else show(earthViewer);
+    else show(earthViewer, beforeShow);
   });
   $('moon-exit').addEventListener('click', () => hide(earthViewer, onHide));
   // Esc is handled by main.js's single dispatcher (see moonView.visible / hide).
 
   // Expose for debugging, mirroring window.__orbital.viewer.
-  return { show: () => show(earthViewer), hide: () => hide(earthViewer, onHide), get visible() { return visible; }, get viewer() { return moonViewer; } };
+  return { show: () => show(earthViewer, beforeShow), hide: () => hide(earthViewer, onHide), get visible() { return visible; }, get viewer() { return moonViewer; } };
 }

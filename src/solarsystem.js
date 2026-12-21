@@ -80,6 +80,7 @@ const spheres = {};         // body name -> textured sphere Primitive
 const moonSpheres = {};     // moon name -> textured sphere Primitive (textured moons only)
 let orbitEntities = [];     // { name, entity } for rebuild on scale toggle
 let skyPrimitive = null;    // the Gaia sky picture, on a celestial sphere
+let skyToken = 0;
 let skyStars = null;        // { points, glows }: Gaia's stars, drawn over the picture
 let skyStarData = null;     // sky-stars.bin once decoded
 let ringPrimitive = null;   // Saturn's rings
@@ -116,7 +117,6 @@ const _moonRel = new Cartesian3();
 // committed element tables).
 const _quat = new Quaternion();
 const _qSpin = new Quaternion();
-const _qTilt = new Quaternion();
 const _dir = new Cartesian3();
 const _one = new Cartesian3(1, 1, 1);
 
@@ -632,6 +632,7 @@ function rebuildOrbits() {
 // skybox, so the imagery gains detail as you zoom out toward it — and the
 // camera's zoom-out is capped just inside it (see createViewer / the toggle).
 function buildSky() {
+  const mySkyToken = ++skyToken;
   const r = skyRadius();
   // The camera must be able to see that far.  Cesium's default far limit is
   // 10 million km, and the sphere is several times that across: left alone, the
@@ -646,7 +647,7 @@ function buildSky() {
   // sphere appears — otherwise it flashes white over everything for a frame.
   const img = new Image();
   img.onload = () => {
-    if (!viewer) return;
+    if (!viewer || mySkyToken !== skyToken) return;
     // Galactic → ecliptic, with the mirror a picture seen from inside needs
     // (sky-frame.js; tests/sky-frame.test.js checks it against known stars).
     const tilt = Matrix4.fromRotationTranslation(
@@ -1039,7 +1040,7 @@ function enterPlanet(name) {
   bodyGlobes.show(name, () => {
     inBodyGlobe = false;
     document.body.classList.remove('body-mode');
-    viewer.useDefaultRenderLoop = true;
+    if (visible) viewer.useDefaultRenderLoop = true;
   }, viewer.useBrowserRecommendedResolution);
 }
 
@@ -1121,7 +1122,14 @@ function createViewer(earthViewer) {
   createBelt(v, earthClock).then((b) => { belt = b; });
   createTrojans(v, earthClock).then((t) => { trojans = t; });
   createHildas(v, earthClock).then((h) => { hildas = h; });
-  createFamilies(v, earthClock).then((f) => { families = f; buildFamilyLegend(); });
+  createFamilies(v, earthClock).then((f) => {
+    families = f;
+    if (families) {
+      const cb = $('toggle-families');
+      if (cb) families.show = cb.checked;
+    }
+    buildFamilyLegend();
+  });
   frameWholeSystem();
 
   // Keep the headlight aimed where the camera looks, and hand-tick the shared
@@ -1185,6 +1193,7 @@ function show(earthViewer) {
 // lunar globe and re-centring it would be wasted (and briefly visible) motion.
 function hide(earthViewer, recenter = true) {
   visible = false;
+  if (inBodyGlobe && bodyGlobes?.visible) bodyGlobes.hide();
   deselect();
   $('systemContainer').hidden = true;
   $('system-exit').hidden = true;
@@ -1291,7 +1300,7 @@ export function initSystemView(earthViewer, moonView, onReturn) {
   // Esc is routed by main.js's single dispatcher (which calls stepBack below) so
   // one keypress can't fire four capture-phase handlers at once.
   return {
-    show: () => show(earthViewer), hide: () => hide(earthViewer),
+    show: () => show(earthViewer), hide: ({ recenter = true } = {}) => hide(earthViewer, recenter),
     get visible() { return visible; },
     // One level back: leave a body globe → drop a selection → exit to Earth.
     stepBack: () => {

@@ -46,6 +46,9 @@ export function initPayload({ viewer }) {
   let customFovEnabled = false;
   let customFovDeg = 25;
   let lastSwathMs = null;
+  let lastRenderSimMs = null;
+  let lastFovBuildWallMs = 0;
+  let swathDebounceTimer = null;
 
   function removeFovPrimitive() {
     if (fovPrimitive) {
@@ -67,7 +70,15 @@ export function initPayload({ viewer }) {
     if (footprintBorderEntity) { viewer.entities.remove(footprintBorderEntity); footprintBorderEntity = null; }
   }
 
+  function clearSwathDebounce() {
+    if (swathDebounceTimer != null) {
+      clearTimeout(swathDebounceTimer);
+      swathDebounceTimer = null;
+    }
+  }
+
   function hideVisuals() {
+    clearSwathDebounce();
     liveGeom.groundRing = null;
     liveGeom.borderRing = null;
     for (let k = 0; k < rayLines.length; k++) rayLines.get(k).show = false;
@@ -75,6 +86,8 @@ export function initPayload({ viewer }) {
     removeLiveEntities();
     removeSwathPrimitive();
     lastSwathMs = null;
+    lastRenderSimMs = null;
+    lastFovBuildWallMs = 0;
   }
 
   function clear() {
@@ -283,10 +296,14 @@ export function initPayload({ viewer }) {
     lastSwathMs = date.getTime();
   }
 
-  function render3DAt(date) {
+  function render3DAt(date, { force = false, skipSwath = false } = {}) {
     if (!fovVisible || !activeSatrec) { hideVisuals(); return; }
     const inst = currentInstrument();
     if (!inst) { hideVisuals(); return; }
+
+    const simMs = date.getTime();
+    if (!force && lastRenderSimMs !== null && simMs === lastRenderSimMs) return;
+    lastRenderSimMs = simMs;
 
     const pv = satellite.propagate(activeSatrec, date);
     if (!pv?.position || !pv?.velocity) return;
@@ -329,24 +346,29 @@ export function initPayload({ viewer }) {
     liveGeom.groundRing = groundRing;
     liveGeom.borderRing = borderRing;
 
-    const triangles = [];
-    if (isFrustum) {
-      // 24-point frustum ring: corners at 0, 6, 12, 18; edge midpoints at 3, 9, 15, 21
-      const idxs = [0, 3, 6, 9, 12, 15, 18, 21];
-      for (let k = 0; k < idxs.length; k++) {
-        const a = borderRing[idxs[k] % groundRing.length];
-        const b = borderRing[idxs[(k + 1) % idxs.length] % groundRing.length];
-        triangles.push([satPosM, a, b]);
+    const camDist = Cartesian3.distance(viewer.camera.positionWC, satPosM);
+    const wallNow = performance.now();
+    if (force || !fovPrimitive || camDist <= 250_000 || wallNow - lastFovBuildWallMs >= 65) {
+      const triangles = [];
+      if (isFrustum) {
+        // 24-point frustum ring: corners at 0, 6, 12, 18; edge midpoints at 3, 9, 15, 21
+        const idxs = [0, 3, 6, 9, 12, 15, 18, 21];
+        for (let k = 0; k < idxs.length; k++) {
+          const a = borderRing[idxs[k] % groundRing.length];
+          const b = borderRing[idxs[(k + 1) % idxs.length] % groundRing.length];
+          triangles.push([satPosM, a, b]);
+        }
+      } else {
+        const step = Math.floor(groundRing.length / CONE_FACETS);
+        for (let k = 0; k < CONE_FACETS; k++) {
+          const a = borderRing[(k * step) % groundRing.length];
+          const b = borderRing[((k + 1) * step) % groundRing.length];
+          triangles.push([satPosM, a, b]);
+        }
       }
-    } else {
-      const step = Math.floor(groundRing.length / CONE_FACETS);
-      for (let k = 0; k < CONE_FACETS; k++) {
-        const a = borderRing[(k * step) % groundRing.length];
-        const b = borderRing[((k + 1) * step) % groundRing.length];
-        triangles.push([satPosM, a, b]);
-      }
+      buildFovVolumePrimitive(satPosM, triangles);
+      lastFovBuildWallMs = wallNow;
     }
-    buildFovVolumePrimitive(satPosM, triangles);
 
     // Edge/meridian rays in pooled PolylineCollection
     const rayIndices = isFrustum ? [0, 6, 12, 18] : [0, 6, 12, 18, 24, 30, 36, 42];
@@ -370,7 +392,7 @@ export function initPayload({ viewer }) {
       }
     }
 
-    if (lastSwathMs == null || Math.abs(date.getTime() - lastSwathMs) > 15_000) {
+    if (!skipSwath && (lastSwathMs == null || Math.abs(simMs - lastSwathMs) > 15_000)) {
       updateSwath(date, halfAngle);
     }
   }
@@ -413,9 +435,11 @@ export function initPayload({ viewer }) {
         });
         sel.addEventListener('change', () => {
           selectedInstIdx = Number(sel.value) || 0;
+          clearSwathDebounce();
           lastSwathMs = null;
+          lastRenderSimMs = null;
           renderPanel();
-          if (fovVisible) render3DAt(JulianDate.toDate(viewer.clock.currentTime));
+          if (fovVisible) render3DAt(JulianDate.toDate(viewer.clock.currentTime), { force: true });
         });
         box.appendChild(sel);
       }
@@ -451,7 +475,7 @@ export function initPayload({ viewer }) {
       btn.addEventListener('click', () => {
         fovVisible = !fovVisible;
         lastSwathMs = null;
-        if (fovVisible) render3DAt(JulianDate.toDate(viewer.clock.currentTime));
+        if (fovVisible) render3DAt(JulianDate.toDate(viewer.clock.currentTime), { force: true });
         else hideVisuals();
         renderPanel();
       });
@@ -470,7 +494,7 @@ export function initPayload({ viewer }) {
         customFovEnabled = !customFovEnabled;
         fovVisible = customFovEnabled;
         lastSwathMs = null;
-        if (fovVisible) render3DAt(JulianDate.toDate(viewer.clock.currentTime));
+        if (fovVisible) render3DAt(JulianDate.toDate(viewer.clock.currentTime), { force: true });
         else hideVisuals();
         renderPanel();
       });
@@ -485,7 +509,16 @@ export function initPayload({ viewer }) {
           customFovDeg = Number(slider.value) || 25;
           row.querySelector('#payload-sim-deg').textContent = `${customFovDeg}°`;
           lastSwathMs = null;
-          render3DAt(JulianDate.toDate(viewer.clock.currentTime));
+          render3DAt(JulianDate.toDate(viewer.clock.currentTime), { force: true, skipSwath: true });
+          clearSwathDebounce();
+          swathDebounceTimer = setTimeout(() => {
+            swathDebounceTimer = null;
+            if (fovVisible) render3DAt(JulianDate.toDate(viewer.clock.currentTime), { force: true });
+          }, 150);
+        });
+        slider.addEventListener('change', () => {
+          clearSwathDebounce();
+          if (fovVisible) render3DAt(JulianDate.toDate(viewer.clock.currentTime), { force: true });
         });
         box.appendChild(row);
       }

@@ -1,6 +1,6 @@
 // TLE parsing + orbit-regime classification (pure functions from data.js).
 import { describe, it, expect } from 'vitest';
-import { parseTLEs, classifyRegime, tleEpochMs, feedFailureKind, activeListNote, orbitFromElements, withMeta } from '../src/data.js';
+import { parseTLEs, parseSatcat, inferOwnerFromName, classifyRegime, tleEpochMs, feedFailureKind, activeListNote, orbitFromElements, withMeta } from '../src/data.js';
 
 const ISS = `ISS (ZARYA)
 1 25544U 98067A   26001.50000000  .00016717  00000-0  10270-3 0  9002
@@ -129,5 +129,18 @@ describe('orbitFromElements and withMeta without SATCAT row (Sentinel-2C)', () =
     expect(sat.meta.owner).toBe('ESA');
     expect(sat.meta.ownerInferred).toBeUndefined();
     expect(orbitFromElements(parsed[0].l1, parsed[0].l2).eccentricity).toBeCloseTo(0.0000937, 6);
+  });
+
+  it('infers UK owner for SKYNET and preserves 0 values in parseSatcat', () => {
+    expect(inferOwnerFromName('SKYNET 5C')).toBe('UK');
+    const csv = [
+      'OBJECT_NAME,OBJECT_ID,NORAD_CAT_ID,OWNER,LAUNCH_DATE,LAUNCH_SITE,PERIOD,INCLINATION,APOGEE,PERIGEE,OBJECT_TYPE',
+      'EQ-TEST,2026-001A,99901,ESA,2026-01-01,FRGUI,1436,0,35786,0,PAY',
+    ].join('\n');
+    const map = parseSatcat(csv, new Set([99901]));
+    const row = map.get(99901);
+    expect(row.inclination).toBe(0);
+    expect(row.perigee).toBe(0);
+    expect(row.period).toBe(1436);
   });
 });

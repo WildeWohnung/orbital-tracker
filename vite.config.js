@@ -44,6 +44,8 @@ const cesiumBaseUrl = 'cesiumStatic';
 export default defineConfig(({ command }) => {
   const rawBase = process.env.VITE_BASE_PATH || '/';
   const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+  const rawSiteUrl = (process.env.VITE_SITE_URL || '').trim();
+  const siteUrl = rawSiteUrl ? (rawSiteUrl.endsWith('/') ? rawSiteUrl : `${rawSiteUrl}/`) : '';
   const build = command === 'build' ? buildId() : 'dev';
   return {
     base,
@@ -63,6 +65,13 @@ export default defineConfig(({ command }) => {
         name: 'orbital-version-file',
         generateBundle() {
           this.emitFile({ type: 'asset', fileName: 'version.json', source: `${JSON.stringify({ version: pkgVersion, build })}\n` });
+        },
+      },
+      {
+        name: 'orbital-og-url',
+        transformIndexHtml(html) {
+          if (!siteUrl) return html;
+          return html.replaceAll('content="og.jpg"', `content="${siteUrl}og.jpg"`);
         },
       },
       viteStaticCopy({

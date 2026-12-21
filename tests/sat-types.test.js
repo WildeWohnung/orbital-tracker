@@ -22,6 +22,9 @@ describe('classifySatType', () => {
     expect(classifySatType({ name: 'GOES-19', kind: 'SAT' })).toBe('weather');
     expect(classifySatType({ name: 'ISS (ZARYA)', kind: 'SAT' })).toBe('science');
     expect(classifySatType({ name: 'NROL-123', kind: 'SAT' })).toBe('tech');
+    expect(classifySatType({ name: 'USA-345', kind: 'SAT' })).toBe('tech');
+    expect(classifySatType({ name: 'USA 245', kind: 'SAT' })).toBe('tech');
+    expect(classifySatType({ name: 'COSMOS 2554', kind: 'SAT' })).toBe('tech');
   });
 
   it('excludes rocket bodies and debris', () => {

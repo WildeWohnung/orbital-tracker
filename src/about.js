@@ -27,7 +27,12 @@ export function initAbout({ $ }) {
     photo.removeAttribute('src');
   }
   // A photo that fails to load (deleted or renamed on Commons, no connection) just is not shown.
-  photo.addEventListener('error', () => { photoLink.hidden = true; photoLink.classList.remove('cutout'); credit.textContent = ''; });
+  photo.addEventListener('error', () => {
+    photoLink.hidden = true;
+    photoLink.classList.remove('cutout');
+    credit.textContent = '';
+    if (!($('about-desc').textContent || $('about-facts').textContent || !$('about-wiki').hidden)) box.hidden = true;
+  });
 
   async function show(sat) {
     hide();
@@ -44,15 +49,15 @@ export function initAbout({ $ }) {
     credit.textContent = '';
     if (a.image && a.credit) {
       const rawUrl = commonsImageUrl(a.image, 640);
+      const cleaned = await loadCleanImage(rawUrl, a.image);
+      if (mine !== token) return;
       photo.alt = `Photo of ${displayNameFor(sat)}`;
       photoLink.href = commonsPageUrl(a.image);
       const link = document.createElement('a');
       link.href = commonsPageUrl(a.image); link.target = '_blank'; link.rel = 'noopener'; link.textContent = 'Wikimedia Commons';
       credit.append(`Photo: ${a.credit} · `, link);
-      photoLink.hidden = false;
-      const cleaned = await loadCleanImage(rawUrl, a.image);
-      if (mine !== token) return;
       photoLink.classList.toggle('cutout', cleaned.cutout);
+      photoLink.hidden = false;
       photo.src = cleaned.src;
     }
     // Nothing worth a section (an entry with only an unknown purpose code, say).

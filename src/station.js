@@ -35,6 +35,7 @@ export function initStation({
 
   let station = null;        // { lat, lon } in degrees
   let stationPlacing = false;
+  let geolocToken = 0;
   let passing = null;        // { passes: [...], active, scanId }
   let passScanId = 0;        // bumped each scan so a restart's stale in-flight batch is dropped
   let lastPassRenderMs = 0;  // throttle the streaming re-render (sort cost grows)
@@ -244,6 +245,7 @@ export function initStation({
   }
 
   function placeStation(lat, lon) {
+    geolocToken++;
     station = { lat, lon };
     try { localStorage.setItem(PASS_STORE_KEY, JSON.stringify(station)); } catch { /* ignore */ }
     prepStation();
@@ -408,7 +410,8 @@ export function initStation({
     if (!passing || msg.gen !== getGen() || msg.scanId !== passing.scanId) return;   // stale scan (hot-swap or a restart) — drop it
     if (msg.type === 'passes-progress') {
       passing.passes.push(...msg.passes);
-      updatePassStatus(`scanning ${msg.total.toLocaleString()} satellites… ${Math.round((msg.done / msg.total) * 100)}%`);
+      const pct = msg.total > 0 ? Math.round((msg.done / msg.total) * 100) : 100;
+      updatePassStatus(`scanning ${msg.total.toLocaleString()} satellites… ${pct}%`);
       const now = Date.now();
       if (now - lastPassRenderMs > 400) { lastPassRenderMs = now; renderPasses(); }
     } else if (msg.type === 'passes-done') {
@@ -425,6 +428,8 @@ export function initStation({
       if (station) { prepStation(); $('sky-now').hidden = false; drawStation(); startPasses(); }
       else updatePassStatus('Use your location, or tap the map, to set a ground station');
     } else {
+      geolocToken++;
+      $('pass-geoloc').classList.remove('active');
       stationPlacing = false;
       cancelPasses();
       stationPoints.removeAll();
@@ -455,9 +460,11 @@ export function initStation({
     $('pass-setloc').classList.remove('active');
     $('pass-geoloc').classList.add('active');
     updatePassStatus('finding your location…');
+    const myToken = ++geolocToken;
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         $('pass-geoloc').classList.remove('active');
+        if (myToken !== geolocToken || !$('toggle-station').checked) return;
         setLegendOpen(false);                     // the drawer covers the globe on mobile
         placeStation(coords.latitude, coords.longitude);
         // The visitor didn't pick the spot, so fly there to show it.
@@ -471,6 +478,7 @@ export function initStation({
       },
       () => {
         $('pass-geoloc').classList.remove('active');
+        if (myToken !== geolocToken || !$('toggle-station').checked) return;
         updatePassStatus('couldn’t get your location — tap the map instead');
         toast('Couldn’t get your location — tap the map to place your station');
       },
@@ -531,13 +539,9 @@ export function initStation({
     $('pass-controls').hidden = false;
     prepStation();
     $('sky-now').hidden = false;
-    // wait for the catalog before scanning
-    const armWhenReady = setInterval(() => {
-      if (!getCatalog().length) return;
-      clearInterval(armWhenReady);
-      drawStation();
-      startPasses();
-    }, 500);
+    drawStation();
+    if (getCatalog().length) startPasses();
+    else updatePassStatus('waiting for the catalog…');
   }
 
   return {

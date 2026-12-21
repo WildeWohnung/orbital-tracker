@@ -49,6 +49,16 @@ describe('computeLaunchAzimuth', () => {
     expect(r.clamped).toBe(true);
     expect(r.azimuthDeg).toBeCloseTo(90, 0);
   });
+
+  it('preserves equatorial 0 deg inclination and handles wrap-around preferred azimuth ranges', () => {
+    const eq = computeLaunchAzimuth(0, 0, [35, 130]);
+    expect(eq.clamped).toBe(false);
+    expect(eq.azimuthDeg).toBeCloseTo(90, 1);
+
+    const wrap = computeLaunchAzimuth(60, 90, [330, 30]);
+    expect(wrap.clamped).toBe(false);
+    expect(wrap.azimuthDeg).toBeCloseTo(0, 1);
+  });
 });
 
 describe('buildLaunchCorridorArc', () => {
@@ -61,6 +71,13 @@ describe('buildLaunchCorridorArc', () => {
     expect(arc[20][2]).toBeCloseTo(200_000, 0);
     expect(arc[20][1]).toBeGreaterThan(28.5);
     expect(arc[20][0]).toBeGreaterThan(-80.6);
+
+    const polar = buildLaunchCorridorArc(90, 0, 180, { distanceKm: 500, maxAltKm: 100, steps: 10 });
+    for (const [lon, lat, alt] of polar) {
+      expect(Number.isFinite(lon)).toBe(true);
+      expect(Number.isFinite(lat)).toBe(true);
+      expect(Number.isFinite(alt)).toBe(true);
+    }
   });
 });
 

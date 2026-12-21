@@ -116,6 +116,7 @@ export function initImagery({
 
   // Panel selection state
   let panelToken = 0;
+  let liveTimeToken = 0;
   let activeSat = null;
   let activeSatrec = null;
   let activeSpec = null;
@@ -1889,6 +1890,7 @@ export function initImagery({
 
   function clearPanel() {
     panelToken++;
+    liveTimeToken++;
     activeSat = null;
     activeSatrec = null;
     activeSpec = null;
@@ -1962,6 +1964,7 @@ export function initImagery({
     const box = $('info-imagery');
     if (!box || !activeSpec) return;
 
+    liveTimeToken++;
     box.hidden = false;
     box.innerHTML = '';
 
@@ -2364,12 +2367,13 @@ export function initImagery({
         }
 
         const tokenSnapshot = panelToken;
+        const liveTokenSnapshot = liveTimeToken;
         resolveLiveTimestamp(spec, {
           variantIdx: panelState.variantIdx,
           dateMode: panelState.dateMode,
           force: !!cacheBust,
         }).then((iso) => {
-          if (tokenSnapshot !== panelToken) return;
+          if (tokenSnapshot !== panelToken || liveTokenSnapshot !== liveTimeToken) return;
           const metaEl = $('imagery-capture-meta');
           const p = $('imagery-fresh-pill');
           if (!iso) {

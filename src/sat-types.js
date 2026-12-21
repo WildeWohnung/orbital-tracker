@@ -26,7 +26,7 @@ const NAME_RULES = [
   [/\b(SENTINEL|LANDSAT|TERRA|AQUA|ICESAT|GRACE|SMAP|SWOT|NISAR|RADARSAT|TERRASAR|TANDEM|COSMO-SKYMED|FLOCK|DOVE|SKYSAT|PLEIADES|SPOT|GAOFEN|ZIYUAN|CARTOSAT|ICEYE|CAPELLA|UMBRA|BLACKSKY|WORLDVIEW|GEOEYE|KOMPSAT|ALOS|ENMAP|PRISMA)\b/, 'eo'],
   [/\b(STARLINK|ONEWEB|IRIDIUM|INTELSAT|EUTELSAT|SES-|ASTRA|INMARSAT|GLOBALSTAR|ORBCOMM|O3B|VIASAT|KUIPER|QIANFAN|GUOWANG|TDRS|YAMAL|EXPRESS|CHINASAT|JCSAT|TELSTAR|GALAXY)\b/, 'comms'],
   [/\b(ISS|TIANGONG|HUBBLE|HST|CHANDRA|FERMI|SWIFT|TESS|IXPE|XRISM|EUCLID|XMM|INTEGRAL|CHEOPS|CYGNUS|DRAGON|SOYUZ|PROGRESS|SHENZHOU|TIANZHOU|LEMUR)\b/, 'science'],
-  [/\b(USA[- ]?\d|NROL|COSMOS \d|YAOGAN|SHIYAN|SHIJIAN|SBIRS|DSP|AEHF|WGS|MUOS|GSSAP|MENTOR|ORION|LACROSSE|SAR-LUPE|HELIOS|CSO|OPTICAL|TECH)\b/, 'tech'],
+  [/\b(USA[- ]?\d+|NROL|COSMOS \d+|YAOGAN|SHIYAN|SHIJIAN|SBIRS|DSP|AEHF|WGS|MUOS|GSSAP|MENTOR|ORION|LACROSSE|SAR-LUPE|HELIOS|CSO|OPTICAL|TECH)\b/, 'tech'],
 ];
 
 /**
@@ -49,13 +49,14 @@ export function classifySatType(sat, aboutRec = null) {
   return null;
 }
 
-export function initSatTypes({ getCatalog, onChange }) {
+export function initSatTypes({ getCatalog, isShown = () => true, onChange }) {
   const root = document.getElementById('type-filter');
   let aboutObjects = null;
   let active = null;
   const satTypeCache = new WeakMap();
   const chipEls = {};
   const counts = {};
+  const shownCounts = {};
 
   function typeOf(sat) {
     if (satTypeCache.has(sat)) return satTypeCache.get(sat);
@@ -74,7 +75,7 @@ export function initSatTypes({ getCatalog, onChange }) {
     for (const t of SAT_TYPES) {
       const chip = document.createElement('button');
       chip.type = 'button';
-      chip.className = 'group-chip';
+      chip.className = 'group-chip type-chip';
       chip.dataset.type = t.id;
       chip.setAttribute('aria-pressed', 'false');
       chip.title = t.label;
@@ -105,15 +106,18 @@ export function initSatTypes({ getCatalog, onChange }) {
 
   function recount() {
     const catalog = getCatalog();
-    for (const t of SAT_TYPES) counts[t.id] = 0;
+    for (const t of SAT_TYPES) { counts[t.id] = 0; shownCounts[t.id] = 0; }
     for (const s of catalog) {
       const t = typeOf(s);
-      if (t) counts[t]++;
+      if (t) {
+        counts[t]++;
+        if (isShown(s)) shownCounts[t]++;
+      }
     }
     for (const t of SAT_TYPES) {
       const el = chipEls[t.id];
       if (!el) continue;
-      el.querySelector('.g-count').textContent = counts[t.id] ? counts[t.id].toLocaleString() : '';
+      el.querySelector('.g-count').textContent = counts[t.id] ? shownCounts[t.id].toLocaleString() : '';
       el.hidden = catalog.length > 0 && counts[t.id] === 0;
     }
     if (active && catalog.length > 0 && !counts[active]) setActive(active);

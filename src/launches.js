@@ -355,10 +355,11 @@ export function initLaunches({ viewer, setLegendOpen, holdAutoFollow, camera, op
       alt: launch.name,
     });
 
+    const winMs = launch.windowStart ? Date.parse(launch.windowStart) : NaN;
     const win = isCoarseTbdLaunch(launch)
       ? 'TBD'
-      : launch.windowStart
-        ? `${new Date(launch.windowStart).toISOString().slice(11, 16)} UTC`
+      : Number.isFinite(winMs)
+        ? `${new Date(winMs).toISOString().slice(11, 16)} UTC`
         : '—';
     renderReadout([
       ['Rocket', launch.rocket],
@@ -464,6 +465,7 @@ export function initLaunches({ viewer, setLegendOpen, holdAutoFollow, camera, op
   $('launch-close')?.addEventListener('click', closePanel);
 
   setInterval(() => {
+    if (document.hidden || document.body.classList.contains('system-mode') || document.body.classList.contains('moon-mode')) return;
     updateCountdownDisplay();
     const listEl = $('launch-list');
     if (listEl && !listEl.contains(document.activeElement) && launches.length) {

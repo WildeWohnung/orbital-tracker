@@ -13,14 +13,14 @@
 // after any re-fetch.  Uses headless Chrome (system channel) for the canvas.
 
 import { readFile, writeFile } from 'node:fs/promises';
-import { join, dirname } from 'node:path';
+import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 let chromium;
-try { ({ chromium } = require('playwright')); }
-catch { ({ chromium } = require('/Users/jerredcook/.npm/_npx/e41f203b7505f1fb/node_modules/playwright/index.js')); }
+try { ({ chromium } = require('playwright-core')); }
+catch { ({ chromium } = require('playwright')); }
 
 const TEXROOT = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'textures');
 // [file, gap sample point (fractions of w/h), colour tolerance]
@@ -105,7 +105,7 @@ for (const [file, [sx, sy], tol] of JOBS) {
     return { url: cv.toDataURL('image/jpeg', 0.85), filled: mask.reduce((a, v) => a + v, 0), w, h };
   }, { b64, sx, sy, tol });
   await writeFile(file, Buffer.from(out.url.split(',')[1], 'base64'));
-  console.log(`${file.split('/').pop()}: filled ${(100 * out.filled / (out.w * out.h)).toFixed(1)}% of pixels`);
+  console.log(`${basename(file)}: filled ${(100 * out.filled / (out.w * out.h)).toFixed(1)}% of pixels`);
 }
 
 await browser.close();

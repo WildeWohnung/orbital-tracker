@@ -42,6 +42,7 @@ export function initCoverage({ viewer, getCatalog, getLastBuf, isEarthActive, ge
   let enabled = false;
   let layer = null;        // current ImageryLayer
   let swapping = false;    // guard against overlapping async layer swaps
+  let refreshPending = false;
   let lastCatalog = null, lastGroupId = '';
   let members = [];
 
@@ -155,7 +156,8 @@ export function initCoverage({ viewer, getCatalog, getLastBuf, isEarthActive, ge
     const g = getActiveGroup();
     $('cov-label').textContent = g ? g.label : 'Starlink';
     $('cov-mask').textContent = `${g?.elev ?? ELEV_DEFAULT}°`;
-    if (!enabled || swapping || !isEarthActive()) return;
+    if (!enabled || !isEarthActive()) return;
+    if (swapping) { refreshPending = true; return; }
     const res = compute();
     if (!res) return;
     if (!res.n) { dropLayer(); $('cov-count').textContent = '—'; return; }   // group absent from today's catalog
@@ -171,6 +173,10 @@ export function initCoverage({ viewer, getCatalog, getLastBuf, isEarthActive, ge
       layer = next;
     } catch { /* a failed frame just leaves the previous one up */ } finally {
       swapping = false;
+      if (refreshPending && enabled) {
+        refreshPending = false;
+        refresh();
+      }
     }
   }
 
@@ -178,7 +184,7 @@ export function initCoverage({ viewer, getCatalog, getLastBuf, isEarthActive, ge
     enabled = on;
     $('cov-scale').hidden = !on;
     if (on) refresh();
-    else { dropLayer(); $('cov-count').textContent = '—'; }
+    else { refreshPending = false; dropLayer(); $('cov-count').textContent = '—'; }
   }
 
   $('toggle-coverage').addEventListener('change', (e) => setEnabled(e.target.checked));

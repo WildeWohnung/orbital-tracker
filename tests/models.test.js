@@ -210,6 +210,10 @@ describe('src/models modelFor()', () => {
     const tdrs = modelFor({ norad: 42915, name: 'TDRS 13', kind: 'SAT' });
     expect(tdrs.uri).toMatch(/models\/tdrs\.glb$/);
     expect(tdrs.scale).toBe(1);
+
+    const glonass = modelFor({ norad: 40001, name: 'COSMOS 2494 (GLONASS-M)', kind: 'SAT' });
+    expect(glonass.uri).toMatch(/models\/navsat\.glb$/);
+    expect(glonass.scale).toBe(1);
   });
 
   it('does not misclassify name-trap satellites', () => {

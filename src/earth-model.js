@@ -99,7 +99,8 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
   const gaiaSky = initEarthGaiaSky(viewer);
   let baseLayer = initialBaseLayer;
   let overlayLayer = null;
-  let switchToken = 0;
+  let baseSwitchToken = 0;
+  let overlaySwitchToken = 0;
   let imageryActive = false;
   let topBordersLayer = null;
   let topBordersToken = 0;
@@ -191,7 +192,7 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     const ov = effectiveOverlayState(model, prefs);
     if (!ov.supported || !ov.checked) return;
     const provider = await createArcGisProvider(model.overlay.url, model.overlay);
-    if (token !== switchToken) return;
+    if (token !== overlaySwitchToken) return;
     const nextOv = new ImageryLayer(provider);
     const baseIdx = baseLayer ? viewer.imageryLayers.indexOf(baseLayer) : -1;
     viewer.imageryLayers.add(nextOv, baseIdx >= 0 ? baseIdx + 1 : 0);
@@ -241,11 +242,12 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     applySceneAppearance(model);
     track('use/earth-model');
 
-    const token = ++switchToken;
+    const baseToken = ++baseSwitchToken;
+    overlaySwitchToken++;
     removeOverlayLayer();
 
     const provider = await createArcGisProvider(model.url, model);
-    if (token !== switchToken) return;
+    if (baseToken !== baseSwitchToken) return;
 
     const prevBase = baseLayer;
     const nextBase = new ImageryLayer(provider);
@@ -259,7 +261,7 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     }
     baseLayer = nextBase;
 
-    await mountOverlay(model, token);
+    await mountOverlay(model, ++overlaySwitchToken);
   }
 
   async function setOverlay(on) {
@@ -269,7 +271,7 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     saveEarthPrefs(prefs);
     syncUi();
 
-    const token = ++switchToken;
+    const token = ++overlaySwitchToken;
     await mountOverlay(model, token);
   }
 
@@ -366,7 +368,7 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
   if (prefs.gaiaSky) gaiaSky.setEnabled(true);
   const initOv = effectiveOverlayState(initialModel, prefs);
   if (initOv.supported && initOv.checked) {
-    void mountOverlay(initialModel, ++switchToken);
+    void mountOverlay(initialModel, ++overlaySwitchToken);
   }
 
   return {

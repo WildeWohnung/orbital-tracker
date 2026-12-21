@@ -111,15 +111,17 @@ export function parseSatcat(csv, wantedIds) {
     const f = splitCSV(lines[i]);
     const id = parseInt(f[col.NORAD_CAT_ID], 10);
     if (!wantedIds.has(id)) continue;
+    const parseNum = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
+    const p = parseFloat(f[col.PERIOD]);
     map.set(id, {
       intlDes: f[col.OBJECT_ID] || '',
       owner: f[col.OWNER] || '',
       launchDate: f[col.LAUNCH_DATE] || '',
       launchSite: f[col.LAUNCH_SITE] || '',
-      period: parseFloat(f[col.PERIOD]) || null,
-      inclination: parseFloat(f[col.INCLINATION]) || null,
-      apogee: parseFloat(f[col.APOGEE]) || null,
-      perigee: parseFloat(f[col.PERIGEE]) || null,
+      period: Number.isFinite(p) && p > 0 ? p : null,
+      inclination: parseNum(f[col.INCLINATION]),
+      apogee: parseNum(f[col.APOGEE]),
+      perigee: parseNum(f[col.PERIGEE]),
       type: f[col.OBJECT_TYPE] || '',
     });
   }
@@ -190,7 +192,7 @@ const OWNER_PATTERNS = [
   [/^SENTINEL-|^GALILEO|^EUCLID|^EARTHCARE|^HERA|^BIOMASS/, 'ESA'],
   [/^METEOSAT|^MSG-|^MTG-|^METOP/, 'EUME'],
   [/^STARLINK|^KUIPER|^USA[- ]?\d|^GPS\b|\bNAVSTAR\b|^NOAA[- ]|^GOES[- ]|^LANDSAT|^AQUA$|^TERRA$|^SUOMI NPP|^JPSS|^TDRS|^IRIDIUM|^FLOCK|^DOVE|^SKYSAT|^LEMUR|^ORBCOMM|^GLOBALSTAR/, 'US'],
-  [/^ONEWEB|^SKYNIT/, 'UK'],
+  [/^ONEWEB|^SKYNET/, 'UK'],
   [/^BEIDOU|^GAOFEN|^YAOGAN|^FENGYUN|^QIANFAN|^GUOWANG|^SHIYAN|^SHIJIAN|^TIANGONG|^SHENZHOU|^TIANZHOU|^JILIN|^YUNHAI|^ZIYUAN/, 'PRC'],
   [/^COSMOS|^GLONASS|^METEOR[- ]|^SOYUZ|^PROGRESS|^RESURS|^KANOPUS|^ELEKTRO|^EXPRESS|^YAMAL/, 'CIS'],
   [/^HIMAWARI|^ALOS|^QZS[- ]|^MICHIBIKI|^GOSAT|^HTV|^SLIM/, 'JPN'],

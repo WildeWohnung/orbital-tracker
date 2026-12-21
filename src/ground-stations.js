@@ -44,14 +44,25 @@ export function initGroundStations({
   let gsPasses = null;
   let gsScanId = 0;
   let gsPassWorker = null;
+  let gsRescanOnRestart = false;
 
   function ensurePassWorker() {
     if (gsPassWorker) return gsPassWorker;
     gsPassWorker = guardWorker({
       create: () => new Worker(new URL('./passes.worker.js', import.meta.url), { type: 'module' }),
       onDown: () => {
+        gsRescanOnRestart = Boolean(gsPasses?.active && selectedStation);
         if (gsPasses) gsPasses.active = false;
-        setPassStatus('pass scan interrupted');
+        setPassStatus('pass scan interrupted — restarting…');
+      },
+      onRestart: () => {
+        if (gsRescanOnRestart && selectedStation) startStationPasses(selectedStation);
+        gsRescanOnRestart = false;
+      },
+      onGiveUp: () => {
+        gsRescanOnRestart = false;
+        $('gs-pass-count').textContent = '—';
+        setPassStatus('pass scan failed — reload the page to retry');
       },
       onMessage: (e) => onPassMessage(e),
     });
@@ -91,6 +102,7 @@ export function initGroundStations({
   function closePanel() {
     clearSelection();
     $('stationpanel').hidden = true;
+    drawPins();
   }
 
   function drawPins() {
@@ -238,7 +250,7 @@ export function initGroundStations({
     setPassStatus(`scanning ${candidates.length.toLocaleString()} satellites…`);
 
     const worker = ensurePassWorker();
-    worker.post({
+    const sent = worker.post({
       type: 'passes',
       gen: getGen(),
       scanId,
@@ -248,6 +260,12 @@ export function initGroundStations({
       station: { latRad: st.lat * DEG2RAD, lonRad: st.lon * DEG2RAD, altM: st.altM || 0 },
       candidates,
     });
+    if (!sent) {
+      gsPasses.active = false;
+      gsRescanOnRestart = !worker.gaveUp;
+      $('gs-pass-count').textContent = '—';
+      setPassStatus(worker.gaveUp ? 'pass scan failed — reload the page to retry' : 'pass scan restarting…');
+    }
   }
 
   function onPassMessage(e) {
@@ -255,7 +273,8 @@ export function initGroundStations({
     if (!gsPasses || msg.gen !== getGen() || msg.scanId !== gsPasses.scanId) return;
     if (msg.type === 'passes-progress') {
       gsPasses.passes.push(...msg.passes);
-      setPassStatus(`scanning ${msg.total.toLocaleString()} satellites… ${Math.round((msg.done / msg.total) * 100)}%`);
+      const pct = msg.total > 0 ? Math.round((msg.done / msg.total) * 100) : 100;
+      setPassStatus(`scanning ${msg.total.toLocaleString()} satellites… ${pct}%`);
     } else if (msg.type === 'passes-done') {
       gsPasses.active = false;
       setPassStatus('');
@@ -364,7 +383,7 @@ export function initGroundStations({
       const cnt = stations.filter((s) => s.category === c.id).length;
       const chip = document.createElement('button');
       chip.type = 'button';
-      chip.className = 'group-chip';
+      chip.className = 'group-chip gs-cat-chip';
       if (activeCatFilter === c.id) chip.classList.add('active');
       chip.setAttribute('aria-pressed', String(activeCatFilter === c.id));
       chip.innerHTML = `<span class="gs-dot" style="background:${c.color}"></span><span class="g-label">${esc(c.label)}</span><span class="g-count">${cnt}</span>`;
@@ -447,6 +466,7 @@ export function initGroundStations({
     closePanel,
     onPositionsTick: () => { if (selectedStation) renderContacts(); },
     onCatalogSwap: () => { if (selectedStation) { renderContacts(); startStationPasses(selectedStation); } },
+    onElementsRefresh: () => { if (selectedStation) startStationPasses(selectedStation); },
     selectById: (id) => { const st = stations.find((s) => s.id === id); if (st) selectStation(st); },
     get stations() { return stations; },
     get selected() { return selectedStation; },

@@ -59,7 +59,7 @@ async function loadSnapshot() {
 }
 
 function isFresh(entry, ttlMs) {
-  return entry && entry.source === 'live' && (Date.now() - entry.fetchedAtMs) < ttlMs;
+  return entry && entry.data && entry.source === 'live' && (Date.now() - entry.fetchedAtMs) < ttlMs;
 }
 
 function dedupe(key, fn) {
@@ -97,7 +97,7 @@ export async function ensureSummary({ force = false } = {}) {
       cache.summary = entry;
       return entry;
     } catch {
-      if (cache.summary?.data) return { ...cache.summary, source: 'cached' };
+      if (cache.summary?.data) return { ...cache.summary, source: cache.summary.source === 'snapshot' ? 'snapshot' : 'cached' };
       const snap = await loadSnapshot();
       if (snap?.summary) {
         const entry = {
@@ -152,7 +152,7 @@ export async function ensureGlotec({ force = false } = {}) {
       cache.glotec = entry;
       return entry;
     } catch {
-      if (cache.glotec?.data) return { ...cache.glotec, source: 'cached' };
+      if (cache.glotec?.data) return { ...cache.glotec, source: cache.glotec.source === 'snapshot' ? 'snapshot' : 'cached' };
       const snap = await loadSnapshot();
       const grid = parseGlotecCompact(snap?.glotec);
       if (grid) {
@@ -165,7 +165,9 @@ export async function ensureGlotec({ force = false } = {}) {
         cache.glotec = entry;
         return entry;
       }
-      return { data: null, source: 'unavailable', fetchedAtMs: 0, timestampIso: null };
+      const unavailable = { data: null, source: 'unavailable', fetchedAtMs: Date.now(), timestampIso: null };
+      cache.glotec = unavailable;
+      return unavailable;
     }
   });
 }
@@ -189,7 +191,7 @@ export async function ensureOvation({ force = false } = {}) {
       cache.ovation = entry;
       return entry;
     } catch {
-      if (cache.ovation?.data) return { ...cache.ovation, source: 'cached' };
+      if (cache.ovation?.data) return { ...cache.ovation, source: cache.ovation.source === 'snapshot' ? 'snapshot' : 'cached' };
       const snap = await loadSnapshot();
       const grid = parseOvationCompact(snap?.ovation);
       if (grid) {
@@ -226,7 +228,7 @@ export async function ensureDrap({ force = false } = {}) {
       cache.drap = entry;
       return entry;
     } catch {
-      if (cache.drap?.data) return { ...cache.drap, source: 'cached' };
+      if (cache.drap?.data) return { ...cache.drap, source: cache.drap.source === 'snapshot' ? 'snapshot' : 'cached' };
       const snap = await loadSnapshot();
       const grid = parseDrapCompact(snap?.drap);
       if (grid) {

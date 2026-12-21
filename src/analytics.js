@@ -57,7 +57,13 @@ const CLICK_IDS = {
   'info-track': 'follow', 'info-screen': 'screening',
   'sys-enter-planet': 'planet-descend', 'sys-moon-orbits': 'moon-orbits',
 };
-const CLICK_CLASSES = { 'copy-link': 'copy-link', 'welcome-chip': 'jump-chip', 'group-chip': 'group-focus' };
+const CLICK_CLASSES = {
+  'copy-link': 'copy-link',
+  'welcome-chip': 'jump-chip',
+  'type-chip': 'type-filter',
+  'gs-cat-chip': 'ground-station-filter',
+  'group-chip': 'group-focus',
+};
 const CHECK_IDS = {
   'toggle-conj': 'conjunctions', 'toggle-station': 'station', 'toggle-timeline': 'timeline',
   'toggle-coverage': 'coverage', 'ptl-toggle': 'probe-timeline',

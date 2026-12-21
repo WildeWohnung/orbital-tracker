@@ -70,5 +70,12 @@ describe('findStationContacts & stationMatchesSat', () => {
     expect(ring.length).toBeGreaterThan(20);
     expect(wedge[0]).toEqual([cod.lon, cod.lat]);
     expect(wedge[wedge.length - 1]).toEqual([cod.lon, cod.lat]);
+
+    const polar = buildHorizonPolygon({ lat: 90, lon: 0, minEl: 5 }, 800, 36);
+    expect(polar.length).toBeGreaterThan(20);
+    for (const [lon, lat] of polar) {
+      expect(Number.isFinite(lon)).toBe(true);
+      expect(Number.isFinite(lat)).toBe(true);
+    }
   });
 });
