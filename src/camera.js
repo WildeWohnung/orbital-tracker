@@ -21,8 +21,10 @@ import {
   MIN_ZOOM_GROUND_M,
   MIN_ZOOM_FOLLOW_M,
   EARTH_MAX_ZOOM_M,
+  EARTH_OVERVIEW_ALT_M,
   SAT_FOLLOW_DEFAULT_OFFSET,
   computeSatStandoffRange,
+  computeEarthReturnCoords,
   predictFlightArrivalMs,
 } from './camera-math.js';
 
@@ -40,6 +42,7 @@ export function initCameraController({ viewer, onReleaseFollow } = {}) {
 
   let flightToken = 0;
   let autoFollowHoldUntil = 0;
+  let approachingFollow = false;
 
   function holdAutoFollow(ms) {
     autoFollowHoldUntil = Math.max(autoFollowHoldUntil, Date.now() + ms);
@@ -71,10 +74,11 @@ export function initCameraController({ viewer, onReleaseFollow } = {}) {
   }
 
   function stopTracking({ levelHorizon = false, notify = true } = {}) {
+    const wasFollowing = !!viewer.trackedEntity || approachingFollow;
+    approachingFollow = false;
     flightToken++;
     viewer.camera.cancelFlight();
 
-    const wasTracked = !!viewer.trackedEntity;
     const camPosBefore = Cartesian3.clone(viewer.camera.positionWC, new Cartesian3());
 
     if (viewer.trackedEntity) {
@@ -86,25 +90,26 @@ export function initCameraController({ viewer, onReleaseFollow } = {}) {
 
     if (notify) onReleaseFollow?.();
 
-    if (levelHorizon && wasTracked) {
+    if (levelHorizon && wasFollowing) {
       const carto = Cartographic.fromCartesian(camPosBefore);
-      if (carto) {
-        const dest = Cartesian3.fromRadians(
-          carto.longitude,
-          carto.latitude,
-          Math.max(carto.height, 2_000_000),
-        );
-        const myToken = ++flightToken;
-        const dur = flySeconds(0.6);
-        holdAutoFollow(2000);
-        viewer.camera.flyTo({
-          destination: dest,
-          orientation: NADIR_ORIENTATION,
-          duration: dur,
-          endTransform: Matrix4.IDENTITY,
-          complete: () => { if (myToken === flightToken) { /* settled */ } },
-        });
-      }
+      const target = carto
+        ? computeEarthReturnCoords(
+          CesiumMath.toDegrees(carto.longitude),
+          CesiumMath.toDegrees(carto.latitude),
+          EARTH_OVERVIEW_ALT_M,
+        )
+        : computeEarthReturnCoords(0, 0, EARTH_OVERVIEW_ALT_M);
+      const dest = Cartesian3.fromDegrees(target.lon, target.lat, target.altM);
+      const myToken = ++flightToken;
+      const dur = flySeconds(0.9);
+      holdAutoFollow(2500);
+      viewer.camera.flyTo({
+        destination: dest,
+        orientation: NADIR_ORIENTATION,
+        duration: dur,
+        endTransform: Matrix4.IDENTITY,
+        complete: () => { if (myToken === flightToken) { /* settled */ } },
+      });
     }
   }
 
@@ -233,13 +238,24 @@ export function initCameraController({ viewer, onReleaseFollow } = {}) {
         const up = Cartesian3.normalize(Cartesian3.cross(right, dir, new Cartesian3()), new Cartesian3());
 
         const myToken = ++flightToken;
+        approachingFollow = true;
         holdAutoFollow(dur * 1000 + 2500);
         viewer.camera.flyTo({
           destination: dest,
           orientation: { direction: dir, up },
           duration: dur,
           endTransform: Matrix4.IDENTITY,
-          complete: () => { if (myToken === flightToken) lockNow(defaultOff); },
+          complete: () => {
+            if (myToken === flightToken) {
+              approachingFollow = false;
+              lockNow(defaultOff);
+            }
+          },
+          cancel: () => {
+            if (myToken === flightToken) {
+              approachingFollow = false;
+            }
+          },
         });
         return;
       }

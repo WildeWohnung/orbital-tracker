@@ -605,8 +605,8 @@ function syncFollowUiOff() {
   $('info-track').textContent = 'Follow this satellite';
 }
 
-function clearSelection() {
-  cam.stopTracking({ levelHorizon: false });
+function clearSelection({ restoreEarthView = false } = {}) {
+  cam.stopTracking({ levelHorizon: restoreEarthView });
   if (!selected) return;
   payload.clear();
   imagery.clearPanel();
@@ -741,7 +741,7 @@ handler.setInputAction((click) => {
   } else if (picked?.id && picked.id === selected?.modelEntity) {
     // clicking the 3D model keeps the selection
   } else if (!leaveShowpiece()) {
-    closeAllDetailPanels();
+    closeAllDetailPanels(null, { restoreEarthView: true });
   }
 }, ScreenSpaceEventType.LEFT_CLICK);
 
@@ -832,7 +832,7 @@ function onOrbitAge(launchDate) {
 }
 
 $('info-close').addEventListener('click', () => {
-  clearSelection();
+  clearSelection({ restoreEarthView: true });
   $('infopanel').hidden = true;
 });
 
@@ -1300,9 +1300,9 @@ const groundStation = initStation({
 });
 
 // --------------------------------------------- right-hand detail panels ----
-function closeAllDetailPanels(exceptId = null) {
+function closeAllDetailPanels(exceptId = null, { restoreEarthView = false } = {}) {
   if (exceptId !== 'infopanel') {
-    clearSelection();
+    clearSelection({ restoreEarthView });
     $('infopanel').hidden = true;
   }
   if (exceptId !== 'stationpanel') gsNetwork.closePanel();
@@ -1625,7 +1625,7 @@ document.addEventListener('keydown', (e) => {
   if (tour.active) { tour.end(); return; }                 // one press ends the tour, keeps the view
   if (moonView.visible) { moonView.hide(); return; }         // then the open view
   if (systemView.visible) { systemView.stepBack(); return; } // (handles body globe + selections)
-  if (!leaveShowpiece()) { closeAllDetailPanels(); }   // Earth view
+  if (!leaveShowpiece()) { closeAllDetailPanels(null, { restoreEarthView: true }); }   // Earth view
 }, true);
 
 // Capture mode (?clip): a chrome-free launch-timeline run for screen recording.

@@ -4,6 +4,7 @@
 export const MIN_ZOOM_GROUND_M = 80;
 export const MIN_ZOOM_FOLLOW_M = 20;
 export const EARTH_MAX_ZOOM_M = 220_000_000;
+export const EARTH_OVERVIEW_ALT_M = 18_000_000;
 export const GEO_OVERLAY_ALT_M = 22_000_000;
 
 // Meters in local ENU frame: ~393 m standoff, slight downward look, Earth horizon level.
@@ -32,6 +33,22 @@ function normLonDeg(lon) {
   let x = ((((lon + 180) % 360) + 360) % 360) - 180;
   if (x === -180 && lon > 0) x = 180;
   return x;
+}
+
+/**
+ * Compute an Earth-centric overview camera target directly over the current
+ * hemisphere while avoiding polar gimbal lock.
+ */
+export function computeEarthReturnCoords(lonDeg, latDeg, altM = EARTH_OVERVIEW_ALT_M) {
+  const safeAlt = Number.isFinite(altM) && altM > 0 ? altM : EARTH_OVERVIEW_ALT_M;
+  if (!Number.isFinite(lonDeg) || !Number.isFinite(latDeg)) {
+    return { lon: 0, lat: 0, altM: safeAlt };
+  }
+  return {
+    lon: normLonDeg(lonDeg),
+    lat: Math.max(-75, Math.min(75, latDeg)),
+    altM: safeAlt,
+  };
 }
 
 /**

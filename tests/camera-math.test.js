@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
+  EARTH_OVERVIEW_ALT_M,
   computeSatStandoffRange,
+  computeEarthReturnCoords,
   predictFlightArrivalMs,
   computePaddedFlyBbox,
   geoTargetLonLat,
@@ -129,5 +131,54 @@ describe('angularLonDiffDeg and shouldFlyToGeoOverlay', () => {
     // Too zoomed in (< 8,000 km) or too far out (> 45,000 km)
     expect(shouldFlyToGeoOverlay(-75, 2_000_000, -75)).toBe(true);
     expect(shouldFlyToGeoOverlay(-75, 60_000_000, -75)).toBe(true);
+  });
+});
+
+describe('computeEarthReturnCoords', () => {
+  it('keeps mid-latitude coordinates centered at EARTH_OVERVIEW_ALT_M', () => {
+    expect(computeEarthReturnCoords(12.5, 48.1)).toEqual({
+      lon: 12.5,
+      lat: 48.1,
+      altM: EARTH_OVERVIEW_ALT_M,
+    });
+  });
+
+  it('clamps polar latitudes to avoid gimbal lock', () => {
+    expect(computeEarthReturnCoords(10, 89)).toEqual({
+      lon: 10,
+      lat: 75,
+      altM: EARTH_OVERVIEW_ALT_M,
+    });
+    expect(computeEarthReturnCoords(-20, -88)).toEqual({
+      lon: -20,
+      lat: -75,
+      altM: EARTH_OVERVIEW_ALT_M,
+    });
+  });
+
+  it('wraps out-of-range longitudes into [-180, 180]', () => {
+    expect(computeEarthReturnCoords(200, 10)).toEqual({
+      lon: -160,
+      lat: 10,
+      altM: EARTH_OVERVIEW_ALT_M,
+    });
+    expect(computeEarthReturnCoords(-190, -10)).toEqual({
+      lon: 170,
+      lat: -10,
+      altM: EARTH_OVERVIEW_ALT_M,
+    });
+  });
+
+  it('falls back to (0, 0, EARTH_OVERVIEW_ALT_M) for non-finite inputs', () => {
+    expect(computeEarthReturnCoords(NaN, 10)).toEqual({
+      lon: 0,
+      lat: 0,
+      altM: EARTH_OVERVIEW_ALT_M,
+    });
+    expect(computeEarthReturnCoords(10, Infinity, -500)).toEqual({
+      lon: 0,
+      lat: 0,
+      altM: EARTH_OVERVIEW_ALT_M,
+    });
   });
 });
