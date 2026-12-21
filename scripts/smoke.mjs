@@ -169,6 +169,15 @@ try {
   // --- system / moon views ---
   await p.evaluate(() => window.__orbital.systemView.show()); await sleep(1400);
   check('systemShow', await p.evaluate(() => window.__orbital.systemView.visible));
+  // The foot of the view: the credit along the bottom, the time bar and the spacecraft timeline above it.
+  // (The credit grew a line in 0.6.9 and ran through the time bar at every width until 0.6.22.)
+  {
+    const foot = await p.evaluate(() => { const r = (id) => { const b = document.getElementById(id).getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, w: b.width }; };
+      return { attr: r('system-attr'), bar: r('timebar'), ptl: r('probe-timeline'), h: innerHeight }; });
+    const hit = (a, c) => a.w > 0 && c.w > 0 && a.x < c.r - 1 && c.x < a.r - 1 && a.y < c.b - 1 && c.y < a.b - 1;
+    R._systemFoot = `credit ${Math.round(foot.attr.y)}..${Math.round(foot.attr.b)}, time bar ${Math.round(foot.bar.y)}..${Math.round(foot.bar.b)}, timeline ${Math.round(foot.ptl.y)}..${Math.round(foot.ptl.b)}`;
+    check('systemCreditClearOfTheTimeBar', foot.attr.w > 0 && foot.bar.w > 0 && !hit(foot.attr, foot.bar) && !hit(foot.attr, foot.ptl) && !hit(foot.bar, foot.ptl) && foot.attr.b <= foot.h);
+  }
   await p.evaluate(() => window.__orbital.systemView.focus('Saturn')); await sleep(1200);
   await p.evaluate(() => window.__orbital.systemView.focus('Pluto')); await sleep(1200);
   await p.evaluate(() => window.__orbital.systemView.focus('Cassini')); await sleep(1200);

@@ -1020,7 +1020,11 @@ const focusablesIn = (el) => [...el.querySelectorAll('button, [href], input, sel
 function openModal(el, focusEl) {
   if (welcome.hidden && guide.hidden && missionsEl.hidden && catalogUI.hidden && (!imageryModal || imageryModal.hidden)) modalReturn = document.activeElement;   // capture only when entering from the app
   el.hidden = false;
-  (focusEl || focusablesIn(el)[0])?.focus();
+  // Focus without the browser's own scroll (which centres the button, and so opens a tall card part-way
+  // down with its title cut off): scroll only as far as it takes to have the button on screen.
+  const first = focusEl || focusablesIn(el)[0];
+  first?.focus({ preventScroll: true });
+  first?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 }
 function closeModal(el) {
   el.hidden = true;
@@ -1478,9 +1482,23 @@ $('time-now').addEventListener('click', () => {
   setRate(0);
 });
 
+// The system view's credit is one line on a wide screen and six on a phone.  The time bar and the
+// spacecraft timeline sit on top of it, so style.css needs its height (--system-attr-h): 0 while it's hidden.
+{
+  const attr = $('system-attr');
+  const fit = () => document.documentElement.style.setProperty('--system-attr-h', `${attr.offsetHeight}px`);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(attr);
+  window.addEventListener('resize', fit);
+  fit();
+}
+
+// The year is in a span of its own so the smallest phones can leave it out (style.css, under 360 px):
+// the whole bar doesn't fit across them.
 setInterval(() => {
-  $('time-clock').textContent =
-    JulianDate.toDate(viewer.clock.currentTime).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+  const t = JulianDate.toDate(viewer.clock.currentTime).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+  const cut = t.indexOf('-', 1) + 1;
+  $('time-year').textContent = t.slice(0, cut);
+  $('time-rest').textContent = t.slice(cut);
 }, 250);
 
 // The sim clock only advances when something ticks it, and Cesium's tick runs
