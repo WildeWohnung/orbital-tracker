@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
   EARTH_OVERVIEW_ALT_M,
+  MODEL_SWAP_M,
+  MODEL_PX_REF_M,
+  MODEL_PX_REF,
+  MODEL_PX_MIN,
+  MODEL_PX_MAX,
+  computeModelMinPixelSize,
   computeSatStandoffRange,
   computeEarthReturnCoords,
   predictFlightArrivalMs,
@@ -180,5 +186,28 @@ describe('computeEarthReturnCoords', () => {
       lat: 0,
       altM: EARTH_OVERVIEW_ALT_M,
     });
+  });
+});
+
+describe('computeModelMinPixelSize', () => {
+  it('hits anchor values at reference, swap, and clamp bounds', () => {
+    expect(computeModelMinPixelSize(MODEL_PX_REF_M)).toBeCloseTo(MODEL_PX_REF, 5);
+    expect(computeModelMinPixelSize(MODEL_SWAP_M)).toBeCloseTo(MODEL_PX_MIN, 5);
+    expect(computeModelMinPixelSize(MODEL_SWAP_M * 2)).toBe(MODEL_PX_MIN);
+    expect(computeModelMinPixelSize(1)).toBe(MODEL_PX_MAX);
+  });
+
+  it('decreases strictly monotonically from close-up to MODEL_SWAP_M with no flat plateau', () => {
+    const dists = [50, 100, 200, 400, 1000, 3000, 10_000, 25_000, MODEL_SWAP_M];
+    const sizes = dists.map((d) => computeModelMinPixelSize(d));
+    for (let i = 1; i < sizes.length; i++) {
+      expect(sizes[i]).toBeLessThan(sizes[i - 1]);
+    }
+  });
+
+  it('falls back to MODEL_PX_REF for invalid distances', () => {
+    expect(computeModelMinPixelSize(0)).toBe(MODEL_PX_REF);
+    expect(computeModelMinPixelSize(-10)).toBe(MODEL_PX_REF);
+    expect(computeModelMinPixelSize(NaN)).toBe(MODEL_PX_REF);
   });
 });

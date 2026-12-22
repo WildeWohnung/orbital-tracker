@@ -1208,6 +1208,7 @@ body.tl-on:not(.system-mode):not(.moon-mode):not(.clip-mode) #tl-era { top: calc
   font-size: 20px; cursor: pointer; line-height: 1;
 }
 .panel-close:hover, #info-close:hover { color: #E8EFF8; }
+.detail-collapse { display: none; }   /* mobile-only (see the phone breakpoint) */
 .eyebrow {
   font-family: ui-monospace, monospace; font-size: 10px;
   letter-spacing: 0.25em; text-transform: uppercase; color: #FFB454;
@@ -1465,11 +1466,13 @@ body.body-mode #imagery-hud, body.clip-mode #imagery-hud { display: none; }
   font-family: ui-monospace, monospace; font-size: 10.5px; color: #AEB9C8;
 }
 .im-hud-opacity input { width: 74px; accent-color: #5EC8E5; cursor: pointer; }
+.im-hud-focus,
 .im-hud-refresh,
 .im-hud-close {
   background: none; border: 1px solid #243348; border-radius: 5px;
   color: #8595A8; font-size: 13px; line-height: 1; padding: 4px 8px; cursor: pointer;
 }
+.im-hud-focus:hover,
 .im-hud-refresh:hover { border-color: #5EC8E5; color: #9FE7FA; }
 .im-hud-close:hover { border-color: #FFB454; color: #FFB454; }
 
@@ -1617,25 +1620,32 @@ body.body-mode #imagery-hud, body.clip-mode #imagery-hud { display: none; }
 #timebar button:hover { border-color: #FFB454; color: #FFB454; }
 #time-rate { min-width: 48px; text-align: center; color: #FFB454; font-variant-numeric: tabular-nums; }
 #time-clock { color: #8595A8; font-variant-numeric: tabular-nums; }
+body.timebar-hidden #timebar { display: none; }
+body.timebar-hidden #drift-badge { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
 
 /* ---------- map scale bar ---------- */
 #map-scale {
   position: absolute; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 11;
-  display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px;
-  padding: 5px 9px 6px; border-radius: 5px; cursor: pointer;
-  background: rgba(13, 19, 29, 0.86); border: 1px solid #1E2A3A;
-  color: #E8EFF8; font-family: ui-monospace, monospace; font-size: 11px; line-height: 1;
-  backdrop-filter: blur(6px);
+  display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px;
+  padding: 2px 3px; border: none; border-radius: 3px; cursor: pointer;
+  background: transparent;
+  color: rgba(232, 239, 248, 0.78); font-family: ui-monospace, monospace; font-size: 10px; line-height: 1;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92), 0 0 6px rgba(0, 0, 0, 0.65);
+  transition: color 0.15s;
 }
-#map-scale:hover { border-color: #5EC8E5; }
+#map-scale:hover { color: #E8EFF8; }
+#map-scale:hover #map-scale-bar { border-color: #5EC8E5; }
 #map-scale[hidden] { display: none; }
 body.system-mode #map-scale, body.moon-mode #map-scale,
 body.body-mode #map-scale, body.clip-mode #map-scale { display: none; }
 #map-scale-bar {
-  display: block; height: 6px;
-  border-left: 2px solid #E8EFF8;
-  border-right: 2px solid #E8EFF8;
-  border-bottom: 2px solid #E8EFF8;
+  display: block; height: 4px;
+  border-left: 1.5px solid rgba(232, 239, 248, 0.72);
+  border-right: 1.5px solid rgba(232, 239, 248, 0.72);
+  border-bottom: 1.5px solid rgba(232, 239, 248, 0.72);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
+  transition: border-color 0.15s;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1677,8 +1687,31 @@ body.body-mode #map-scale, body.clip-mode #map-scale { display: none; }
   /* no legend in the system / moon scenes, so no button either */
   body.system-mode #legend-toggle, body.moon-mode #legend-toggle { display: none; }
 
-  .detail-panel { left: 12px; right: 12px; width: auto; top: auto; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); max-height: 45vh; }
-  #starter { left: 12px; right: 12px; width: auto; bottom: calc(66px + env(safe-area-inset-bottom, 0px)); }
+  /* Keep Cesium's attribution readable below the time bar on phones instead of colliding with it. */
+  .cesium-widget-credits {
+    bottom: env(safe-area-inset-bottom, 0px) !important;
+    left: 8px !important;
+    font-size: 9px !important;
+    line-height: 1 !important;
+  }
+  .cesium-credit-logoContainer img { max-height: 16px !important; width: auto !important; }
+  #timebar { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+
+  .detail-panel { left: 12px; right: 12px; width: auto; top: auto; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); max-height: 45vh; }
+  .detail-panel h2, .detail-panel .eyebrow { padding-right: 76px; }
+  .detail-panel .panel-close, #info-close {
+    top: 6px; right: 6px; width: 34px; height: 34px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .detail-collapse {
+    display: inline-flex; align-items: center; justify-content: center;
+    position: absolute; top: 6px; right: 44px; z-index: 2;
+    width: 34px; height: 34px; padding: 0; cursor: pointer;
+    background: rgba(20, 29, 44, 0.78); border: 1px solid #243348; border-radius: 6px;
+    color: #C9D4E3; font-size: 15px; line-height: 1;
+  }
+  .detail-collapse:hover, .detail-collapse:active { border-color: #FFB454; color: #FFB454; }
+  #starter { left: 12px; right: 12px; width: auto; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
   /* On a phone the panel is short: the photo is a thumbnail beside the text, not a banner above it. */
   #info-about { overflow: hidden; }
   #about-photo-link { float: left; width: 84px; margin: 2px 10px 4px 0; }
@@ -1687,25 +1720,54 @@ body.body-mode #map-scale, body.clip-mode #map-scale { display: none; }
   /* 16px stops iOS Safari auto-zooming the page when the field is focused. */
   #search { width: 160px; font-size: 16px; padding: 6px 10px; }
 
-  /* While following, Cesium parks the satellite at screen centre — but the
-     bottom-anchored info panel sits right over that spot and hides the very
-     thing you're tracking.  Collapse it to a compact strip (name · live
-     altitude/speed · Stop following) pinned low, so the satellite stays in
-     view.  The full readout returns the moment you stop following. */
-  body.following #infopanel {
-    top: auto; max-height: none; padding: 10px 14px 12px;
+  /* When the user hides the time controls bar, reclaim that vertical space. */
+  body.timebar-hidden .detail-panel,
+  body.timebar-hidden #starter,
+  body.timebar-hidden #toasts {
+    bottom: calc(28px + env(safe-area-inset-bottom, 0px));
   }
-  body.following #info-regime, body.following #info-about, body.following #info-atmo, body.following #info-imagery, body.following #info-presumed { display: none; }
-  #imagery-hud { top: calc(56px + env(safe-area-inset-top, 0px)); bottom: auto; padding: 6px 10px; gap: 6px 8px; }
-  #map-scale { left: 12px; right: auto; bottom: auto; top: calc(54px + env(safe-area-inset-top, 0px)); align-items: flex-start; }
-  body.following #infopanel h2 { margin: 0 0 6px; font-size: 15px; }
-  body.following .info-alias { display: inline; margin-top: 0; margin-left: 6px; font-size: 10.5px; }
-  body.following #info-close { top: 6px; }
-  body.following #infopanel .readout > div:not(.live) { display: none; }
-  body.following #infopanel .readout > div.live { padding: 3px 0; border-bottom: none; }
-  body.following #info-track { margin-top: 8px; padding: 7px; }
-  body.following #info-screen,
-  body.following #screen-results { display: none; }
+
+  /* Active imagery HUD sits top-centre; discreet map scale sits bottom-right opposite Cesium credits. */
+  #imagery-hud { top: calc(54px + env(safe-area-inset-top, 0px)); bottom: auto; padding: 6px 10px; gap: 6px 8px; }
+  #map-scale {
+    left: auto; right: 10px; top: auto;
+    bottom: calc(3px + env(safe-area-inset-bottom, 0px));
+    align-items: flex-end;
+    font-size: 9.5px;
+    padding: 2px;
+  }
+
+  /* Collapsible mobile detail panels: following auto-collapses #infopanel so the
+     centred satellite stays unobstructed, while expanding (▴) reveals ALL details
+     — including imagery draping, about text, payload, and screening — even while
+     still following. */
+  #infopanel.collapsed {
+    top: auto; max-height: none; overflow: visible; padding: 10px 14px 12px;
+  }
+  #infopanel.collapsed > :not(h2):not(.readout):not(#info-track):not(.detail-collapse):not(.panel-close) {
+    display: none !important;
+  }
+  #infopanel.collapsed h2 { margin: 0 0 6px; font-size: 15px; }
+  #infopanel.collapsed .info-alias { display: inline; margin-top: 0; margin-left: 6px; font-size: 10.5px; }
+  #infopanel.collapsed .readout {
+    display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline;
+  }
+  #infopanel.collapsed .readout > div:not(.live) { display: none; }
+  #infopanel.collapsed .readout > div.live {
+    padding: 2px 0; border-bottom: none; gap: 6px;
+  }
+  #infopanel.collapsed #info-track { margin-top: 8px; padding: 7px; }
+
+  #stationpanel.collapsed,
+  #launchpanel.collapsed {
+    top: auto; max-height: none; overflow: visible; padding: 10px 14px;
+  }
+  #stationpanel.collapsed > :not(.eyebrow):not(h2):not(.detail-collapse):not(.panel-close),
+  #launchpanel.collapsed > :not(.eyebrow):not(h2):not(.detail-collapse):not(.panel-close) {
+    display: none !important;
+  }
+  #stationpanel.collapsed h2,
+  #launchpanel.collapsed h2 { margin: 2px 0 0; font-size: 15px; }
 }
 
 /* ---------- phones: keep the overlay panels from colliding ---------- */

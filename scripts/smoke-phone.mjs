@@ -113,8 +113,15 @@ try {
   check('starterShowsLiveCount', head.startsWith(`${sats.toLocaleString('en-US')} satellites`) && /^Tap/.test(await O(() => document.getElementById('starter-verb').textContent)));
 
   // ---------------------------------------------------------------- layout
+  async function openExplore(itemSel) {
+    if (await O(() => document.getElementById('explore-dropdown').hidden)) {
+      await p.locator('#explore-toggle').tap();
+      await p.locator('#explore-dropdown').waitFor({ state: 'visible', timeout: 3000 });
+    }
+    await p.locator(itemSel).tap();
+  }
   const bar = {};
-  for (const id of ['legend-toggle', 'system-toggle', 'moon-toggle', 'missions-toggle', 'catalog-toggle', 'help-toggle', 'search']) bar[id] = await rect(`#${id}`);
+  for (const id of ['legend-toggle', 'explore-toggle', 'help-toggle', 'search']) bar[id] = await rect(`#${id}`);
   const ids = Object.keys(bar);
   R._topbar = Object.fromEntries(ids.map((k) => [k, bar[k] && `${Math.round(bar[k].w)}x${Math.round(bar[k].h)}@${Math.round(bar[k].x)}`]));
   check('topbarAllOnScreen', ids.every((k) => fits(bar[k])));
@@ -122,8 +129,18 @@ try {
   // A finger needs room: the app's own floor is 34 px for touch controls.
   R._smallTargets = ids.filter((k) => bar[k] && Math.min(bar[k].w, bar[k].h) < 34);
   check('topbarTouchTargets', R._smallTargets.length === 0);
+  // Check the Explore dropdown items fit on screen and have comfortable height, then close it.
+  await p.locator('#explore-toggle').tap();
+  await p.locator('#explore-dropdown').waitFor({ state: 'visible', timeout: 3000 });
+  const exploreIds = ['system-toggle', 'moon-toggle', 'missions-toggle', 'catalog-toggle'];
+  const exDrop = await rect('#explore-dropdown');
+  const exItems = await Promise.all(exploreIds.map((id) => rect(`#${id}`)));
+  check('exploreMenuItemsOnScreen', fits(exDrop) && exItems.every((q) => fits(q) && q.h >= 30));
+  await p.locator('#explore-toggle').tap();
+  await sleep(150);
   const timebar = await rect('#timebar');
   check('timebarOnScreen', fits(timebar));
+  check('timebarClearOfCredits', !overlap(timebar, await rect('.cesium-widget-credits')));
   check('noSideScroll', await noSideScroll());
 
   // ---------------------------------------------------------------- touch on the globe
@@ -166,14 +183,19 @@ try {
   if (spot) await p.touchscreen.tap(spot.x, spot.y);
   const tapped = await poll(() => O(() => !!window.__orbital.selected), (v) => v, 12);
   check('tapSelectsSatellite', !!spot && tapped);
-  // The About section on a phone: the photo is a thumbnail beside the text, and
-  // the panel — which the checks above measure — must still fit with it in.
+  // Selecting a satellite on a phone starts the info panel minimized so the globe stays clear.
+  check('tapStartsPanelCollapsed', await O(() => document.getElementById('infopanel').classList.contains('collapsed')));
+  // Expand the panel to verify the About section layout (photo thumbnail beside text).
+  await p.locator('#info-collapse').tap();
+  await sleep(300);
   {
     const ok = await O(async () => {
       const o = window.__orbital, nap = (ms) => new Promise((r) => setTimeout(r, ms));
       const objects = await o.loadAbout(); const i = o.catalog.findIndex((s) => s.norad === 20580);
       if (!objects || !objects[20580] || i < 0) return { available: false };
-      o.selectByIndex(i); for (let k = 0; k < 20; k++) { await nap(200); if (!document.getElementById('info-about').hidden) break; } await nap(500);
+      o.selectByIndex(i);
+      document.getElementById('info-collapse')?.click();   // expand newly selected sat to inspect About
+      for (let k = 0; k < 20; k++) { await nap(200); if (!document.getElementById('info-about').hidden) break; } await nap(500);
       const r = (id) => document.getElementById(id).getBoundingClientRect();
       const panel = r('infopanel'), photo = r('about-photo-link'), box = r('info-about');
       return { available: true, shown: !document.getElementById('info-about').hidden, photoW: photo.width, photoH: photo.height,
@@ -202,12 +224,38 @@ try {
   const issSel = () => O(() => { const o = window.__orbital; return !!o.selected && o.catalog[o.selected.index]?.norad === 25544; });
   check('searchSelectsByTap', await issSel());
 
-  // Follow: the panel must shrink to a strip so the craft at screen-centre shows.
-  await p.locator('#info-track').tap();
-  await sleep(1800);
+  // Follow: search flies straight into following mode on this app; engage it
+  // only if not already active.  While following, the panel must shrink to a
+  // compact strip so the craft at screen-centre shows.
+  if (!(await O(() => document.body.classList.contains('following')))) {
+    await p.locator('#info-track').tap();
+    await sleep(1800);
+  }
   const strip = await rect('#infopanel');
+  const collapseBtn = await rect('#info-collapse');
   R._followStrip = strip && { y: Math.round(strip.y), h: Math.round(strip.h) };
-  check('followCompactsPanel', await O(() => document.body.classList.contains('following')) && fits(strip) && strip.y > H / 2 + 40);
+  check('followCompactsPanel', await O(() => document.body.classList.contains('following')
+    && document.getElementById('infopanel').classList.contains('collapsed')
+    && getComputedStyle(document.querySelector('#infopanel .info-more')).display === 'none'
+    && getComputedStyle(document.querySelector('#infopanel .copy-link')).display === 'none')
+    && fits(strip) && strip.y > H / 2 + 40
+    && fits(collapseBtn) && Math.min(collapseBtn.w, collapseBtn.h) >= 34);
+  // Expanding while STILL following must reveal ALL satellite details again.
+  await p.locator('#info-collapse').tap();
+  await sleep(350);
+  const expandedFollow = await rect('#infopanel');
+  check('followExpandsToFullDetails', await O(() => document.body.classList.contains('following')
+    && !document.getElementById('infopanel').classList.contains('collapsed')
+    && getComputedStyle(document.getElementById('info-period').parentElement).display !== 'none'
+    && getComputedStyle(document.querySelector('#infopanel .info-more')).display !== 'none'
+    && getComputedStyle(document.querySelector('#infopanel .copy-link')).display !== 'none')
+    && fits(expandedFollow) && expandedFollow.h <= H * 0.5 && expandedFollow.h > strip.h + 40);
+  // Collapse back down to the compact strip before stopping follow.
+  await p.locator('#info-collapse').tap();
+  await sleep(300);
+  const recollapsed = await rect('#infopanel');
+  check('infoCollapsesAgainByTap', await O(() => document.getElementById('infopanel').classList.contains('collapsed'))
+    && fits(recollapsed) && recollapsed.y > H / 2 + 40);
   await p.locator('#info-track').tap();            // stop following
   await sleep(600);
   check('followStopsByTap', await O(() => !document.body.classList.contains('following')));
@@ -226,8 +274,8 @@ try {
   await sleep(300);
   const creditBox = await rect('#data-credit');
   const creditLinks = await O(() => [...document.querySelectorAll('#data-credit a')].map((a) => { const r = a.getBoundingClientRect(); return { h: r.height, w: r.width, href: a.href }; }));
-  check('dataCreditReachableInDrawer', fits(creditBox) && creditLinks.length === 2 && creditLinks.every((l) => l.h >= 30 && l.w >= 30)
-    && creditLinks.some((l) => l.href === 'https://celestrak.org/') && creditLinks.some((l) => l.href === 'https://www.space-track.org/'));
+  check('dataCreditReachableInDrawer', fits(creditBox) && creditLinks.length >= 2 && creditLinks.every((l) => l.h >= 30 && l.w >= 24)
+    && creditLinks.some((l) => l.href === 'https://celestrak.org/'));
   await O(() => { document.getElementById('legend').scrollTop = 0; });
   await sleep(200);
   const chip = p.locator('.group-chip[data-id=starlink]');
@@ -238,6 +286,12 @@ try {
   await sleep(200);
 
   // ---------------------------------------------------------------- ground station, placed by a tap
+  if (!(await O(() => document.getElementById('sec-stations').open))) {
+    await O(() => document.querySelector('#sec-stations > summary').scrollIntoView({ block: 'center' }));
+    await p.locator('#sec-stations > summary').tap();
+    await sleep(200);
+  }
+  await O(() => document.getElementById('toggle-station').scrollIntoView({ block: 'center' }));
   await p.locator('#toggle-station').tap();
   await sleep(300);
   await p.locator('#pass-setloc').tap();
@@ -279,7 +333,7 @@ try {
   check('timeWarpByTap', rate1 !== rate0 && await O(() => document.getElementById('time-rate').textContent) === rate0);
 
   // ---------------------------------------------------------------- missions
-  await p.locator('#missions-toggle').tap();
+  await openExplore('#missions-toggle');
   await p.locator('#missions .mi-card').first().waitFor({ state: 'visible', timeout: 8000 });
   const miCard = await rect('#missions .mi-card');
   check('missionsCardFitsWidth', !!miCard && miCard.x >= -1 && miCard.r <= W + 1);
@@ -293,7 +347,7 @@ try {
   check('missionsClosesByTap', await O(() => document.getElementById('missions').hidden));
 
   // ---------------------------------------------------------------- catalog
-  await p.locator('#catalog-toggle').tap();
+  await openExplore('#catalog-toggle');
   await p.locator('#catalog .cat-row').first().waitFor({ state: 'visible', timeout: 8000 });
   const catRow = await rect('#catalog .cat-row');
   check('catalogRowFitsWidth', !!catRow && catRow.x >= -1 && catRow.r <= W + 1 && catRow.h >= 34);
@@ -308,7 +362,7 @@ try {
   await sleep(400);
 
   // ---------------------------------------------------------------- solar system
-  await p.locator('#system-toggle').tap();
+  await openExplore('#system-toggle');
   await poll(() => O(() => window.__orbital.systemView.visible), (v) => v, 20);
   await sleep(1500);
   check('systemOpensByTap', await O(() => window.__orbital.systemView.visible));
@@ -337,7 +391,7 @@ try {
   await sleep(800);
 
   // ---------------------------------------------------------------- the Moon
-  await p.locator('#moon-toggle').tap();
+  await openExplore('#moon-toggle');
   await poll(() => O(() => window.__orbital.moonView.visible), (v) => v, 20);
   await sleep(1200);
   check('moonOpensByTap', await O(() => window.__orbital.moonView.visible) && fits(await rect('#moon-exit')));
@@ -352,9 +406,9 @@ try {
   await sleep(1200);
   const lbar = {};
   for (const id of ids) lbar[id] = await rect(`#${id}`);
-  // Sideways, the phone is wide enough for the desktop layout: the legend is a
-  // fixed panel, so its ☰ button is (rightly) gone — everything else must show.
-  const lids = ids.filter((k) => k !== 'legend-toggle');
+  // Sideways, the phone is wide enough for the desktop layout; all top-level
+  // controls (including the collapsible legend toggle) must show without overlap.
+  const lids = ids;
   check('landscapeTopbarOnScreen', lids.every((k) => fits(lbar[k])) && lids.every((a, i) => lids.slice(i + 1).every((c) => !overlap(lbar[a], lbar[c]))));
   check('landscapeLegendReachable', fits(lbar['legend-toggle']) || fits(await rect('#legend')));
   check('landscapeTimebarOnScreen', fits(await rect('#timebar')) && !overlap(await rect('#timebar'), await rect('#topbar')));

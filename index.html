@@ -391,6 +391,7 @@
         </div>
         <div class="legend-divider"></div>
         <label class="legend-row"><input type="checkbox" id="toggle-orbit" checked />Orbit track on select</label>
+        <label class="legend-row"><input type="checkbox" id="toggle-timebar" checked />Show time controls</label>
       </div>
     </details>
 
@@ -505,6 +506,7 @@
   </aside>
 
   <aside id="infopanel" class="detail-panel" hidden aria-label="Satellite details">
+    <button id="info-collapse" class="detail-collapse" type="button" title="Collapse panel" aria-label="Collapse panel" aria-expanded="true">▾</button>
     <button id="info-close" class="panel-close" aria-label="Close panel">×</button>
     <div class="eyebrow" id="info-regime">—</div>
     <h2 id="info-name">—</h2>
@@ -548,6 +550,7 @@
   </aside>
 
   <aside id="stationpanel" class="detail-panel" hidden aria-label="Ground station details">
+    <button id="station-collapse" class="detail-collapse" type="button" title="Collapse panel" aria-label="Collapse panel" aria-expanded="true">▾</button>
     <button id="station-close" class="panel-close" aria-label="Close ground station panel">×</button>
     <div class="eyebrow" id="gs-detail-cat">—</div>
     <h2 id="gs-detail-name">—</h2>
@@ -575,6 +578,7 @@
   </aside>
 
   <aside id="launchpanel" class="detail-panel" hidden aria-label="Launch and spaceport details">
+    <button id="launch-collapse" class="detail-collapse" type="button" title="Collapse panel" aria-label="Collapse panel" aria-expanded="true">▾</button>
     <button id="launch-close" class="panel-close" aria-label="Close launch panel">×</button>
     <div class="eyebrow" id="lp-eyebrow">—</div>
     <h2 id="lp-title">—</h2>

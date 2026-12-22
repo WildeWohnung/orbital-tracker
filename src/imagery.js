@@ -95,6 +95,7 @@ export function initImagery({
   openModal,
   closeModal,
   toast,
+  onOverlayApplied,
 }) {
   const $ = (id) => document.getElementById(id);
 
@@ -1084,6 +1085,7 @@ export function initImagery({
     let footprintEntities = [];
     let overviewPromise = null;
     let mosaicBbox = null;
+    let flyTarget = null;
     let hiResBlocked = false;
     let removeErrorListener = null;
     let overlayActualIso = null;
@@ -1226,21 +1228,22 @@ export function initImagery({
         footprintEntities = buildSwathFootprintEntities(scenes, opts.focusSceneId || '');
         const targetCluster = (opts.focusSceneId && usableClusters.find((c) => c.scenes.some((s) => s.id === opts.focusSceneId)))
           || usableClusters[0];
+        const flyBoxes = targetCluster.scenes
+          .map((s) => s?.bbox)
+          .filter((b) => Array.isArray(b) && b.length >= 4 && b[2] - b[0] <= 120);
+        const clusterFlyBox = computePaddedFlyBbox(
+          flyBoxes.length ? flyBoxes : targetCluster.scenes.map((s) => s?.unwrappedBbox).filter(Boolean).map(([w, s, e, n]) => [Math.max(-180, w), s, Math.min(180, e), n]),
+          { padFraction: 0.18, minPadDeg: 0.5 },
+        );
+        if (clusterFlyBox) flyTarget = { type: 'rect', bbox: clusterFlyBox };
         if (shouldFly) {
           disableAutoFollow?.();
-          const flyBoxes = targetCluster.scenes
-            .map((s) => s?.bbox)
-            .filter((b) => Array.isArray(b) && b.length >= 4 && b[2] - b[0] <= 120);
-          const flyBox = computePaddedFlyBbox(
-            flyBoxes.length ? flyBoxes : targetCluster.scenes.map((s) => s?.unwrappedBbox).filter(Boolean).map(([w, s, e, n]) => [Math.max(-180, w), s, Math.min(180, e), n]),
-            { padFraction: 0.18, minPadDeg: 0.5 },
-          );
-          if (flyBox) {
-            if (camera) camera.flyToRectangle(flyBox, { duration: 1.4, holdMs: 5000 });
+          if (clusterFlyBox) {
+            if (camera) camera.flyToRectangle(clusterFlyBox, { duration: 1.4, holdMs: 5000 });
             else {
               holdAutoFollow?.(5000);
               viewer.camera.flyTo({
-                destination: Rectangle.fromDegrees(flyBox.west, flyBox.south, flyBox.east, flyBox.north),
+                destination: Rectangle.fromDegrees(clusterFlyBox.west, clusterFlyBox.south, clusterFlyBox.east, clusterFlyBox.north),
                 duration: 1.4,
               });
             }
@@ -1300,18 +1303,19 @@ export function initImagery({
         if (activeOverlay) activeOverlay = null;
 
         footprintEntities = buildSwathFootprintEntities(scenes);
+        const mosaicFlyBox = computePaddedFlyBbox(
+          scenes.map((s) => s?.bbox),
+          { padFraction: 0.18, minPadDeg: 0.5 },
+        );
+        if (mosaicFlyBox) flyTarget = { type: 'rect', bbox: mosaicFlyBox };
         if (shouldFly) {
           disableAutoFollow?.();
-          const flyBox = computePaddedFlyBbox(
-            scenes.map((s) => s?.bbox),
-            { padFraction: 0.18, minPadDeg: 0.5 },
-          );
-          if (flyBox) {
-            if (camera) camera.flyToRectangle(flyBox, { duration: 1.4, holdMs: 5000 });
+          if (mosaicFlyBox) {
+            if (camera) camera.flyToRectangle(mosaicFlyBox, { duration: 1.4, holdMs: 5000 });
             else {
               holdAutoFollow?.(5000);
               viewer.camera.flyTo({
-                destination: Rectangle.fromDegrees(flyBox.west, flyBox.south, flyBox.east, flyBox.north),
+                destination: Rectangle.fromDegrees(mosaicFlyBox.west, mosaicFlyBox.south, mosaicFlyBox.east, mosaicFlyBox.north),
                 duration: 1.4,
               });
             }
@@ -1494,18 +1498,19 @@ export function initImagery({
       if (spec.kind === 'stac' && scene && !mosaicAll) {
         const fp = buildFootprintEntity(scene);
         footprintEntities = fp ? [fp] : [];
+        const sceneFlyBox = computePaddedFlyBbox([scene.bbox], {
+          padFraction: scene.tileUrl ? 0.45 : 1.4,
+          minPadDeg: scene.tileUrl ? 0.4 : 2.0,
+        });
+        if (sceneFlyBox) flyTarget = { type: 'rect', bbox: sceneFlyBox };
         if (shouldFly) {
           disableAutoFollow?.();
-          const flyBox = computePaddedFlyBbox([scene.bbox], {
-            padFraction: scene.tileUrl ? 0.45 : 1.4,
-            minPadDeg: scene.tileUrl ? 0.4 : 2.0,
-          });
-          if (flyBox) {
-            if (camera) camera.flyToRectangle(flyBox, { duration: 1.4, holdMs: 5000 });
+          if (sceneFlyBox) {
+            if (camera) camera.flyToRectangle(sceneFlyBox, { duration: 1.4, holdMs: 5000 });
             else {
               holdAutoFollow?.(5000);
               viewer.camera.flyTo({
-                destination: Rectangle.fromDegrees(flyBox.west, flyBox.south, flyBox.east, flyBox.north),
+                destination: Rectangle.fromDegrees(sceneFlyBox.west, sceneFlyBox.south, sceneFlyBox.east, sceneFlyBox.north),
                 duration: 1.4,
               });
             }
@@ -1514,8 +1519,9 @@ export function initImagery({
           camera?.stopTracking({ levelHorizon: false });
         }
       } else if (spec.kind !== 'stac' || spec.globeOverlay) {
+        const geoTarget = geoTargetLonLat(spec);
+        if (geoTarget) flyTarget = { type: 'point', lon: geoTarget.lon, lat: geoTarget.lat, alt: GEO_OVERLAY_ALT_M };
         if (shouldFly) {
-          const geoTarget = geoTargetLonLat(spec);
           if (geoTarget) {
             const carto = Cartographic.fromCartesian(viewer.camera.positionWC);
             const camLonDeg = carto ? CesiumMath.toDegrees(carto.longitude) : NaN;
@@ -1547,6 +1553,7 @@ export function initImagery({
         removeErrorListener,
         hiResBlocked,
         footprintEntities,
+        flyTarget,
         opacity: overlayOpacity,
         dateMode,
         variantIdx,
@@ -1556,6 +1563,7 @@ export function initImagery({
       };
       earthModel?.setImageryActive?.(true);
       updateHud();
+      if (shouldFly) onOverlayApplied?.();
       syncBrowserActiveButtons();
       if (activeSpec) {
         const needsFullRender = spec.kind === 'stac' && hiResBlocked;
@@ -1670,12 +1678,49 @@ export function initImagery({
 
   // ---------------------------------------------------------- HUD bar ----
 
+  function flyToActiveOverlay() {
+    const t = activeOverlay?.flyTarget;
+    if (!t) return;
+    disableAutoFollow?.();
+    if (t.type === 'rect' && t.bbox) {
+      if (camera) camera.flyToRectangle(t.bbox, { duration: 1.2, holdMs: 5000 });
+      else {
+        holdAutoFollow?.(5000);
+        viewer.camera.flyTo({
+          destination: Rectangle.fromDegrees(t.bbox.west, t.bbox.south, t.bbox.east, t.bbox.north),
+          duration: 1.2,
+        });
+      }
+    } else if (t.type === 'point') {
+      const dest = Cartesian3.fromDegrees(t.lon, t.lat, t.alt);
+      if (camera) camera.flyTo({ destination: dest, duration: 1.2, holdMs: 4000 });
+      else {
+        holdAutoFollow?.(4000);
+        viewer.camera.flyTo({ destination: dest, duration: 1.2 });
+      }
+    }
+  }
+
+  function syncHudMetrics() {
+    const hud = $('imagery-hud');
+    const open = Boolean(activeOverlay && hud && !hud.hidden);
+    document.body.classList.toggle('imagery-hud-open', open);
+    const h = open ? Math.ceil(hud.getBoundingClientRect().height) : 0;
+    document.documentElement.style.setProperty('--imagery-hud-h', `${h}px`);
+  }
+
+  const hudElForResize = $('imagery-hud');
+  if (hudElForResize && typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => syncHudMetrics()).observe(hudElForResize);
+  }
+
   function updateHud() {
     const hud = $('imagery-hud');
     if (!hud) return;
     if (!activeOverlay) {
       hud.hidden = true;
       hud.innerHTML = '';
+      syncHudMetrics();
       return;
     }
 
@@ -1767,6 +1812,18 @@ export function initImagery({
       hud.appendChild(bordersBtn);
     }
 
+    if (activeOverlay.flyTarget) {
+      const focusBtn = document.createElement('button');
+      focusBtn.type = 'button';
+      focusBtn.className = 'im-hud-focus';
+      focusBtn.id = 'imagery-hud-focus';
+      focusBtn.title = 'Fly back to draped imagery tiles';
+      focusBtn.setAttribute('aria-label', 'Fly back to draped imagery tiles');
+      focusBtn.textContent = '⌖';
+      focusBtn.addEventListener('click', flyToActiveOverlay);
+      hud.appendChild(focusBtn);
+    }
+
     const refreshBtn = document.createElement('button');
     refreshBtn.type = 'button';
     refreshBtn.className = 'im-hud-refresh';
@@ -1783,6 +1840,8 @@ export function initImagery({
     closeBtn.textContent = '✕';
     closeBtn.addEventListener('click', clearGlobeOverlay);
     hud.appendChild(closeBtn);
+    syncHudMetrics();
+    if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(syncHudMetrics);
   }
 
   // ------------------------------------------------------- lightbox modal ----

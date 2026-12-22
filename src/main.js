@@ -16,6 +16,7 @@ import { initMoonView } from './moon.js';
 import { initSystemView } from './solarsystem.js';
 import { writeHash, readHash } from './deeplink.js';
 import { initCameraController } from './camera.js';
+import { MODEL_SWAP_M, MODEL_PX_REF, computeModelMinPixelSize } from './camera-math.js';
 import { CAT_COLORS, CAT_SIZE, SELECT_COLOR } from './palette.js';
 import { modelFor, orientationFor } from './models.js';
 import { initShowpieces } from './showpieces.js';
@@ -531,8 +532,6 @@ setInterval(() => {
 // 3D model: NASA's published glTFs for the ISS and Hubble, class-appropriate
 // generics (built by tools/make-models.mjs) for everything else.
 
-const MODEL_SWAP_M = 150_000;
-
 // ECF position of a satrec at the sim clock's current time, or null.
 function currentPosition(satrec) {
   const date = JulianDate.toDate(viewer.clock.currentTime);
@@ -562,13 +561,16 @@ function selectByIndex(index) {
   // CallbackProperties evaluate the orbit at exact render time, so the model
   // is glassy-smooth under camera tracking (imperative per-tick updates lag
   // the entity-view camera by one frame — fatal at 200 m range / 7.6 km/s).
-  const scratchDate = { date: null, gmst: 0 };
+  const scratchDate = { time: undefined, pv: null, gmst: 0 };
+  const scratchModelPos = new Cartesian3();
   const stateAt = (time) => {
+    if (scratchDate.time && JulianDate.equals(scratchDate.time, time)) return scratchDate.pv;
     const date = JulianDate.toDate(time);
     const pv = satellite.propagate(satrec, date);
-    if (!pv?.position) return null;
-    scratchDate.gmst = satellite.gstime(date);
-    return pv;
+    scratchDate.time = JulianDate.clone(time, scratchDate.time);
+    scratchDate.pv = pv?.position ? pv : null;
+    scratchDate.gmst = scratchDate.pv ? satellite.gstime(date) : 0;
+    return scratchDate.pv;
   };
   const modelEntity = viewer.entities.add({
     trackingReferenceFrame: TrackingReferenceFrame.ENU,
@@ -588,7 +590,13 @@ function selectByIndex(index) {
     }, false),
     model: {
       ...modelFor(sat),
-      minimumPixelSize: 72,
+      minimumPixelSize: new CallbackProperty((time) => {
+        const pv = stateAt(time);
+        if (!pv) return MODEL_PX_REF;
+        const e = satellite.eciToEcf(pv.position, scratchDate.gmst);
+        Cartesian3.fromElements(e.x * 1000, e.y * 1000, e.z * 1000, scratchModelPos);
+        return computeModelMinPixelSize(Cartesian3.distance(viewer.camera.positionWC, scratchModelPos));
+      }, false),
       distanceDisplayCondition: new DistanceDisplayCondition(0, MODEL_SWAP_M),
     },
   });
@@ -604,7 +612,22 @@ function selectByIndex(index) {
   const m = document.body.classList;
   if (!m.contains('system-mode') && !m.contains('moon-mode')) {
     $('infopanel').hidden = false;
+    // Start minimized on mobile so selecting a satellite keeps the globe clear.
+    setDetailCollapsed($('infopanel'), drawerMq.matches);
     writeHash({ sat: sat.norad });
+  }
+}
+
+function setDetailCollapsed(panel, collapsed) {
+  if (!panel) return;
+  panel.classList.toggle('collapsed', collapsed);
+  const btn = panel.querySelector('.detail-collapse');
+  if (btn) {
+    btn.textContent = collapsed ? '▴' : '▾';
+    btn.setAttribute('aria-expanded', String(!collapsed));
+    const label = collapsed ? 'Expand panel' : 'Collapse panel';
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
   }
 }
 
@@ -863,7 +886,8 @@ function engageFollow({ preserveView = false, smooth = true } = {}) {
   if (!selected || following) return;
   following = true;
   autoFollowDisabled = false;
-  document.body.classList.add('following');   // mobile: collapse the panel off the centred sat
+  document.body.classList.add('following');
+  if (drawerMq.matches) setDetailCollapsed($('infopanel'), true);   // mobile: collapse the panel off the centred sat
   $('info-track').classList.add('active');
   $('info-track').textContent = 'Stop following';
   cam.followEntity(selected.modelEntity, {
@@ -1283,6 +1307,24 @@ $('toggle-orbit').addEventListener('change', () => {
   if (selected && $('toggle-orbit').checked) drawOrbitTrack(selected.satrec);
 });
 
+// Optional time controls bar (#timebar) — remembered across visits.
+const TIMEBAR_PREF_KEY = 'orbital.showTimebar';
+const timebarToggle = $('toggle-timebar');
+if (timebarToggle) {
+  let showTimebar = true;
+  try { showTimebar = localStorage.getItem(TIMEBAR_PREF_KEY) !== '0'; } catch { /* storage blocked */ }
+  const applyTimebarPref = (show) => {
+    timebarToggle.checked = show;
+    document.body.classList.toggle('timebar-hidden', !show);
+  };
+  applyTimebarPref(showTimebar);
+  timebarToggle.addEventListener('change', () => {
+    const show = timebarToggle.checked;
+    applyTimebarPref(show);
+    try { localStorage.setItem(TIMEBAR_PREF_KEY, show ? '1' : '0'); } catch { /* storage blocked */ }
+  });
+}
+
 // ------------------------------------------------- conjunctions + screening ----
 // Live conjunctions, the 24 h forecast, and on-demand catalog screening all
 // live in src/conjunctions.js (they share one TCA worker).  main feeds it each
@@ -1340,8 +1382,19 @@ function closeAllDetailPanels(exceptId = null, { restoreEarthView = false } = {}
 function openPanel(id) {
   closeAllDetailPanels(id);
   const el = $(id);
-  if (el) el.hidden = false;
+  if (el) {
+    el.hidden = false;
+    setDetailCollapsed(el, false);
+  }
 }
+
+document.querySelectorAll('.detail-collapse').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const panel = btn.closest('.detail-panel');
+    if (!panel) return;
+    setDetailCollapsed(panel, !panel.classList.contains('collapsed'));
+  });
+});
 
 const payload = initPayload({ viewer });
 
@@ -1358,6 +1411,9 @@ const imagery = initImagery({
   openModal,
   closeModal,
   toast,
+  onOverlayApplied: () => {
+    if (drawerMq.matches && !$('infopanel').hidden) setDetailCollapsed($('infopanel'), true);
+  },
 });
 
 const mapScale = initMapScale({ viewer });
