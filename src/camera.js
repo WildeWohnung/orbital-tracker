@@ -39,6 +39,11 @@ export function initCameraController({ viewer, onReleaseFollow } = {}) {
   const ctrl = viewer.scene.screenSpaceCameraController;
   ctrl.minimumZoomDistance = MIN_ZOOM_GROUND_M;
   ctrl.maximumZoomDistance = EARTH_MAX_ZOOM_M;
+  // Tall mobile viewports feel sluggish at Cesium's default zoomFactor (5.0),
+  // because pinch delta is normalized against canvas height.
+  const isTouchPrimary = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+  ctrl.zoomFactor = isTouchPrimary ? 9.0 : 5.0;
+  ctrl.inertiaZoom = isTouchPrimary ? 0.85 : 0.8;
 
   let flightToken = 0;
   let autoFollowHoldUntil = 0;

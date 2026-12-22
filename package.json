@@ -18,6 +18,7 @@
     "coverage": "vitest run --coverage",
     "smoke": "node scripts/smoke.mjs",
     "smoke:phone": "node scripts/smoke-phone.mjs",
+    "phone:pixel11": "node scripts/phone-preview.mjs",
     "smoke:failures": "node scripts/smoke-failures.mjs",
     "serve:dist": "node scripts/serve-dist.mjs",
     "models:import": "node tools/import-model.mjs",

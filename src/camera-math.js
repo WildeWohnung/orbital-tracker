@@ -10,6 +10,26 @@ export const GEO_OVERLAY_ALT_M = 22_000_000;
 // Meters in local ENU frame: ~393 m standoff, slight downward look, Earth horizon level.
 export const SAT_FOLLOW_DEFAULT_OFFSET = [-180, -320, 140];
 
+// Distance where the 3D satellite model hands off to the 7 px highlight dot.
+export const MODEL_SWAP_M = 40_000;
+export const MODEL_PX_REF_M = Math.hypot(...SAT_FOLLOW_DEFAULT_OFFSET);
+export const MODEL_PX_REF = 72;
+export const MODEL_PX_MIN = 8;
+export const MODEL_PX_MAX = 220;
+const MODEL_PX_EXPONENT = Math.log(MODEL_PX_REF / MODEL_PX_MIN) / Math.log(MODEL_SWAP_M / MODEL_PX_REF_M);
+
+/**
+ * Continuous power-law minimum pixel size for a 3D satellite model so every
+ * zoom gesture visibly scales the spacecraft from close-up (20 m) down to the
+ * 7 px highlight dot handoff at MODEL_SWAP_M (40 km), with no frozen plateau.
+ */
+export function computeModelMinPixelSize(camDistM) {
+  if (!Number.isFinite(camDistM) || camDistM <= 0) return MODEL_PX_REF;
+  if (camDistM >= MODEL_SWAP_M) return MODEL_PX_MIN;
+  const px = MODEL_PX_REF * Math.pow(MODEL_PX_REF_M / camDistM, MODEL_PX_EXPONENT);
+  return Math.max(MODEL_PX_MIN, Math.min(MODEL_PX_MAX, px));
+}
+
 /**
  * Compute comfortable standoff distance (meters) outside a satellite's orbital radius.
  */
