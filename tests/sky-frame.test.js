@@ -8,6 +8,12 @@ const lonLat = (v) => [((Math.atan2(v[1], v[0]) / DEG) + 360) % 360, Math.asin(v
 const det = (M) => M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) - M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) + M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]);
 const gal = (l, b) => [Math.cos(b * DEG) * Math.cos(l * DEG), Math.cos(b * DEG) * Math.sin(l * DEG), Math.sin(b * DEG)];
 
+const skyBin = readFileSync(new URL('../public/galaxy/sky-stars.bin', import.meta.url));
+const skyStars = decodeStars(skyBin.buffer.slice(skyBin.byteOffset, skyBin.byteOffset + skyBin.byteLength));
+const seen = (i) => skyStars.mag[i] + 5 * Math.log10(Math.hypot(skyStars.pos[3 * i], skyStars.pos[3 * i + 1], skyStars.pos[3 * i + 2])) - 5;
+let brightestIdx = 0;
+for (let i = 1; i < skyStars.count; i++) if (seen(i) < seen(brightestIdx)) brightestIdx = i;
+
 describe('the galaxy’s frame, turned into the solar system’s', () => {
   it('is a pure rotation', () => {
     expect(det(GAL_TO_ECL)).toBeCloseTo(1, 6);
@@ -73,24 +79,18 @@ describe('how a star is drawn on the sky', () => {
 });
 
 describe('the stars of the System view’s sky (public/galaxy/sky-stars.bin)', () => {
-  const bin = readFileSync(new URL('../public/galaxy/sky-stars.bin', import.meta.url));
-  const s = decodeStars(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
-  const seen = (i) => s.mag[i] + 5 * Math.log10(Math.hypot(s.pos[3 * i], s.pos[3 * i + 1], s.pos[3 * i + 2])) - 5;
-
   it('holds the stars brighter than magnitude 8 from here, and no others', () => {
-    expect(s.count).toBeGreaterThan(40_000); expect(s.count).toBeLessThan(80_000);
+    expect(skyStars.count).toBeGreaterThan(40_000); expect(skyStars.count).toBeLessThan(80_000);
     let faintest = -9;
-    for (let i = 0; i < s.count; i++) faintest = Math.max(faintest, seen(i));
+    for (let i = 0; i < skyStars.count; i++) faintest = Math.max(faintest, seen(i));
     expect(faintest).toBeLessThan(8.1);
-    expect(bin.byteLength).toBeLessThan(700_000);
+    expect(skyBin.byteLength).toBeLessThan(700_000);
   });
 
   it('has Sirius as the brightest, in Canis Major', () => {
-    let best = 0;
-    for (let i = 1; i < s.count; i++) if (seen(i) < seen(best)) best = i;
-    expect(seen(best)).toBeCloseTo(-1.44, 0);
+    expect(seen(brightestIdx)).toBeCloseTo(-1.44, 0);
     // Sirius: ecliptic longitude 104.1°, latitude −39.6°
-    const [lon, lat] = lonLat(galacticToEcliptic([s.pos[3 * best], s.pos[3 * best + 1], s.pos[3 * best + 2]]));
+    const [lon, lat] = lonLat(galacticToEcliptic([skyStars.pos[3 * brightestIdx], skyStars.pos[3 * brightestIdx + 1], skyStars.pos[3 * brightestIdx + 2]]));
     expect(lon).toBeCloseTo(104.1, 0);
     expect(lat).toBeCloseTo(-39.6, 0);
   });
@@ -114,12 +114,7 @@ describe('galactic → J2000 equatorial (for Earth view)', () => {
   });
 
   it('places Sirius at RA 101.3°, Dec −16.7°', () => {
-    const bin = readFileSync(new URL('../public/galaxy/sky-stars.bin', import.meta.url));
-    const s = decodeStars(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
-    const seen = (i) => s.mag[i] + 5 * Math.log10(Math.hypot(s.pos[3 * i], s.pos[3 * i + 1], s.pos[3 * i + 2])) - 5;
-    let best = 0;
-    for (let i = 1; i < s.count; i++) if (seen(i) < seen(best)) best = i;
-    const [ra, dec] = lonLat(galacticToEquatorial([s.pos[3 * best], s.pos[3 * best + 1], s.pos[3 * best + 2]]));
+    const [ra, dec] = lonLat(galacticToEquatorial([skyStars.pos[3 * brightestIdx], skyStars.pos[3 * brightestIdx + 1], skyStars.pos[3 * brightestIdx + 2]]));
     expect(ra).toBeCloseTo(101.3, 0);
     expect(dec).toBeCloseTo(-16.7, 0);
   });

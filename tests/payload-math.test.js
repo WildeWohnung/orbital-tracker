@@ -4,7 +4,6 @@ import { RE_KM } from '../src/astro.js';
 import {
   swathHalfAngleRad,
   computeFootprintPoints,
-  computeGroundSwathCorridor,
   computePastOrbitSwathSegments,
 } from '../src/payload-math.js';
 
@@ -29,7 +28,7 @@ describe('swathHalfAngleRad', () => {
   });
 });
 
-describe('computeFootprintPoints & computeGroundSwathCorridor', () => {
+describe('computeFootprintPoints & computePastOrbitSwathSegments', () => {
   it('creates both circular cone and track-aligned frustum polygons', () => {
     const pos = [RE_KM * 1000 + 786_000, 0, 0];
     const vel = [0, 1.2, 7.3];
@@ -38,15 +37,6 @@ describe('computeFootprintPoints & computeGroundSwathCorridor', () => {
     const frustum = computeFootprintPoints({ posEcfM: pos, velEcfKmS: vel, halfAngleRad: lam, geometry: 'frustum', alongTrackKm: 160 });
     expect(cone).toHaveLength(24);
     expect(frustum).toHaveLength(24);
-  });
-
-  it('builds a closed ground swath corridor along Sentinel-2C orbit', () => {
-    const l1 = '1 60989U 24157A   26327.19351651  .00000074  00000-0  44881-4 0  9992';
-    const l2 = '2 60989  98.5723  39.6967 0000937 108.9777 251.1508 14.30816161115725';
-    const satrec = satellite.twoline2satrec(l1, l2);
-    const lam = swathHalfAngleRad({ altKm: 786, swathKm: 290 });
-    const poly = computeGroundSwathCorridor(satrec, new Date(Date.UTC(2026, 10, 23, 12, 0, 0)), lam, { durationMin: 20, steps: 20 });
-    expect(poly).toHaveLength(42);
   });
 
   it('builds full past-orbit swath segments without antimeridian wrapping jumps', () => {

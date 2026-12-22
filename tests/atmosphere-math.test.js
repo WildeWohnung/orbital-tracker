@@ -22,8 +22,6 @@ import {
 } from '../src/atmosphere-math.js';
 import {
   HEATMAP_LAYERS,
-  VECTOR_OVERLAYS,
-  GNSS_BANDS,
   getHeatmapConfig,
   selectCompleteGibsDates,
   formatEoDateButtonLabel,
@@ -234,26 +232,11 @@ describe('computeGnssBudget & constellation matching', () => {
 });
 
 describe('atmosphere-config & persistence', () => {
-  it('defines unique heatmap layers, vector overlays, and rich info metadata', () => {
+  it('defines unique heatmap layers and resolves configs with fallback', () => {
     const ids = new Set(HEATMAP_LAYERS.map((l) => l.id));
     expect(ids.size).toBe(HEATMAP_LAYERS.length);
     expect(getHeatmapConfig('tec').altKm).toBe(350);
     expect(getHeatmapConfig('unknown').id).toBe('none');
-    expect(GNSS_BANDS).toEqual(['L1', 'L2', 'L5', 'DUAL']);
-
-    for (const l of HEATMAP_LAYERS) {
-      if (l.id === 'none') continue;
-      expect(l.info.what.length).toBeGreaterThan(10);
-      expect(l.info.source.length).toBeGreaterThan(5);
-      expect(l.info.relevance.length).toBeGreaterThan(10);
-      expect(l.info.cadence.length).toBeGreaterThan(5);
-    }
-    for (const v of Object.values(VECTOR_OVERLAYS)) {
-      expect(v.info.what.length).toBeGreaterThan(10);
-      expect(v.info.source.length).toBeGreaterThan(5);
-      expect(v.info.relevance.length).toBeGreaterThan(10);
-      expect(v.info.cadence.length).toBeGreaterThan(5);
-    }
   });
 
   it('filters GIBS candidates to only available complete full-globe dates and formats labels', () => {

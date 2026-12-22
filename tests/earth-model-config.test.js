@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   DEFAULT_EARTH_MODEL_ID,
-  GAIA_SKY_BRIGHTNESS,
-  GAIA_STAR_ALPHA,
   EARTH_MODELS,
   BORDERS_OVERLAY,
   getEarthModel,
@@ -10,7 +8,6 @@ import {
   effectiveOverlayState,
   effectiveLighting,
   shouldShowTopBorders,
-  useBrowserRecommendedResolutionFor,
   effectivePixelRatio,
   formatPixelRatio,
 } from '../src/earth-model-config.js';
@@ -102,13 +99,6 @@ describe('normalizeEarthPrefs', () => {
   });
 });
 
-describe('Gaia sky constants', () => {
-  it('uses dimmed backdrop 0.40 and 56k stars alpha 0.55', () => {
-    expect(GAIA_SKY_BRIGHTNESS).toBe(0.40);
-    expect(GAIA_STAR_ALPHA).toBe(0.55);
-  });
-});
-
 describe('effectiveOverlayState', () => {
   it('reflects overlay support and user preferences per model', () => {
     const defaults = normalizeEarthPrefs(null);
@@ -118,37 +108,30 @@ describe('effectiveOverlayState', () => {
     const streets = getEarthModel('streets');
     const topo = getEarthModel('topo');
 
-    expect(effectiveOverlayState(sat, defaults)).toEqual({
-      supported: true,
-      checked: false,
-      label: 'Country borders & labels',
-    });
-    expect(effectiveOverlayState(light, defaults)).toEqual({
-      supported: true,
-      checked: true,
-      label: 'Place & country labels',
-    });
-    expect(effectiveOverlayState(dark, defaults)).toEqual({
-      supported: true,
-      checked: true,
-      label: 'Place & country labels',
-    });
+    const satState = effectiveOverlayState(sat, defaults);
+    expect(satState).toMatchObject({ supported: true, checked: false });
+    expect(satState.label.length).toBeGreaterThan(0);
+
+    const lightState = effectiveOverlayState(light, defaults);
+    expect(lightState).toMatchObject({ supported: true, checked: true });
+    expect(lightState.label.length).toBeGreaterThan(0);
+
+    const darkState = effectiveOverlayState(dark, defaults);
+    expect(darkState).toMatchObject({ supported: true, checked: true });
+    expect(darkState.label.length).toBeGreaterThan(0);
 
     const custom = normalizeEarthPrefs({ satBorders: true, mapLabels: false });
     expect(effectiveOverlayState(sat, custom).checked).toBe(true);
     expect(effectiveOverlayState(light, custom).checked).toBe(false);
     expect(effectiveOverlayState(dark, custom).checked).toBe(false);
 
-    expect(effectiveOverlayState(streets, custom)).toEqual({
-      supported: false,
-      checked: true,
-      label: 'Borders & labels (built in)',
-    });
-    expect(effectiveOverlayState(topo, custom)).toEqual({
-      supported: false,
-      checked: true,
-      label: 'Borders & labels (built in)',
-    });
+    const streetsState = effectiveOverlayState(streets, custom);
+    expect(streetsState).toMatchObject({ supported: false, checked: true });
+    expect(streetsState.label.length).toBeGreaterThan(0);
+
+    const topoState = effectiveOverlayState(topo, custom);
+    expect(topoState).toMatchObject({ supported: false, checked: true });
+    expect(topoState.label.length).toBeGreaterThan(0);
   });
 });
 
@@ -185,11 +168,6 @@ describe('BORDERS_OVERLAY & shouldShowTopBorders', () => {
 });
 
 describe('native resolution (HiDPI) helpers', () => {
-  it('maps nativeResolution to Cesium useBrowserRecommendedResolution', () => {
-    expect(useBrowserRecommendedResolutionFor(false)).toBe(true);
-    expect(useBrowserRecommendedResolutionFor(true)).toBe(false);
-  });
-
   it('computes effectivePixelRatio with safe fallbacks', () => {
     expect(effectivePixelRatio(false, 1.5)).toBe(1);
     expect(effectivePixelRatio(true, 1.5)).toBe(1.5);

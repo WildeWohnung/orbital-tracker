@@ -51,6 +51,7 @@ function bruteTca(a, b, startMs, horizonMs, step = 5000) {
 }
 
 const iss = rec(fx.target);
+const RECOMPUTE = process.env.TCA_RECOMPUTE === '1';
 let ref;      // norad → brute-force { t, km } over the full window
 let screened; // norad → screenCandidate result at the 25 km setting
 
@@ -59,7 +60,7 @@ beforeAll(() => {
   const track = targetTrack(iss, fx.startMs, HORIZON);
   for (const c of fx.candidates) {
     const r = rec(c);
-    ref.set(c.norad, bruteTca(r, iss, fx.startMs, HORIZON));
+    ref.set(c.norad, !RECOMPUTE && c.ref ? c.ref : bruteTca(r, iss, fx.startMs, HORIZON));
     screened.set(c.norad, screenCandidate(r, track, REPORT_KM * 1000));
   }
 }, 120_000);
@@ -115,7 +116,8 @@ describe('findTca — the forecast for one pair', () => {
       const r = rec(c), tca = ref.get(c.norad).t;
       for (const leadMs of [20_000, 1_000]) {
         const startMs = tca - leadMs;
-        const truth = bruteTca(r, iss, startMs, HORIZON);
+        const cached = !RECOMPUTE ? fx.midCrossingRefs?.[`${c.norad}:${leadMs}`] : null;
+        const truth = cached ?? bruteTca(r, iss, startMs, HORIZON);
         const got = findTca(iss, r, startMs, HORIZON);
         expect(Math.abs(got.missM - truth.km * 1000), `${c.name} ${leadMs / 1000}s before`).toBeLessThan(5);
         expect(Math.abs(got.tcaMs - truth.t), `${c.name} ${leadMs / 1000}s before`).toBeLessThan(500);
@@ -127,7 +129,7 @@ describe('findTca — the forecast for one pair', () => {
 
   it('handles two craft flying in formation (smooth, never far apart)', () => {
     const [a, b] = fx.pairs.comoving.map(rec);   // GRACE-FO 1 & 2, ~200 km apart on one orbit
-    const truth = bruteTca(a, b, fx.startMs, HORIZON);
+    const truth = !RECOMPUTE && fx.pairRefs?.comoving ? fx.pairRefs.comoving : bruteTca(a, b, fx.startMs, HORIZON);
     const got = findTca(a, b, fx.startMs, HORIZON);
     expect(truth.km).toBeLessThan(300);
     expect(Math.abs(got.missM - truth.km * 1000)).toBeLessThan(20);
@@ -135,7 +137,7 @@ describe('findTca — the forecast for one pair', () => {
 
   it('still answers for a pair that never comes close', () => {
     const [a, b] = fx.pairs.far.map(rec);        // the ISS and a geostationary satellite
-    const truth = bruteTca(a, b, fx.startMs, HORIZON);
+    const truth = !RECOMPUTE && fx.pairRefs?.far ? fx.pairRefs.far : bruteTca(a, b, fx.startMs, HORIZON);
     const got = findTca(a, b, fx.startMs, HORIZON);
     expect(truth.km).toBeGreaterThan(30_000);
     expect(Math.abs(got.missM / 1000 - truth.km)).toBeLessThan(1);

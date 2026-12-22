@@ -141,44 +141,6 @@ export function computeFootprintPoints({
   return ring;
 }
 
-/**
- * Compute a closed [lonDeg, latDeg] ground-swath corridor polygon ahead of the
- * satellite by propagating its SGP4 orbit over `durationMin` minutes.
- */
-export function computeGroundSwathCorridor(satrec, startDate, halfAngleRad, {
-  durationMin = 24,
-  steps = 40,
-} = {}) {
-  if (!satrec || !(halfAngleRad > 0)) return [];
-  // Skip corridor for near-geostationary satellites (they stay over one longitude)
-  const periodMin = (2 * Math.PI) / satrec.no;
-  if (periodMin > 1100) return [];
-
-  const leftEdge = [];
-  const rightEdge = [];
-  const startMs = startDate instanceof Date ? startDate.getTime() : Number(startDate);
-
-  for (let k = 0; k <= steps; k++) {
-    const t = new Date(startMs + (k / steps) * durationMin * 60_000);
-    const pv = satellite.propagate(satrec, t);
-    if (!pv?.position || !pv?.velocity) continue;
-    const gmst = satellite.gstime(t);
-    const pEcf = satellite.eciToEcf(pv.position, gmst);
-    const vEcf = satellite.eciToEcf(pv.velocity, gmst);
-    const rHat = norm3([pEcf.x, pEcf.y, pEcf.z]);
-    const dotR = vEcf.x * rHat[0] + vEcf.y * rHat[1] + vEcf.z * rHat[2];
-    const fHat = norm3([vEcf.x - dotR * rHat[0], vEcf.y - dotR * rHat[1], vEcf.z - dotR * rHat[2]]);
-
-    const uLeft = rotateAroundAxis(rHat, fHat, -halfAngleRad);
-    const uRight = rotateAroundAxis(rHat, fHat, +halfAngleRad);
-    leftEdge.push(vecToLonLat(norm3(uLeft)));
-    rightEdge.push(vecToLonLat(norm3(uRight)));
-  }
-
-  if (leftEdge.length < 2) return [];
-  return [...leftEdge, ...rightEdge.reverse()];
-}
-
 function splitAtAntimeridian(pts) {
   const chunks = [];
   let cur = [];

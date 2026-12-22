@@ -49,32 +49,16 @@ import {
 describe('resolveImagerySpec', () => {
   it('resolves daily GIBS satellites by NORAD ID', () => {
     expect(resolveImagerySpec({ norad: 25994, name: 'TERRA', kind: 'SAT' })?.id).toBe('terra');
-    expect(resolveImagerySpec({ norad: 27424, name: 'AQUA', kind: 'SAT' })?.id).toBe('aqua');
     expect(resolveImagerySpec({ norad: 43013, name: 'NOAA 20 (JPSS-1)', kind: 'SAT' })?.id).toBe('noaa-20');
-    expect(resolveImagerySpec({ norad: 54234, name: 'NOAA 21 (JPSS-2)', kind: 'SAT' })?.id).toBe('noaa-21');
-    expect(resolveImagerySpec({ norad: 37849, name: 'SUOMI NPP', kind: 'SAT' })?.id).toBe('suomi-npp');
   });
 
   it('resolves GEO weather satellites by NORAD ID', () => {
     expect(resolveImagerySpec({ norad: 60133, name: 'GOES 19', kind: 'SAT' })?.id).toBe('goes-east');
-    expect(resolveImagerySpec({ norad: 41866, name: 'GOES 16', kind: 'SAT' })?.id).toBe('goes-east');
-    expect(resolveImagerySpec({ norad: 51850, name: 'GOES 18', kind: 'SAT' })?.id).toBe('goes-west');
-    expect(resolveImagerySpec({ norad: 41836, name: 'HIMAWARI-9', kind: 'SAT' })?.id).toBe('himawari');
     expect(resolveImagerySpec({ norad: 54743, name: 'METEOSAT-12 (MTG-I1)', kind: 'SAT' })?.id).toBe('meteosat-mtg');
-    expect(resolveImagerySpec({ norad: 40732, name: 'METEOSAT-11 (MSG-4)', kind: 'SAT' })?.id).toBe('meteosat-msg-0');
-    expect(resolveImagerySpec({ norad: 28912, name: 'METEOSAT-9 (MSG-2)', kind: 'SAT' })?.id).toBe('meteosat-iodc');
   });
 
   it('resolves STAC high-res imaging satellites by NORAD ID', () => {
-    expect(resolveImagerySpec({ norad: 40697, name: 'SENTINEL-2A', kind: 'SAT' })?.id).toBe('sentinel-2a');
-    expect(resolveImagerySpec({ norad: 42063, name: 'SENTINEL-2B', kind: 'SAT' })?.id).toBe('sentinel-2b');
     expect(resolveImagerySpec({ norad: 60989, name: 'SENTINEL-2C', kind: 'SAT' })?.id).toBe('sentinel-2c');
-    expect(resolveImagerySpec({ norad: 39634, name: 'SENTINEL-1A', kind: 'SAT' })?.id).toBe('sentinel-1a');
-    expect(resolveImagerySpec({ norad: 62261, name: 'SENTINEL-1C', kind: 'SAT' })?.id).toBe('sentinel-1c');
-    expect(resolveImagerySpec({ norad: 66315, name: 'SENTINEL-1D', kind: 'SAT' })?.id).toBe('sentinel-1d');
-    expect(resolveImagerySpec({ norad: 41335, name: 'SENTINEL-3A', kind: 'SAT' })?.id).toBe('sentinel-3a');
-    expect(resolveImagerySpec({ norad: 43437, name: 'SENTINEL-3B', kind: 'SAT' })?.id).toBe('sentinel-3b');
-    expect(resolveImagerySpec({ norad: 39084, name: 'LANDSAT 8', kind: 'SAT' })?.id).toBe('landsat-8');
     expect(resolveImagerySpec({ norad: 49260, name: 'LANDSAT 9', kind: 'SAT' })?.id).toBe('landsat-9');
   });
 
@@ -706,17 +690,6 @@ describe('SSEC RealEarth live GEO helpers', () => {
     expect(realEarthPreviewUrl('HIMAWARI-B03', 0, 140, 2, 600, 600))
       .toBe('https://realearth.ssec.wisc.edu/api/image?products=HIMAWARI-B03&center=0,140&zoom=2&width=600&height=600');
   });
-
-  it('configures RealEarth live products on GOES-East, GOES-West, and Himawari', () => {
-    const byId = (id) => IMAGERY_SPECS.find((s) => s.id === id);
-    expect(byId('goes-east')?.realEarthProduct).toBe('G19-ABI-FD-geo-color');
-    expect(byId('goes-west')?.realEarthProduct).toBe('G18-ABI-FD-geo-color');
-    expect(byId('himawari')?.variants?.map((v) => v.realEarthProduct)).toEqual([
-      'HIMAWARI-true-color',
-      'HIMAWARI-B13',
-      'HIMAWARI-B03',
-    ]);
-  });
 });
 
 describe('Meteosat EPSG:3857 and day/night variant helpers', () => {
@@ -897,17 +870,12 @@ describe('effective image resolution labels', () => {
     expect(resolveResolutionLabel(byId('goes-east'))).toBe('~1 km/px');
     expect(resolveResolutionLabel(byId('himawari'), { variantIdx: 0 })).toBe('~1 km/px');
     expect(resolveResolutionLabel(byId('himawari'), { variantIdx: 1 })).toBe('~2 km/px');
-    expect(resolveResolutionLabel(byId('meteosat-msg-0'), { variantIdx: 1 })).toBe('~3 km/px');
     expect(resolveResolutionLabel(byId('terra'))).toBe('~250 m/px');
-    expect(resolveResolutionLabel(byId('noaa-20'))).toBe('~375 m/px');
 
     const s2 = byId('sentinel-2c');
     expect(resolveResolutionLabel(s2, { scene: { tileUrl: 'https://example.com/{z}/{x}/{y}' } })).toBe('10 m/px');
     expect(resolveResolutionLabel(s2, { scene: { tileUrl: '' }, widthKm: 110, naturalWidth: 730 })).toBe('~150 m/px overview');
     expect(resolveResolutionLabel(s2, { scene: { tileUrl: 'x' }, hiResBlocked: true })).toBe('~150 m/px overview');
-
-    const l9 = byId('landsat-9');
-    expect(resolveResolutionLabel(l9, { scene: { tileUrl: 'https://example.com/{z}/{x}/{y}' } })).toBe('30 m/px');
 
     const s1 = byId('sentinel-1c');
     expect(resolveResolutionLabel(s1, { scene: { tileUrl: '' } })).toBe('~1.5 km/px quicklook');

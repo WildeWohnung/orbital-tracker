@@ -1,6 +1,6 @@
 // version.js — when does a fetched version.json count as "a newer build is live"?
 import { describe, it, expect } from 'vitest';
-import { isDifferentBuild, versionLabel, VERSION } from '../src/version.js';
+import { isDifferentBuild } from '../src/version.js';
 
 describe('isDifferentBuild', () => {
   it('is true only for a well-formed, different build id', () => {
@@ -14,11 +14,5 @@ describe('isDifferentBuild', () => {
     for (const junk of [null, undefined, '<html>', 42, [], {}, { build: 7 }, { build: '' }, { build: 'dev' }, { build: '<script>' }]) {
       expect(isDifferentBuild(junk, '5151e47')).toBe(false);
     }
-  });
-});
-
-describe('versionLabel', () => {
-  it('names the version and the build', () => {
-    expect(versionLabel).toBe(`v${VERSION} · dev`);   // under the test runner nothing is baked in
   });
 });

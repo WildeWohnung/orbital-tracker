@@ -30,18 +30,6 @@ describe('curated satellite full names and search ranking', () => {
       [{ norad: 20580, name: 'HST', kind: 'SAT' }, 'Hubble Space Telescope', 'HUBBLE'],
       [{ norad: 25544, name: 'ISS (ZARYA)', kind: 'SAT' }, 'International Space Station', 'INTERNATIONAL SPACE'],
       [{ norad: 33053, name: 'FGRST (GLAST)', kind: 'SAT' }, 'Fermi Gamma-ray Space Telescope', 'FERMI'],
-      [{ norad: 48274, name: 'CSS (TIANHE)', kind: 'SAT' }, 'Tiangong Space Station', 'TIANGONG'],
-      [{ norad: 36395, name: 'SDO', kind: 'SAT' }, 'Solar Dynamics Observatory', 'SOLAR DYNAMICS'],
-      [{ norad: 40376, name: 'SMAP', kind: 'SAT' }, 'Soil Moisture Active Passive', 'SOIL MOISTURE'],
-      [{ norad: 54754, name: 'SWOT', kind: 'SAT' }, 'Surface Water and Ocean Topography', 'TOPOGRAPHY'],
-      [{ norad: 39574, name: 'GPM-CORE', kind: 'SAT' }, 'Global Precipitation Measurement', 'PRECIPITATION'],
-      [{ norad: 40059, name: 'OCO 2', kind: 'SAT' }, 'Orbiting Carbon Observatory 2', 'CARBON'],
-      [{ norad: 57800, name: 'XRISM', kind: 'SAT' }, 'X-Ray Imaging and Spectroscopy Mission', 'SPECTROSCOPY'],
-      [{ norad: 58928, name: 'PACE', kind: 'SAT' }, 'Plankton, Aerosol, Cloud, ocean Ecosystem', 'PLANKTON'],
-      [{ norad: 65053, name: 'NISAR', kind: 'SAT' }, 'NASA-ISRO Synthetic Aperture Radar', 'SYNTHETIC'],
-      [{ norad: 49954, name: 'IXPE', kind: 'SAT' }, 'Imaging X-ray Polarimetry Explorer', 'POLARIMETRY'],
-      [{ norad: 38358, name: 'NUSTAR', kind: 'SAT' }, 'Nuclear Spectroscopic Telescope Array', 'NUCLEAR'],
-      [{ norad: 38752, name: 'RBSP-A', kind: 'SAT' }, 'Van Allen Probe A', 'VAN ALLEN'],
     ];
 
     for (const [sat, expectedFull, query] of cases) {

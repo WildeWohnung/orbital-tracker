@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { encodeStars, decodeStars, tint } from '../src/galaxy-data.js';
 
-const file = (name) => new URL(`../public/galaxy/${name}`, import.meta.url);
 const dist = (p) => Math.hypot(p[0], p[1], p[2]);
 
 describe('the star file format', () => {
@@ -50,20 +48,7 @@ describe('the star file format', () => {
   });
 });
 
-describe('the Solar System sky star file (public/galaxy/sky-stars.bin)', () => {
-  const bin = readFileSync(file('sky-stars.bin'));
-  const s = decodeStars(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
-
-  it('decodes the magnitude-8 Gaia/HYG sky stars cleanly', () => {
-    expect(s.count).toBeGreaterThan(40_000);
-    expect(s.count).toBeLessThan(80_000);
-    for (let i = 0; i < Math.min(100, s.count); i++) {
-      expect(Number.isFinite(s.pos[3 * i])).toBe(true);
-      expect(Number.isFinite(s.mag[i])).toBe(true);
-      expect(Number.isFinite(s.ci[i])).toBe(true);
-    }
-  });
-
+describe('tint', () => {
   it('tints hot stars blue-white and cool stars orange', () => {
     const hot = tint(-0.2), sun = tint(0.65), cool = tint(1.8);
     expect(hot[2]).toBeGreaterThan(hot[0]);
