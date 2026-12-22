@@ -33,6 +33,9 @@ jobs:
           restore-keys: fetch-state-
       - name: Fetch CelesTrak, SATCAT, GCAT/Wikidata, Launches & Payloads
         id: fetch
+        env:
+          SPACETRACK_USER: ${{ secrets.SPACETRACK_USER }}
+          SPACETRACK_PASSWORD: ${{ secrets.SPACETRACK_PASSWORD }}
         run: node tools/fetch-all.mjs
       - name: Save fetch rate-limit state
         if: always()

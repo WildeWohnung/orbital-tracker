@@ -41,3 +41,23 @@ describe('group chip numbers', () => {
     expect(shown.esa).toBe(1);
   });
 });
+
+describe('recently launched group', () => {
+  const NOW = Date.parse('2026-12-22T12:00:00Z');
+  const mk = (name, kind, launchDate) => ({ name, kind, meta: launchDate === undefined ? undefined : { owner: 'US', launchDate } });
+  const LIST = [
+    mk('NEW A', 'SAT', '2026-12-21'),
+    mk('NEW B', 'RB', '2026-11-23'),
+    mk('OLD', 'SAT', '2026-11-01'),
+    mk('NO DATE', 'SAT', ''),
+    mk('NO META', 'SAT', undefined),
+  ];
+  it('counts objects launched within the last 30 days', () => {
+    expect(tallyGroups(LIST, undefined, NOW).all.recent).toBe(2);
+  });
+  it('shown follows the legend', () => {
+    const { all, shown } = tallyGroups(LIST, (s) => s.kind === 'SAT', NOW);
+    expect(all.recent).toBe(2);
+    expect(shown.recent).toBe(1);
+  });
+});

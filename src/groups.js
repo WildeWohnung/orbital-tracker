@@ -30,9 +30,18 @@ const OWNERS = [
   { id: 'jpn', label: '🇯🇵 Japan', codes: ['JPN'] },
 ];
 
+// Recently launched: anything whose SATCAT launch date is within the last RECENT_DAYS.
+// Freshly catalogued objects with no SATCAT entry yet have no date and are not counted.
+export const RECENT_DAYS = 30;
+const DAY_MS = 86_400_000;
+export const recentCutoff = (now = Date.now()) => new Date(now - RECENT_DAYS * DAY_MS).toISOString().slice(0, 10);
+let recentSince = recentCutoff();   // renewed by every tally, so a long-open tab keeps up
+const isRecent = (s) => { const d = s.meta?.launchDate; return !!d && d >= recentSince; };
+
 const GROUPS = [
   ...CONSTELLATIONS.map((g) => ({ ...g, kind: 'con', match: (s) => g.test(s.name.toUpperCase()) })),
   ...OWNERS.map((g) => { const set = new Set(g.codes); return { ...g, kind: 'own', match: (s) => set.has(s.meta?.owner) }; }),
+  { id: 'recent', label: `Last ${RECENT_DAYS} days`, kind: 'new', match: isRecent },
 ];
 
 /**
@@ -40,9 +49,11 @@ const GROUPS = [
  * among the kinds ticked in the legend.  The chip's number is `shown`, so it
  * matches the dots that appear when the chip is clicked (with only working
  * satellites ticked, "USA" does not count American debris).  `all` decides
- * whether the chip is offered at all.
+ * whether the chip is offered at all.  `now` fixes the clock for the
+ * "recently launched" window (tests).
  */
-export function tallyGroups(catalog, isShown = () => true) {
+export function tallyGroups(catalog, isShown = () => true, now = Date.now()) {
+  recentSince = recentCutoff(now);
   const all = Object.fromEntries(GROUPS.map((g) => [g.id, 0]));
   const shown = { ...all };
   for (const s of catalog) {
@@ -85,6 +96,7 @@ export function initGroups({ getCatalog, onChange, isShown }) {
     };
     section('Constellations', GROUPS.filter((g) => g.kind === 'con'));
     section('Operators', GROUPS.filter((g) => g.kind === 'own'));
+    section('Recently launched', GROUPS.filter((g) => g.kind === 'new'));
   }
 
   function setActive(id) {
