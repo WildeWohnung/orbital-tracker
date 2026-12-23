@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-22T23:17:32.398Z",
+  "updatedAt": "2026-12-23T06:14:47.696Z",
   "launches": [
     {
       "id": "82949491-5117-4e7c-8d48-10304d2868ca",
@@ -38,13 +38,13 @@
       "orbitAbbrev": "LEO",
       "orbitName": "Low Earth Orbit",
       "targetInclination": 43,
-      "status": "Go",
-      "statusName": "Go for Launch",
-      "net": "2026-12-23T04:45:00Z",
+      "status": "In Flight",
+      "statusName": "Launch in Flight",
+      "net": "2026-12-23T05:16:00Z",
       "netPrecision": "MIN",
       "netPrecisionName": "Minute",
-      "windowStart": "2026-12-23T04:45:00Z",
-      "windowEnd": "2026-12-23T04:45:00Z",
+      "windowStart": "2026-12-23T05:16:00Z",
+      "windowEnd": "2026-12-23T05:16:00Z",
       "webcastLive": false,
       "livestreams": [
         {
