@@ -1,81 +1,7 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-23T23:13:08.487Z",
+  "updatedAt": "2026-12-24T06:22:32.582Z",
   "launches": [
-    {
-      "id": "599ba2df-7483-4b2f-a083-2b5ddc06e069",
-      "name": "Electron | LOX'd & Loaded (LOXSAT 1)",
-      "rocket": "Electron",
-      "provider": "Rocket Lab",
-      "mission": "LOX'd & Loaded (LOXSAT 1)",
-      "missionDesc": "LOXSAT 1 is a demonstration satellite of a complete cryogenic oxygen fluid management system in orbit, developed by Eta Space and sponsored by NASA's Tipping Point program. The system will be integrated on a Rocket Lab Photon-LEO satellite bus and collect critical cryogenic fluid",
-      "orbitAbbrev": "LEO",
-      "orbitName": "Low Earth Orbit",
-      "targetInclination": 43,
-      "status": "Success",
-      "statusName": "Launch Successful",
-      "net": "2026-12-23T05:16:00Z",
-      "netPrecision": "MIN",
-      "netPrecisionName": "Minute",
-      "windowStart": "2026-12-23T05:16:00Z",
-      "windowEnd": "2026-12-23T05:16:00Z",
-      "webcastLive": false,
-      "livestreams": [
-        {
-          "url": "https://www.youtube.com/watch?v=XXhtGLsOodw",
-          "title": "Rocket Lab Launch - LOX'd and Loaded"
-        }
-      ],
-      "padName": "Rocket Lab Launch Complex 1B",
-      "padLat": -39.262833,
-      "padLon": 177.864469,
-      "locationName": "Rocket Lab Launch Complex 1, Mahia Peninsula, New Zealand",
-      "siteId": "mahia",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg"
-    },
-    {
-      "id": "3cdb9dee-b5cb-406c-bbd1-06a219930fb7",
-      "name": "Falcon 9 Block 5 | Starlink Group 15-21",
-      "rocket": "Falcon 9 Block 5",
-      "provider": "SpaceX",
-      "mission": "Starlink Group 15-21",
-      "missionDesc": "A batch of 27 satellites for the Starlink mega-constellation - SpaceX's project for space-based Internet communication system.",
-      "orbitAbbrev": "LEO",
-      "orbitName": "Low Earth Orbit",
-      "targetInclination": 53.2,
-      "status": "Hold",
-      "statusName": "On Hold",
-      "net": "2026-12-23T23:08:47Z",
-      "netPrecision": "SEC",
-      "netPrecisionName": "Second",
-      "windowStart": "2026-12-23T20:02:00Z",
-      "windowEnd": "2026-12-24T00:02:00Z",
-      "webcastLive": true,
-      "livestreams": [
-        {
-          "url": "https://www.youtube.com/watch?v=Rz3I3dsrDwM",
-          "title": "SpaceX Starlink Group 15-21"
-        },
-        {
-          "url": "https://www.youtube.com/watch?v=tPTZZkW_K4Y",
-          "title": "SpaceX Falcon 9 rocket launches from California with 27 Starlink satellites"
-        },
-        {
-          "url": "https://x.com/i/broadcasts/2dKrPqEaKJeVlP",
-          "title": "Starlink Mission"
-        },
-        {
-          "url": "https://www.youtube.com/watch?v=z9uME3O2xHk",
-          "title": "GO! - SpaceX - Falcon 9 - Starlink 15-21 - SLC-4E - Vandenberg SFB, CA - Space A"
-        }
-      ],
-      "padName": "Space Launch Complex 4E",
-      "padLat": 34.632,
-      "padLon": -120.611,
-      "locationName": "Vandenberg SFB, CA, USA",
-      "siteId": "vsfb",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon2520925_image_20221009234147.png"
-    },
     {
       "id": "113d7d42-1e9d-4431-87a7-ccdf61580f4e",
       "name": "Long March 2C | Unknown Payload",
@@ -153,6 +79,32 @@
       "locationName": "Rocket Lab Launch Complex 1, Mahia Peninsula, New Zealand",
       "siteId": "mahia",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg"
+    },
+    {
+      "id": "3cdb9dee-b5cb-406c-bbd1-06a219930fb7",
+      "name": "Falcon 9 Block 5 | Starlink Group 15-21",
+      "rocket": "Falcon 9 Block 5",
+      "provider": "SpaceX",
+      "mission": "Starlink Group 15-21",
+      "missionDesc": "A batch of 27 satellites for the Starlink mega-constellation - SpaceX's project for space-based Internet communication system.",
+      "orbitAbbrev": "LEO",
+      "orbitName": "Low Earth Orbit",
+      "targetInclination": 53.2,
+      "status": "Go",
+      "statusName": "Go for Launch",
+      "net": "2026-12-26T19:18:00Z",
+      "netPrecision": "MIN",
+      "netPrecisionName": "Minute",
+      "windowStart": "2026-12-26T19:18:00Z",
+      "windowEnd": "2026-12-26T23:18:00Z",
+      "webcastLive": false,
+      "livestreams": [],
+      "padName": "Space Launch Complex 4E",
+      "padLat": 34.632,
+      "padLon": -120.611,
+      "locationName": "Vandenberg SFB, CA, USA",
+      "siteId": "vsfb",
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon2520925_image_20221009234147.png"
     },
     {
       "id": "fa12ae06-9a43-447b-836b-977e5a3fdc97",
@@ -1099,6 +1051,32 @@
       "locationName": "Rocket Lab Launch Complex 1, Mahia Peninsula, New Zealand",
       "siteId": "mahia",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg"
+    },
+    {
+      "id": "304b8810-9c89-47ee-a21a-05559fcf14af",
+      "name": "Eris-1 | Flight Two",
+      "rocket": "Eris Block 1",
+      "provider": "Gilmour Space Technologies",
+      "mission": "Flight Two",
+      "missionDesc": "Second test flight of Gilmour Space's orbital launch vehicle Eris.",
+      "orbitAbbrev": "LEO",
+      "orbitName": "Low Earth Orbit",
+      "targetInclination": 43,
+      "status": "TBD",
+      "statusName": "To Be Determined",
+      "net": "2027-03-31T00:00:00Z",
+      "netPrecision": "Q1",
+      "netPrecisionName": "Quarter 1",
+      "windowStart": "2027-03-31T00:00:00Z",
+      "windowEnd": "2027-03-31T00:00:00Z",
+      "webcastLive": false,
+      "livestreams": [],
+      "padName": "Eris Pad",
+      "padLat": -19.958151,
+      "padLon": 148.1129553,
+      "locationName": "Bowen Orbital Spaceport",
+      "siteId": null,
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/eris_on_the_lau_image_20250227073032.jpg"
     }
   ]
 }
