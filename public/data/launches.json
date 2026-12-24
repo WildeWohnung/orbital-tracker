@@ -1,22 +1,22 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-24T06:22:32.582Z",
+  "updatedAt": "2026-12-24T18:55:28.392Z",
   "launches": [
     {
       "id": "113d7d42-1e9d-4431-87a7-ccdf61580f4e",
-      "name": "Long March 2C | Unknown Payload",
+      "name": "Long March 2C | Yaogan 51-01 to 03",
       "rocket": "Long March 2C",
       "provider": "China Aerospace Science and Technology Corporation",
-      "mission": "Unknown Payload",
-      "missionDesc": "Details TBD.",
-      "orbitAbbrev": "N/A",
-      "orbitName": "Unknown",
+      "mission": "Yaogan 51-01 to 03",
+      "missionDesc": "3 Chinese military “remote sensing” satellite of unknown purposes.",
+      "orbitAbbrev": "LEO",
+      "orbitName": "Low Earth Orbit",
       "targetInclination": 43,
-      "status": "Go",
-      "statusName": "Go for Launch",
-      "net": "2026-12-24T14:25:00Z",
-      "netPrecision": "HR",
-      "netPrecisionName": "Hour",
+      "status": "Success",
+      "statusName": "Launch Successful",
+      "net": "2026-12-24T14:27:00Z",
+      "netPrecision": "MIN",
+      "netPrecisionName": "Minute",
       "windowStart": "2026-12-24T14:21:00Z",
       "windowEnd": "2026-12-24T14:46:00Z",
       "webcastLive": false,
@@ -133,41 +133,6 @@
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/smart_dragon_3__image_20240925074606.jpg"
     },
     {
-      "id": "0825dab9-0f0f-4855-818e-3e88038d5799",
-      "name": "Falcon 9 Block 5 | USSF-494",
-      "rocket": "Falcon 9 Block 5",
-      "provider": "SpaceX",
-      "mission": "USSF-494",
-      "missionDesc": "A classified mission for the United States Space Force, with a batch of Starshield satellites for the SDN Backbone program. The Space Data Network Backbone (SDN Backbone) is a proliferated LEO satellite constellation which functions as an integrated communication network, providi",
-      "orbitAbbrev": "LEO",
-      "orbitName": "Low Earth Orbit",
-      "targetInclination": 43,
-      "status": "Go",
-      "statusName": "Go for Launch",
-      "net": "2026-12-28T01:48:00Z",
-      "netPrecision": "MIN",
-      "netPrecisionName": "Minute",
-      "windowStart": "2026-12-28T01:48:00Z",
-      "windowEnd": "2026-12-28T05:48:00Z",
-      "webcastLive": false,
-      "livestreams": [
-        {
-          "url": "https://www.youtube.com/watch?v=V8VS5QP2HAQ",
-          "title": "GO! - SpaceX - Falcon 9 - USSF-494 - SLC-4E - Vandenberg SFB, CA - Space Affairs"
-        },
-        {
-          "url": "https://x.com/i/broadcasts/2VNzaXJAnLvKld",
-          "title": "USSF-494 Mission"
-        }
-      ],
-      "padName": "Space Launch Complex 4E",
-      "padLat": 34.632,
-      "padLon": -120.611,
-      "locationName": "Vandenberg SFB, CA, USA",
-      "siteId": "vsfb",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20260816171423.jpg"
-    },
-    {
       "id": "912a8aee-8fc2-47b4-81a5-040fa0e0a36f",
       "name": "Vega-C | IRIDE 1",
       "rocket": "Vega-C",
@@ -199,31 +164,35 @@
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/vega-c_image_20220713154437.jpg"
     },
     {
-      "id": "935c53f8-218c-425f-9644-6d083e9aa2fc",
-      "name": "Falcon 9 Block 5 | Starlink Group 15-19",
+      "id": "0825dab9-0f0f-4855-818e-3e88038d5799",
+      "name": "Falcon 9 Block 5 | USSF-494",
       "rocket": "Falcon 9 Block 5",
       "provider": "SpaceX",
-      "mission": "Starlink Group 15-19",
-      "missionDesc": "A batch of 27 satellites for the Starlink mega-constellation - SpaceX's project for space-based Internet communication system.",
+      "mission": "USSF-494",
+      "missionDesc": "A classified mission for the United States Space Force, with a batch of Starshield satellites for the SDN Backbone program. The Space Data Network Backbone (SDN Backbone) is a proliferated LEO satellite constellation which functions as an integrated communication network, providi",
       "orbitAbbrev": "LEO",
       "orbitName": "Low Earth Orbit",
-      "targetInclination": 53.2,
+      "targetInclination": 43,
       "status": "Go",
       "statusName": "Go for Launch",
-      "net": "2026-12-30T18:21:00Z",
+      "net": "2026-12-30T01:20:00Z",
       "netPrecision": "MIN",
       "netPrecisionName": "Minute",
-      "windowStart": "2026-12-30T18:21:00Z",
-      "windowEnd": "2026-12-30T22:21:00Z",
+      "windowStart": "2026-12-30T01:20:00Z",
+      "windowEnd": "2026-12-30T05:20:00Z",
       "webcastLive": false,
       "livestreams": [
         {
-          "url": "https://www.youtube.com/watch?v=sS0NXLyR0k4",
-          "title": "GO! - SpaceX - Falcon 9 - Starlink 15-19 - SLC-4E - Vandenberg SFB, CA - Space A"
+          "url": "https://www.youtube.com/watch?v=uIQvVStUl_k",
+          "title": "SpaceX USSF-494"
         },
         {
-          "url": "https://x.com/i/broadcasts/2LPlgaVYRjNkQa",
-          "title": "Starlink Mission"
+          "url": "https://www.youtube.com/watch?v=V8VS5QP2HAQ",
+          "title": "GO! - SpaceX - Falcon 9 - USSF-494 - SLC-4E - Vandenberg SFB, CA - Space Affairs"
+        },
+        {
+          "url": "https://x.com/i/broadcasts/2VNzaXJAnLvKld",
+          "title": "USSF-494 Mission"
         }
       ],
       "padName": "Space Launch Complex 4E",
@@ -231,7 +200,7 @@
       "padLon": -120.611,
       "locationName": "Vandenberg SFB, CA, USA",
       "siteId": "vsfb",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon2520925_image_20221009234147.png"
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20260816171423.jpg"
     },
     {
       "id": "82949491-5117-4e7c-8d48-10304d2868ca",
@@ -258,6 +227,45 @@
       "locationName": "Plesetsk Cosmodrome, Russian Federation",
       "siteId": "plesetsk",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/soyuz_2.1b_image_20230802085331.jpg"
+    },
+    {
+      "id": "935c53f8-218c-425f-9644-6d083e9aa2fc",
+      "name": "Falcon 9 Block 5 | Starlink Group 15-19",
+      "rocket": "Falcon 9 Block 5",
+      "provider": "SpaceX",
+      "mission": "Starlink Group 15-19",
+      "missionDesc": "A batch of 27 satellites for the Starlink mega-constellation - SpaceX's project for space-based Internet communication system.",
+      "orbitAbbrev": "LEO",
+      "orbitName": "Low Earth Orbit",
+      "targetInclination": 53.2,
+      "status": "Go",
+      "statusName": "Go for Launch",
+      "net": "2027-01-02T17:38:00Z",
+      "netPrecision": "MIN",
+      "netPrecisionName": "Minute",
+      "windowStart": "2027-01-02T17:38:00Z",
+      "windowEnd": "2027-01-02T21:38:00Z",
+      "webcastLive": false,
+      "livestreams": [
+        {
+          "url": "https://www.youtube.com/watch?v=MZD8P9Wz-BY",
+          "title": "SpaceX Starlink Group 15-19"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=sS0NXLyR0k4",
+          "title": "GO! - SpaceX - Falcon 9 - Starlink 15-19 - SLC-4E - Vandenberg SFB, CA - Space A"
+        },
+        {
+          "url": "https://x.com/i/broadcasts/2LPlgaVYRjNkQa",
+          "title": "Starlink Mission"
+        }
+      ],
+      "padName": "Space Launch Complex 4E",
+      "padLat": 34.632,
+      "padLon": -120.611,
+      "locationName": "Vandenberg SFB, CA, USA",
+      "siteId": "vsfb",
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon2520925_image_20221009234147.png"
     },
     {
       "id": "56ca6058-7ccc-4ec0-b1b0-fb49f3bfee49",
