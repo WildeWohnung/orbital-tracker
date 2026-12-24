@@ -1,6 +1,42 @@
 {
- "updated": "2026-12-21",
+ "updated": "2026-12-24",
  "previous": [
+  {
+   "name": "Long March 2C | Yaogan 51-01 to 03",
+   "date": "2026-12-24T14:27:00Z",
+   "agency": "China Aerospace Science and Technology Corporation",
+   "status": "Success",
+   "desc": "3 Chinese military “remote sensing” satellite of unknown purposes.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/long_march_2_image_20230803100234.jpeg",
+   "pad": "Xichang Satellite Launch Center, People's Republic of China"
+  },
+  {
+   "name": "Electron | LOX'd & Loaded (LOXSAT 1)",
+   "date": "2026-12-23T05:16:00Z",
+   "agency": "Rocket Lab",
+   "status": "Success",
+   "desc": "LOXSAT 1 is a demonstration satellite of a complete cryogenic oxygen fluid management system in orbit, developed by Eta Space and sponsored by NASA's Tipping Point program. The system will be integrated on a Rocket Lab Photon-LEO satellite bus and collect crit",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg",
+   "pad": "Rocket Lab Launch Complex 1, Mahia Peninsula, New Zealand"
+  },
+  {
+   "name": "Starship | Starlink Group 31-3 (Starship Flight 16)",
+   "date": "2026-12-21T21:13:57Z",
+   "agency": "SpaceX",
+   "status": "Success",
+   "desc": "16th test flight of the two-stage Starship launch vehicle and 5th flight of Starship V3. 3rd Starship flight to deploy Starlink satellites (Starlink Group 31-3) into Low Earth Orbit. Both the booster and the ship are planned to be returned to their launch site",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/starship_42_dur_image_20261118092530.jpeg",
+   "pad": "SpaceX Starbase, TX, USA"
+  },
+  {
+   "name": "Kuaizhou 1A | CentiSpace-1 Group 07-01 & 02",
+   "date": "2026-12-21T18:37:00Z",
+   "agency": "ExPace",
+   "status": "Success",
+   "desc": "2 Chinese commercial small satellites by Beijing-based company Future Navigation for providing GNSS augmentation signals services from LEO. They are part of a planned 160 satellites constellation.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/kuaizhou_1a_lau_image_20251206092920.jpeg",
+   "pad": "Jiuquan Satellite Launch Center, People's Republic of China"
+  },
   {
    "name": "Long March 8A | SatNet LEO Group 32",
    "date": "2026-12-21T00:46:00Z",
@@ -36,102 +72,39 @@
    "desc": "A classified mission for the United States Space Force, with a batch of Starshield satellites for the SDN Backbone program. The Space Data Network Backbone (SDN Backbone) is a proliferated LEO satellite constellation which functions as an integrated communicat",
    "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20260816171423.jpg",
    "pad": "Vandenberg SFB, CA, USA"
-  },
-  {
-   "name": "HASTE | Blizzard",
-   "date": "2026-12-16T20:39:00Z",
-   "agency": "Rocket Lab",
-   "status": "Success",
-   "desc": "Sub-orbital launch under Rocket Lab’s Hypersonic Accelerator Suborbital Test Electron (HASTE) program, details TBD.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg",
-   "pad": "Wallops Flight Facility, Virginia, USA"
-  },
-  {
-   "name": "Kinetica 1 | 2 satellites",
-   "date": "2026-12-16T03:21:00Z",
-   "agency": "CAS Space",
-   "status": "Success",
-   "desc": "2 satellites launched on ride-share to 530 km, 55° LEO: * Taijing-6 SAR Earth observation satellite * China Mobile 03 prototype LEO communications satellite",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/zhongke-1a_image_20220912002218.png",
-   "pad": "Haiyang Oriental Spaceport"
-  },
-  {
-   "name": "Electron | Insight In Shining Armor (BlackSky Gen-3 6)",
-   "date": "2026-12-14T12:34:00Z",
-   "agency": "Rocket Lab",
-   "status": "Success",
-   "desc": "Note: Payload and customer identities were not publicly announced. 6th of the BlackSky Gen-3 high resolution Earth-imaging satellites.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg",
-   "pad": "Rocket Lab Launch Complex 1, Mahia Peninsula, New Zealand"
-  },
-  {
-   "name": "Long March 12 | SatNet LEO Group 31",
-   "date": "2026-12-14T07:25:00Z",
-   "agency": "China Aerospace Science and Technology Corporation",
-   "status": "Success",
-   "desc": "A batch of 9 Low Earth Orbit communication satellites for the Chinese state owned SatNet constellation operated by the China Satellite Network Group. The constellation will eventually consists of 13000 satellites.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/cz-12_on_its_la_image_20241128132937.jpg",
-   "pad": "Wenchang Space Launch Site, People's Republic of China"
   }
  ],
  "upcoming": [
   {
-   "name": "Long March 8A | SatNet LEO Group 32",
-   "date": "2026-12-21T00:46:00Z",
+   "name": "Long March 2C | Yaogan 51-01 to 03",
+   "date": "2026-12-24T14:27:00Z",
    "agency": "China Aerospace Science and Technology Corporation",
    "status": "Success",
-   "desc": "A batch of 9 Low Earth Orbit communication satellites for the Chinese state owned SatNet constellation operated by the China Satellite Network Group. The constellation will eventually consists of 13000 satellites.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/cz-8a_launch_2_image_20251206093107.jpeg",
-   "pad": "Wenchang Space Launch Site, People's Republic of China"
+   "desc": "3 Chinese military “remote sensing” satellite of unknown purposes.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/long_march_2_image_20230803100234.jpeg",
+   "pad": "Xichang Satellite Launch Center, People's Republic of China"
   },
   {
-   "name": "Kuaizhou 11 | Unknown Payload",
-   "date": "2026-12-21T18:35:00Z",
-   "agency": "ExPace",
+   "name": "Long March 4B | Unknown Payload",
+   "date": "2026-12-26T11:40:00Z",
+   "agency": "China Aerospace Science and Technology Corporation",
    "status": "Go",
    "desc": "Details TBD.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/kuaizhou_11_lif_image_20240520155835.jpg",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/long_march_4b_l_image_20251209044050.jpeg",
    "pad": "Jiuquan Satellite Launch Center, People's Republic of China"
   },
   {
-   "name": "Starship | Starlink Group 31-3 (Starship Flight 16)",
-   "date": "2026-12-21T21:10:35Z",
-   "agency": "SpaceX",
-   "status": "Go",
-   "desc": "16th test flight of the two-stage Starship launch vehicle and 5th flight of Starship V3. 3rd Starship flight to deploy Starlink satellites (Starlink Group 31-3) into Low Earth Orbit. Both the booster and the ship are planned to be returned to their launch site",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/starship_42_dur_image_20261118092530.jpeg",
-   "pad": "SpaceX Starbase, TX, USA"
-  },
-  {
-   "name": "Ariane 62 | Metop-SG B1",
-   "date": "2026-12-22T00:36:00Z",
-   "agency": "Arianespace",
-   "status": "Go",
-   "desc": "Second of EUMETSAT's second generation of Metop weather satellites.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/ariane_62_lifto_image_20240711132056.jpeg",
-   "pad": "Guiana Space Centre, French Guiana"
-  },
-  {
-   "name": "Electron | LOX'd & Loaded (LOXSAT 1)",
-   "date": "2026-12-23T01:45:00Z",
+   "name": "Electron | BlackSky Gen-3 7",
+   "date": "2026-12-26T12:45:00Z",
    "agency": "Rocket Lab",
    "status": "Go",
-   "desc": "LOXSAT 1 is a demonstration satellite of a complete cryogenic oxygen fluid management system in orbit, developed by Eta Space and sponsored by NASA's Tipping Point program. The system will be integrated on a Rocket Lab Photon-LEO satellite bus and collect crit",
+   "desc": "Note: Payload and customer identities uncertain and is per launch drop zones locations, TBC. 7th of the BlackSky Gen-3 high resolution Earth-imaging satellites.",
    "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg",
    "pad": "Rocket Lab Launch Complex 1, Mahia Peninsula, New Zealand"
   },
   {
-   "name": "Vega-C | IRIDE 1",
-   "date": "2026-12-23T09:44:25Z",
-   "agency": "Avio S.p.A",
-   "status": "Go",
-   "desc": "First dedicated launch for the European Space Agency's IRIDE Earth observation constellation, with six Nimbus SAR satellites onboard.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/vega-c_image_20220713154437.jpg",
-   "pad": "Guiana Space Centre, French Guiana"
-  },
-  {
    "name": "Falcon 9 Block 5 | Starlink Group 15-21",
-   "date": "2026-12-23T20:02:00Z",
+   "date": "2026-12-26T19:18:00Z",
    "agency": "SpaceX",
    "status": "Go",
    "desc": "A batch of 27 satellites for the Starlink mega-constellation - SpaceX's project for space-based Internet communication system.",
@@ -139,13 +112,40 @@
    "pad": "Vandenberg SFB, CA, USA"
   },
   {
-   "name": "Long March 2C | Unknown Payload",
-   "date": "2026-12-24T14:25:00Z",
-   "agency": "China Aerospace Science and Technology Corporation",
+   "name": "Smart Dragon 3 | Geely Constellation Group 07?",
+   "date": "2026-12-27T00:50:00Z",
+   "agency": "China Rocket Co. Ltd.",
    "status": "Go",
-   "desc": "Details TBD.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/long_march_2_image_20230803100234.jpeg",
-   "pad": "Xichang Satellite Launch Center, People's Republic of China"
+   "desc": "12 LEO communications satellites for Chinese car manufacturer Geely Automotive for testing autonomous driving/inter-vehicle communication services. They also carry payloads for ocean observation.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/smart_dragon_3__image_20240925074606.jpg",
+   "pad": "Haiyang Oriental Spaceport"
+  },
+  {
+   "name": "Falcon 9 Block 5 | USSF-494",
+   "date": "2026-12-28T01:48:00Z",
+   "agency": "SpaceX",
+   "status": "Go",
+   "desc": "A classified mission for the United States Space Force, with a batch of Starshield satellites for the SDN Backbone program. The Space Data Network Backbone (SDN Backbone) is a proliferated LEO satellite constellation which functions as an integrated communicat",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20260816171423.jpg",
+   "pad": "Vandenberg SFB, CA, USA"
+  },
+  {
+   "name": "Vega-C | IRIDE 1",
+   "date": "2026-12-28T09:44:25Z",
+   "agency": "Avio S.p.A",
+   "status": "Go",
+   "desc": "First dedicated launch for the European Space Agency's IRIDE Earth observation constellation, with six Nimbus SAR satellites onboard.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/vega-c_image_20220713154437.jpg",
+   "pad": "Guiana Space Centre, French Guiana"
+  },
+  {
+   "name": "Falcon 9 Block 5 | Starlink Group 15-19",
+   "date": "2026-12-30T18:21:00Z",
+   "agency": "SpaceX",
+   "status": "Go",
+   "desc": "A batch of 27 satellites for the Starlink mega-constellation - SpaceX's project for space-based Internet communication system.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon2520925_image_20221009234147.png",
+   "pad": "Vandenberg SFB, CA, USA"
   }
  ]
 }
