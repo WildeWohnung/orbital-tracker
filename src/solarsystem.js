@@ -90,6 +90,7 @@ let hildas = null;          // Hilda group swarm controller (3:2 resonance trian
 let families = null;        // main-belt family swarm controller (coloured rings)
 let bodyGlobes = null;      // the per-planet surface-globe controller
 let inBodyGlobe = false;    // true while a planet globe is open over the system
+let powerProfile = null;    // active Battery Saver / Normal profile
 let selectedName = null;
 let selectedMoonName = null;
 let selectedProbeName = null;
@@ -1030,6 +1031,16 @@ function releaseAnchor() {
   }
 }
 
+function syncSystemPower(v, earthViewer) {
+  if (!v) return;
+  const saver = Boolean(powerProfile?.disableBlur);
+  v.useBrowserRecommendedResolution = saver ? true : earthViewer.useBrowserRecommendedResolution;
+  if (!powerProfile) return;
+  v.targetFrameRate = powerProfile.targetFrameRate;
+  v.scene.msaaSamples = powerProfile.msaaSamples;
+  v.resolutionScale = powerProfile.resolutionScale;
+}
+
 // Drop from the system view onto a planet's own globe (bodyglobe.js).  The system
 // scene idles underneath and is restored when the globe is exited.
 function enterPlanet(name) {
@@ -1041,7 +1052,7 @@ function enterPlanet(name) {
     inBodyGlobe = false;
     document.body.classList.remove('body-mode');
     if (visible) viewer.useDefaultRenderLoop = true;
-  }, viewer.useBrowserRecommendedResolution);
+  }, viewer.useBrowserRecommendedResolution, powerProfile);
 }
 
 // --------------------------------------------------------------- viewer ----
@@ -1079,7 +1090,8 @@ function createViewer(earthViewer) {
     // shape — and that step, which assumes an Earth-sized world, tore the sky
     // sphere to shards at true scale (30 billion km across).
     scene3DOnly: true,
-    useBrowserRecommendedResolution: earthViewer.useBrowserRecommendedResolution,
+    msaaSamples: powerProfile?.msaaSamples ?? 2,
+    useBrowserRecommendedResolution: powerProfile?.disableBlur ? true : earthViewer.useBrowserRecommendedResolution,
     baseLayerPicker: false, geocoder: false, homeButton: false,
     sceneModePicker: false, navigationHelpButton: false, animation: false,
     timeline: false, fullscreenButton: false, infoBox: false,
@@ -1139,10 +1151,14 @@ function createViewer(earthViewer) {
     updateSpheres();
     updateMoonSpheres();
     maintainAnchor();
-    if (belt) belt.tick(performance.now());
-    if (trojans) trojans.tick(performance.now());
-    if (hildas) hildas.tick(performance.now());
-    if (families) families.tick(performance.now());
+    const beltOpts = powerProfile
+      ? { wallThrottleMs: powerProfile.beltWallThrottleMs, minSimDays: powerProfile.beltMinSimDays }
+      : undefined;
+    const nowMs = performance.now();
+    if (belt) belt.tick(nowMs, false, beltOpts);
+    if (trojans) trojans.tick(nowMs, false, beltOpts);
+    if (hildas) hildas.tick(nowMs, false, beltOpts);
+    if (families) families.tick(nowMs, false, beltOpts);
     Cartesian3.clone(v.camera.directionWC, _dir);
     v.scene.light.direction = _dir;
   });
@@ -1183,7 +1199,7 @@ function show(earthViewer) {
   $('system-toggle').classList.add('active');
   earthViewer.useDefaultRenderLoop = false;
   viewer.useDefaultRenderLoop = true;
-  viewer.useBrowserRecommendedResolution = earthViewer.useBrowserRecommendedResolution;
+  syncSystemPower(viewer, earthViewer);
   viewer.resize();
   writeHash({ system: true });   // a deep-link selection overwrites this in turn
 }
@@ -1301,6 +1317,11 @@ export function initSystemView(earthViewer, moonView, onReturn) {
   // one keypress can't fire four capture-phase handlers at once.
   return {
     show: () => show(earthViewer), hide: ({ recenter = true } = {}) => hide(earthViewer, recenter),
+    applyPowerProfile: (profile) => {
+      powerProfile = profile;
+      syncSystemPower(viewer, earthViewer);
+      bodyGlobes?.applyPowerProfile(profile, viewer ? viewer.useBrowserRecommendedResolution : earthViewer.useBrowserRecommendedResolution);
+    },
     get visible() { return visible; },
     // One level back: leave a body globe → drop a selection → exit to Earth.
     stepBack: () => {

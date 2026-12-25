@@ -33,6 +33,7 @@ export function initLaunches({ viewer, setLegendOpen, holdAutoFollow, camera, op
   function clearCorridor() {
     for (const e of corridorEntities) viewer.entities.remove(e);
     corridorEntities = [];
+    viewer.scene.requestRender();
   }
 
   function clearSelection() {
@@ -92,6 +93,7 @@ export function initLaunches({ viewer, setLegendOpen, holdAutoFollow, camera, op
         scaleByDistance: new NearFarScalar(5e5, 1.0, 1.5e7, 0.0),
       });
     }
+    viewer.scene.requestRender();
   }
 
   function drawCorridor({ lat, lon, azimuthDeg, labelText }) {
@@ -133,6 +135,7 @@ export function initLaunches({ viewer, setLegendOpen, holdAutoFollow, camera, op
         pixelOffset: new Cartesian2(0, -10),
       },
     }));
+    viewer.scene.requestRender();
   }
 
   function renderStreams(launch) {

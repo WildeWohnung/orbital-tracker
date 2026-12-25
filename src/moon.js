@@ -34,14 +34,30 @@ const $ = (id) => document.getElementById(id);
 
 let moonViewer = null;   // created lazily on first open
 let visible = false;
+let currentPowerProfile = null;
+
+function syncViewerPower(v, earthViewer) {
+  if (!v) return;
+  const p = currentPowerProfile;
+  const saver = Boolean(p?.disableBlur);
+  v.useBrowserRecommendedResolution = saver ? true : earthViewer.useBrowserRecommendedResolution;
+  if (!p) return;
+  v.targetFrameRate = p.targetFrameRate;
+  v.scene.msaaSamples = p.msaaSamples;
+  if (v.scene.globe) v.scene.globe.maximumScreenSpaceError = p.maximumScreenSpaceError;
+  v.resolutionScale = p.resolutionScale;
+  v.scene.requestRender();
+}
 
 function createMoonViewer(earthViewer) {
   const v = new Viewer('moonContainer', {
     // A still scene (no rotation, no animated entities), so render only when the
     // camera moves or a tile arrives instead of a continuous 60 fps loop — a real
     // battery/thermal saving on phones.
+    scene3DOnly: true,
     requestRenderMode: true,
-    useBrowserRecommendedResolution: earthViewer.useBrowserRecommendedResolution,
+    msaaSamples: currentPowerProfile?.msaaSamples ?? 2,
+    useBrowserRecommendedResolution: currentPowerProfile?.disableBlur ? true : earthViewer.useBrowserRecommendedResolution,
     // `ellipsoid` is what sets scene.ellipsoid — the surface the camera
     // controller collides and clamps against.  Passing only a Moon `globe`
     // renders a Moon-sized sphere but leaves the controller fenced off at
@@ -97,7 +113,7 @@ function show(earthViewer, beforeShow) {
   // paying for two globes at once.
   earthViewer.useDefaultRenderLoop = false;
   moonViewer.useDefaultRenderLoop = true;
-  moonViewer.useBrowserRecommendedResolution = earthViewer.useBrowserRecommendedResolution;
+  syncViewerPower(moonViewer, earthViewer);
   moonViewer.resize();
   writeHash({ luna: true });
 }
@@ -128,5 +144,14 @@ export function initMoonView(earthViewer, onHide, beforeShow) {
   // Esc is handled by main.js's single dispatcher (see moonView.visible / hide).
 
   // Expose for debugging, mirroring window.__orbital.viewer.
-  return { show: () => show(earthViewer, beforeShow), hide: () => hide(earthViewer, onHide), get visible() { return visible; }, get viewer() { return moonViewer; } };
+  return {
+    show: () => show(earthViewer, beforeShow),
+    hide: () => hide(earthViewer, onHide),
+    applyPowerProfile: (profile) => {
+      currentPowerProfile = profile;
+      syncViewerPower(moonViewer, earthViewer);
+    },
+    get visible() { return visible; },
+    get viewer() { return moonViewer; },
+  };
 }

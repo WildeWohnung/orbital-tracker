@@ -81,11 +81,13 @@ export function initGroundStations({
     if (horizonEntity) {
       viewer.entities.remove(horizonEntity);
       horizonEntity = null;
+      viewer.scene.requestRender();
     }
   }
 
   function hideAllLinks() {
     for (let k = 0; k < linkLines.length; k++) linkLines.get(k).show = false;
+    viewer.scene.requestRender();
   }
 
   function clearSelection() {
@@ -134,6 +136,7 @@ export function initGroundStations({
         scaleByDistance: new NearFarScalar(5e5, 1.0, 1.4e7, 0.0),
       });
     }
+    viewer.scene.requestRender();
   }
 
   function drawHorizonForStation(st) {
@@ -189,6 +192,7 @@ export function initGroundStations({
         line.show = false;
       }
     }
+    viewer.scene.requestRender();
 
     $('gs-live-count').textContent = String(contacts.length);
     const listEl = $('gs-live-list');
@@ -356,6 +360,7 @@ export function initGroundStations({
     drawPins();
     drawHorizonForStation(st);
     renderContacts();
+    viewer.scene.requestRender();
     atmosphere?.renderGnssBudgetInto?.($('gs-gnss-box'), {
       latDeg: st.lat,
       lonDeg: st.lon,

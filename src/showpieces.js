@@ -66,15 +66,19 @@ export function initShowpieces({ viewer, clearSelection, toast, holdAutoFollow, 
   const SHOW_NEAR = new DistanceDisplayCondition(0, 5e8);   // visible only when you're inspecting it
   const turntable = new CallbackProperty((time, result) =>
     Quaternion.fromAxisAngle(Cartesian3.UNIT_Z, (JulianDate.toDate(time).getTime() / 1000 * 0.1) % (2 * Math.PI), result), false);
+  let activeShowpiece = null;
   for (const sp of SHOWPIECES) {
-    sp.entity = viewer.entities.add({
-      position: new CallbackProperty((time, result) => {
+    const position = sp.loc === 'deep'
+      ? new Cartesian3(sp.dir[0] * DEEP_DIST, sp.dir[1] * DEEP_DIST, sp.dir[2] * DEEP_DIST)
+      : new CallbackProperty((time, result) => {
         result = result || new Cartesian3();
-        if (sp.loc === 'deep') return Cartesian3.fromElements(sp.dir[0] * DEEP_DIST, sp.dir[1] * DEEP_DIST, sp.dir[2] * DEEP_DIST, result);
         const s = sunEcefDir(JulianDate.toDate(time));   // L1 sunward, L2 anti-sunward
         const k = (sp.loc === 'L1' ? 1 : -1) * L_DIST;
         return Cartesian3.fromElements(s.x * k, s.y * k, s.z * k, result);
-      }, false),
+      }, false);
+    sp.entity = viewer.entities.add({
+      show: false,
+      position,
       orientation: turntable,                            // slow museum turntable
       // Only render a showpiece when the camera is near it (i.e. while you're
       // inspecting it) so the others — billions of km away in other directions —
@@ -91,11 +95,22 @@ export function initShowpieces({ viewer, clearSelection, toast, holdAutoFollow, 
       },
     });
   }
+  viewer.trackedEntityChanged.addEventListener((e) => {
+    if (activeShowpiece && e !== activeShowpiece.entity) {
+      activeShowpiece.entity.show = false;
+      activeShowpiece = null;
+      viewer.scene.requestRender();
+    }
+  });
   const showpieceById = Object.fromEntries(SHOWPIECES.map((sp) => [sp.id, sp]));
 
   function inspect(id) {
     const sp = Object.hasOwn(showpieceById, id) ? showpieceById[id] : null;   // own-prop only, so #constructor etc. can't reach Object.prototype
     if (!sp) return;
+    if (activeShowpiece && activeShowpiece !== sp) {
+      activeShowpiece.entity.show = false;
+      activeShowpiece = null;
+    }
     clearSelection();
     // Lazy-load the 3D model on first inspect (see the entity-creation note).
     if (!sp.entity.model) {
@@ -103,6 +118,7 @@ export function initShowpieces({ viewer, clearSelection, toast, holdAutoFollow, 
         uri: `${MODELS}${sp.file}.glb`, scale: 1, minimumPixelSize: 64, distanceDisplayCondition: SHOW_NEAR,
       });
     }
+    sp.entity.show = true;
     document.getElementById('infopanel').hidden = true;
     if (camera) {
       camera.followEntity(sp.entity, { isShowpiece: true });
@@ -110,14 +126,21 @@ export function initShowpieces({ viewer, clearSelection, toast, holdAutoFollow, 
       holdAutoFollow(8000);
       viewer.trackedEntity = sp.entity;
     }
+    activeShowpiece = sp;
+    viewer.scene.requestRender();
     writeHash({ show: id });
     toast(`${sp.blurb} Scroll out or press Esc to leave.`, 11000);
   }
 
   function leave() {
     if (!viewer.trackedEntity || !SHOWPIECES.some((sp) => sp.entity === viewer.trackedEntity)) return false;
+    if (activeShowpiece) {
+      activeShowpiece.entity.show = false;
+      activeShowpiece = null;
+    }
     if (camera) camera.flyHome(1.2);
     else viewer.trackedEntity = undefined;
+    viewer.scene.requestRender();
     writeHash(null);
     return true;
   }

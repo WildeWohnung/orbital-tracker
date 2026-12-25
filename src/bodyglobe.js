@@ -83,8 +83,10 @@ function makeViewer(name, useBrowserRecommendedResolution = true) {
   // Passing the ellipsoid to the Viewer (not just its Globe) is what scopes the
   // camera controller to this body — see moon.js for the gory detail.
   const v = new Viewer('bodyContainer', {
+    scene3DOnly: true,
     requestRenderMode: true,   // a still surface globe — render on camera move / tile load only (battery)
-    useBrowserRecommendedResolution,
+    msaaSamples: currentPowerProfile?.msaaSamples ?? 2,
+    useBrowserRecommendedResolution: currentPowerProfile?.disableBlur ? true : useBrowserRecommendedResolution,
     ellipsoid,
     globe: new Globe(ellipsoid),
     mapProjection: new GeographicProjection(ellipsoid),
@@ -138,7 +140,23 @@ function makeViewer(name, useBrowserRecommendedResolution = true) {
   return v;
 }
 
-function show(name, onExit, useBrowserRecommendedResolution = true) {
+function syncBodyPower(v, useBrowserRecommendedResolution) {
+  if (!v) return;
+  const p = currentPowerProfile;
+  const saver = Boolean(p?.disableBlur);
+  v.useBrowserRecommendedResolution = saver ? true : useBrowserRecommendedResolution;
+  if (!p) return;
+  v.targetFrameRate = p.targetFrameRate;
+  v.scene.msaaSamples = p.msaaSamples;
+  if (v.scene.globe) v.scene.globe.maximumScreenSpaceError = p.maximumScreenSpaceError;
+  v.resolutionScale = p.resolutionScale;
+  v.scene.requestRender();
+}
+
+let currentPowerProfile = null;
+
+function show(name, onExit, useBrowserRecommendedResolution = true, powerProfile = null) {
+  if (powerProfile) currentPowerProfile = powerProfile;
   if (viewer && activeName !== name) { viewer.destroy(); viewer = null; }
   if (!viewer) { viewer = makeViewer(name, useBrowserRecommendedResolution); activeName = name; }
   onExitCb = onExit;
@@ -152,7 +170,7 @@ function show(name, onExit, useBrowserRecommendedResolution = true) {
     ? (treks.hires ? `${treks.credit} · ${treks.hires.credit}` : treks.credit)
     : `${name}: ${localCredit(name)}`;
   viewer.useDefaultRenderLoop = true;
-  viewer.useBrowserRecommendedResolution = useBrowserRecommendedResolution;
+  syncBodyPower(viewer, useBrowserRecommendedResolution);
   viewer.resize();
 }
 
@@ -170,5 +188,13 @@ function hide() {
 export function initBodyGlobes() {
   $('body-exit').addEventListener('click', hide);
   // Esc is handled by main.js's dispatcher (via systemView.stepBack → this hide).
-  return { show, hide, get visible() { return visible; } };
+  return {
+    show,
+    hide,
+    applyPowerProfile: (profile, useBrowserRecommendedResolution = true) => {
+      currentPowerProfile = profile;
+      syncBodyPower(viewer, useBrowserRecommendedResolution);
+    },
+    get visible() { return visible; },
+  };
 }

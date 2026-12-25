@@ -2,18 +2,23 @@
 //
 // Protocol:
 //   main → worker  { type: 'init', tles: [{ norad, l1, l2 }] }
-//   main → worker  { type: 'propagate', isoTime: '…', conjKm }
+//   main → worker  { type: 'mask', mask: Uint8Array }
+//   main → worker  { type: 'propagate', isoTime: '…', conjKm, fullCatalog, gen }
 //   worker → main  { type: 'ready', count, bad }            after init
-//   worker → main  { type: 'positions', isoTime, buf, pairs }
+//   worker → main  { type: 'positions', isoTime, buf, pairs, gen }
 //                   buf layout: [x, y, z, x, y, z, …] in meters, Earth-fixed
 //                   (ECF) frame, NaN triple for objects that failed to propagate.
 //                   pairs (when conjKm > 0): [[i, j, meters], …] sorted by
 //                   distance, capped — every pair of objects currently within
 //                   conjKm of each other.
+//                   Or sparse: { type: 'positions', isoTime, sparse: true,
+//                   indices: Uint32Array, coords: Float64Array, pairs: null, gen }
 
 import * as satellite from 'satellite.js';
 
 let satrecs = [];
+let mask = null;
+let hasFullInit = false;
 
 const MAX_PAIRS = 100;
 
@@ -72,6 +77,8 @@ self.onmessage = (e) => {
 
   if (msg.type === 'init') {
     satrecs = [];
+    mask = null;
+    hasFullInit = false;
     let bad = 0;
     for (const t of msg.tles) {
       const rec = satellite.twoline2satrec(t.l1, t.l2);
@@ -82,29 +89,65 @@ self.onmessage = (e) => {
     return;
   }
 
+  if (msg.type === 'mask') {
+    mask = msg.mask instanceof Uint8Array ? msg.mask : null;
+    return;
+  }
+
   if (msg.type === 'propagate') {
     const date = new Date(msg.isoTime);
     const gmst = satellite.gstime(date);
     const n = satrecs.length;
-    const buf = new Float64Array(n * 3);
+    const runFull = !hasFullInit || Boolean(msg.fullCatalog) || !mask || mask.length !== n;
 
+    if (runFull) {
+      const buf = new Float64Array(n * 3);
+
+      for (let i = 0; i < n; i++) {
+        const pv = satellite.propagate(satrecs[i], date);
+        const p = pv?.position;
+        if (!p || Number.isNaN(p.x)) {
+          buf[i * 3] = NaN; buf[i * 3 + 1] = NaN; buf[i * 3 + 2] = NaN;
+          continue;
+        }
+        const ecf = satellite.eciToEcf(p, gmst);
+        buf[i * 3] = ecf.x * 1000;       // km → m
+        buf[i * 3 + 1] = ecf.y * 1000;
+        buf[i * 3 + 2] = ecf.z * 1000;
+      }
+
+      hasFullInit = true;
+      const pairs = msg.conjKm > 0 ? findConjunctions(buf, msg.conjKm * 1000) : null;
+      // Echo the catalog generation so the main thread can drop a positions
+      // message computed before a hot-swap (its pair indices point at the old
+      // catalog).
+      self.postMessage({ type: 'positions', isoTime: msg.isoTime, buf, pairs, gen: msg.gen }, [buf.buffer]);
+      return;
+    }
+
+    let activeCount = 0;
+    for (let i = 0; i < n; i++) if (mask[i] === 1) activeCount++;
+    const indices = new Uint32Array(activeCount);
+    const coords = new Float64Array(activeCount * 3);
+    let k = 0;
     for (let i = 0; i < n; i++) {
+      if (mask[i] !== 1) continue;
+      indices[k] = i;
       const pv = satellite.propagate(satrecs[i], date);
       const p = pv?.position;
       if (!p || Number.isNaN(p.x)) {
-        buf[i * 3] = NaN; buf[i * 3 + 1] = NaN; buf[i * 3 + 2] = NaN;
-        continue;
+        coords[k * 3] = NaN; coords[k * 3 + 1] = NaN; coords[k * 3 + 2] = NaN;
+      } else {
+        const ecf = satellite.eciToEcf(p, gmst);
+        coords[k * 3] = ecf.x * 1000;       // km → m
+        coords[k * 3 + 1] = ecf.y * 1000;
+        coords[k * 3 + 2] = ecf.z * 1000;
       }
-      const ecf = satellite.eciToEcf(p, gmst);
-      buf[i * 3] = ecf.x * 1000;       // km → m
-      buf[i * 3 + 1] = ecf.y * 1000;
-      buf[i * 3 + 2] = ecf.z * 1000;
+      k++;
     }
-
-    const pairs = msg.conjKm > 0 ? findConjunctions(buf, msg.conjKm * 1000) : null;
-    // Echo the catalog generation so the main thread can drop a positions
-    // message computed before a hot-swap (its pair indices point at the old
-    // catalog).
-    self.postMessage({ type: 'positions', isoTime: msg.isoTime, buf, pairs, gen: msg.gen }, [buf.buffer]);
+    self.postMessage(
+      { type: 'positions', isoTime: msg.isoTime, sparse: true, indices, coords, pairs: null, gen: msg.gen },
+      [indices.buffer, coords.buffer],
+    );
   }
 };

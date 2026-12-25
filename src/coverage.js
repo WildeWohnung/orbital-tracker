@@ -43,8 +43,28 @@ export function initCoverage({ viewer, getCatalog, getLastBuf, isEarthActive, ge
   let layer = null;        // current ImageryLayer
   let swapping = false;    // guard against overlapping async layer swaps
   let refreshPending = false;
+  let refreshMs = REFRESH_MS;
+  let timerId = null;
   let lastCatalog = null, lastGroupId = '';
   let members = [];
+
+  function stopTimer() {
+    if (timerId !== null) {
+      clearInterval(timerId);
+      timerId = null;
+    }
+  }
+
+  function startTimer() {
+    stopTimer();
+    if (enabled) timerId = setInterval(refresh, refreshMs);
+  }
+
+  function setRefreshMs(ms) {
+    if (!Number.isFinite(ms) || ms <= 0) return;
+    refreshMs = ms;
+    if (enabled) startTimer();
+  }
 
   // Indices of the focused group's satellites (no focus → Starlink).
   function indices() {
@@ -146,7 +166,7 @@ export function initCoverage({ viewer, getCatalog, getLastBuf, isEarthActive, ge
   }
 
   function dropLayer() {
-    if (layer) { viewer.imageryLayers.remove(layer, true); layer = null; }
+    if (layer) { viewer.imageryLayers.remove(layer, true); layer = null; viewer.scene.requestRender(); }
   }
 
   async function refresh() {
@@ -171,6 +191,7 @@ export function initCoverage({ viewer, getCatalog, getLastBuf, isEarthActive, ge
       next.alpha = 0.85;                                    // per-pixel alpha does most of the work
       dropLayer();                                          // swap after the new one exists (no flicker)
       layer = next;
+      viewer.scene.requestRender();
     } catch { /* a failed frame just leaves the previous one up */ } finally {
       swapping = false;
       if (refreshPending && enabled) {
@@ -183,12 +204,18 @@ export function initCoverage({ viewer, getCatalog, getLastBuf, isEarthActive, ge
   function setEnabled(on) {
     enabled = on;
     $('cov-scale').hidden = !on;
-    if (on) refresh();
-    else { refreshPending = false; dropLayer(); $('cov-count').textContent = '—'; }
+    if (on) {
+      startTimer();
+      refresh();
+    } else {
+      stopTimer();
+      refreshPending = false;
+      dropLayer();
+      $('cov-count').textContent = '—';
+    }
   }
 
   $('toggle-coverage').addEventListener('change', (e) => setEnabled(e.target.checked));
-  setInterval(refresh, REFRESH_MS);
 
-  return { get enabled() { return enabled; }, refresh };
+  return { get enabled() { return enabled; }, refresh, setRefreshMs };
 }

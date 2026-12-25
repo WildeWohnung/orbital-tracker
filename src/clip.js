@@ -35,7 +35,7 @@ export const clipMode = clipSeconds > 0;
 // launch timeline itself — see yearAt in scrubber.js.
 export { yearAt };
 
-export function initClip({ viewer, isReady, dataAgeDays }) {
+export function initClip({ viewer, isReady, dataAgeDays, onStateChange }) {
   if (!clipMode) return;
   const $ = (id) => document.getElementById(id);
   document.body.classList.add('clip-mode');
@@ -112,6 +112,8 @@ export function initClip({ viewer, isReady, dataAgeDays }) {
     if (state === 'done') { shownYear = null; setYear(1957); }
     $('clip-hint').hidden = true;
     state = 'playing'; t0 = performance.now(); lastFrame = t0;
+    onStateChange?.(state);
+    viewer.scene.requestRender();
   }
 
   viewer.scene.preRender.addEventListener(() => {
@@ -121,7 +123,12 @@ export function initClip({ viewer, isReady, dataAgeDays }) {
     viewer.camera.rotate(Cartesian3.UNIT_Z, -SPIN_RAD_PER_S * dt);   // the globe turns eastward under the camera
     const p = (now - t0 - HOLD_MS) / (clipSeconds * 1000);
     setYear(Math.floor(yearAt(p, endYear)));
-    if (p >= 1) state = 'done';               // hold the final frame; the globe stops with it
+    if (p >= 1) {
+      state = 'done';               // hold the final frame; the globe stops with it
+      onStateChange?.(state);
+    } else {
+      viewer.scene.requestRender();
+    }
   });
 
   const ready = setInterval(() => { if (isReady()) { clearInterval(ready); arm(); } }, 250);

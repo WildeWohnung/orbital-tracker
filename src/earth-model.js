@@ -104,6 +104,7 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
   let imageryActive = false;
   let topBordersLayer = null;
   let topBordersToken = 0;
+  let batterySaver = false;
   const topBordersListeners = new Set();
 
   viewer.imageryLayers.layerAdded.addEventListener((layer) => {
@@ -126,15 +127,20 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
 
   function syncHiDpiRatio() {
     if (!hiDpiRatioEl) return;
+    if (batterySaver) {
+      hiDpiRatioEl.textContent = '0.85× eco';
+      return;
+    }
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1;
     hiDpiRatioEl.textContent = formatPixelRatio(effectivePixelRatio(prefs.nativeResolution, dpr));
   }
 
   function applyViewerResolution() {
-    const useBrowserRec = useBrowserRecommendedResolutionFor(prefs.nativeResolution);
+    const useBrowserRec = batterySaver ? true : useBrowserRecommendedResolutionFor(prefs.nativeResolution);
     if (viewer.useBrowserRecommendedResolution !== useBrowserRec) {
       viewer.useBrowserRecommendedResolution = useBrowserRec;
       viewer.resize();
+      viewer.scene.requestRender();
     }
   }
 
@@ -164,13 +170,17 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
       gaiaStarsToggle.disabled = !prefs.gaiaSky;
     }
     if (gaiaStarsRow) gaiaStarsRow.classList.toggle('disabled', !prefs.gaiaSky);
-    if (hiDpiToggle) hiDpiToggle.checked = Boolean(prefs.nativeResolution);
+    if (hiDpiToggle) {
+      hiDpiToggle.checked = Boolean(prefs.nativeResolution);
+      hiDpiToggle.disabled = batterySaver;
+    }
     syncHiDpiRatio();
   }
 
   function applySceneAppearance(model) {
     viewer.scene.globe.baseColor = Color.fromCssColorString(model.baseColor);
     viewer.scene.globe.enableLighting = effectiveLighting(model, prefs);
+    viewer.scene.requestRender();
   }
 
   function syncBaseOverlayVisibility() {
@@ -198,6 +208,7 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     viewer.imageryLayers.add(nextOv, baseIdx >= 0 ? baseIdx + 1 : 0);
     overlayLayer = nextOv;
     syncBaseOverlayVisibility();
+    viewer.scene.requestRender();
   }
 
   function removeTopBordersLayer() {
@@ -232,6 +243,7 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     viewer.imageryLayers.raiseToTop(nextTop);
     topBordersLayer = nextTop;
     syncBaseOverlayVisibility();
+    viewer.scene.requestRender();
   }
 
   async function setModel(id) {
@@ -262,6 +274,7 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     baseLayer = nextBase;
 
     await mountOverlay(model, ++overlaySwitchToken);
+    viewer.scene.requestRender();
   }
 
   async function setOverlay(on) {
@@ -273,6 +286,7 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
 
     const token = ++overlaySwitchToken;
     await mountOverlay(model, token);
+    viewer.scene.requestRender();
   }
 
   function setLighting(on) {
@@ -282,6 +296,7 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     saveEarthPrefs(prefs);
     syncUi();
     viewer.scene.globe.enableLighting = Boolean(on);
+    viewer.scene.requestRender();
   }
 
   async function setBordersAboveImagery(on) {
@@ -291,6 +306,7 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     for (const fn of topBordersListeners) fn(prefs.bordersAboveImagery);
     track('use/earth-borders-above-imagery');
     await syncTopBorders();
+    viewer.scene.requestRender();
   }
 
   async function setImageryActive(active) {
@@ -319,7 +335,15 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     saveEarthPrefs(prefs);
     applyViewerResolution();
     syncUi();
+    viewer.scene.requestRender();
     track('use/earth-native-resolution');
+  }
+
+  function setBatterySaver(on) {
+    batterySaver = Boolean(on);
+    applyViewerResolution();
+    syncUi();
+    viewer.scene.requestRender();
   }
 
   function onBordersAboveImageryChange(fn) {
@@ -379,6 +403,7 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs }) {
     setGaiaSky,
     setGaiaStars,
     setNativeResolution,
+    setBatterySaver,
     setImageryActive,
     onBordersAboveImageryChange,
     getState: () => ({

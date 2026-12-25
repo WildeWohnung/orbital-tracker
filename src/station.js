@@ -64,7 +64,7 @@ export function initStation({
   function drawStation() {
     stationPoints.removeAll();
     stationLabels.removeAll();
-    if (!station) return;
+    if (!station) { viewer.scene.requestRender(); return; }
     const pos = Cartesian3.fromDegrees(station.lon, station.lat, 0);
     stationPoints.add({
       position: pos, pixelSize: 11, color: Color.fromCssColorString('#5BE0C8'),
@@ -74,6 +74,7 @@ export function initStation({
       position: pos, text: '⌖ station', font: '12px ui-monospace, monospace',
       fillColor: Color.fromCssColorString('#9FF3E4'), pixelOffset: new Cartesian2(0, -16),
     });
+    viewer.scene.requestRender();
   }
 
   // ---- overhead sky chart ----

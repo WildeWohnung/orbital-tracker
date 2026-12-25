@@ -409,6 +409,7 @@ export function initAtmosphere({
       const col = fieldLinesCol.get(i).material?.uniforms?.color;
       if (col) fieldLinesCol.get(i).material.uniforms.color = col.withAlpha(fieldAlpha);
     }
+    viewer.scene.requestRender();
   }
 
   function renderSummaryStrip(entry) {
@@ -561,6 +562,7 @@ export function initAtmosphere({
       syncEoDateRow(null);
       layerStatus.heatmap = null;
       renderActiveLayerMeta();
+      viewer.scene.requestRender();
       return;
     }
 
@@ -598,6 +600,7 @@ export function initAtmosphere({
         text: `NASA GIBS · ${selectedDate} (${tag})`,
       };
       renderActiveLayerMeta();
+      viewer.scene.requestRender();
       return;
     }
 
@@ -616,6 +619,7 @@ export function initAtmosphere({
         text: `WMM2025 (2025–2030) · ${formatCaptureTime(date, { dateOnly: true })} UTC`,
       };
       renderActiveLayerMeta();
+      viewer.scene.requestRender();
       return;
     }
 
@@ -646,6 +650,7 @@ export function initAtmosphere({
       text: detail,
     };
     renderActiveLayerMeta();
+    viewer.scene.requestRender();
   }
 
   async function applyAurora(on) {
@@ -659,6 +664,7 @@ export function initAtmosphere({
     if (!state.aurora) {
       layerStatus.aurora = null;
       renderActiveLayerMeta();
+      viewer.scene.requestRender();
       return;
     }
 
@@ -687,6 +693,7 @@ export function initAtmosphere({
       text: `${src}${obsStamp ? ` · ${obsStamp}` : ''}${obsAge ? ` (${obsAge})` : ''}${fcstTime ? ` · fcst ${fcstTime}` : ''}`,
     };
     renderActiveLayerMeta();
+    viewer.scene.requestRender();
   }
 
   function applyFieldLines(on) {
@@ -699,6 +706,7 @@ export function initAtmosphere({
       ? { label: '3D Field Lines', text: `WMM2025 (2025–2030) · ${formatCaptureTime(date, { dateOnly: true })} UTC` }
       : null;
     renderActiveLayerMeta();
+    viewer.scene.requestRender();
   }
 
   async function refreshSummary() {

@@ -15,6 +15,7 @@ import { Color } from 'cesium';
 import { SatSwarm } from './swarm.js';
 import { scenePosition } from './scale.js';
 import { centuriesSinceJ2000, AU_METERS } from './ephemeris.js';
+import { shouldRecomputeKeplerBelt } from './power-mode.js';
 
 const BASE = import.meta.env.BASE_URL;
 const DEG = Math.PI / 180;
@@ -81,10 +82,11 @@ function createKeplerSwarm(viewer, earthClock, { elements, epoch, color, colorAt
   const buf = new Float64Array(ast.n * 3);
   const scratch = { x: 0, y: 0, z: 0 };
   let lastWall = -1;
+  let lastSimDays = null;
 
-  function recompute() {
-    const jd = J2000_JD + centuriesSinceJ2000(earthClock.currentTime) * 36525;
-    const tDays = jd - ast.epochJD;
+  const currentSimDays = () => J2000_JD + centuriesSinceJ2000(earthClock.currentTime) * 36525 - ast.epochJD;
+
+  function recompute(tDays = currentSimDays()) {
     const { a, e, M0, nDay, c } = ast;
     for (let k = 0; k < ast.n; k++) {
       const ek = e[k];
@@ -103,17 +105,33 @@ function createKeplerSwarm(viewer, earthClock, { elements, epoch, color, colorAt
     swarm.updatePositions(buf);
   }
 
-  recompute();
+  lastSimDays = currentSimDays();
+  recompute(lastSimDays);
   return {
     get count() { return ast.n; },
     set show(v) { swarm.show = v; },
-    // Throttled to ~8 Hz of wall time — the swarm drifts slowly even under heavy
-    // time-warp at this zoom, and tens of thousands of Kepler solves a frame is
-    // wasteful.  Hidden (the family toggle) skips the solve + GPU upload entirely;
-    // the first tick after re-showing re-places immediately (lastWall is stale).
-    tick(nowMs, force) {
+    // Throttled by both wall time and simulated days elapsed — at 1× real time
+    // asteroids move imperceptibly, so skipping solves saves main-thread CPU.
+    // Hidden (the family toggle) skips the solve + GPU upload entirely; the
+    // first tick after re-showing re-places immediately if enough time passed.
+    tick(nowMs, force, opts = {}) {
       if (!swarm.show) return;
-      if (force || lastWall < 0 || nowMs - lastWall > 120) { lastWall = nowMs; recompute(); }
+      const simDays = currentSimDays();
+      const should = shouldRecomputeKeplerBelt({
+        force,
+        lastWallMs: lastWall,
+        nowMs,
+        lastSimDays,
+        simDays,
+        wallThrottleMs: opts.wallThrottleMs ?? 120,
+        minSimDays: opts.minSimDays ?? 0.05,
+      });
+      if (should) {
+        lastWall = nowMs;
+        lastSimDays = simDays;
+        recompute(simDays);
+        viewer.scene.requestRender();
+      }
     },
     destroy() { viewer.scene.primitives.remove(swarm); },
   };

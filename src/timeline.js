@@ -19,7 +19,7 @@ import { CATEGORIES } from './catalog-parse.js';
 
 const zeroCounts = () => Object.fromEntries(CATEGORIES.map((c) => [c, 0]));
 
-export function initTimeline({ getCatalog, getSwarm, catVisible, catOf, passesGroup = () => true, passesType = () => true, onToggle }) {
+export function initTimeline({ getCatalog, getSwarm, catVisible, catOf, passesGroup = () => true, passesType = () => true, onToggle, onVisibilityChange }) {
   const $ = (id) => document.getElementById(id);
 
   let timelineYear = null;                       // null = timeline off (show all)
@@ -30,12 +30,17 @@ export function initTimeline({ getCatalog, getSwarm, catVisible, catOf, passesGr
     const swarm = getSwarm();
     if (!swarm) return;
     const catalog = getCatalog();
+    const mask = swarm.visibilityMask;
+    let revealed = false;
     for (let i = 0; i < catalog.length; i++) {
       const s = catalog[i];
       const byYear = timelineYear === null
         || (s.launchYear ?? 9999) <= timelineYear;
-      swarm.setVisible(i, catVisible[catOf(s)] && byYear && passesGroup(s) && passesType(s));
+      const next = catVisible[catOf(s)] && byYear && passesGroup(s) && passesType(s);
+      if (next && mask && !mask[i]) revealed = true;
+      swarm.setVisible(i, next);
     }
+    onVisibilityChange?.(revealed);
   }
 
   // Milestones flashed as the play-head crosses their year.

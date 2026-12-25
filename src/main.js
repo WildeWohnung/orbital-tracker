@@ -40,6 +40,13 @@ import { initImagery } from './imagery.js';
 import { initMapScale } from './map-scale.js';
 import { createInitialEarthLayer, initEarthModel } from './earth-model.js';
 import { useBrowserRecommendedResolutionFor } from './earth-model-config.js';
+import {
+  POWER_STORAGE_KEY,
+  parseBatterySaverPref,
+  getPowerProfile,
+  shouldEarthRenderContinuously,
+  shouldPropagateFullCatalog,
+} from './power-mode.js';
 import { initAtmosphere } from './atmosphere.js';
 import { esc } from './esc.js';
 import { initAnalytics, track, trackedEvents } from './analytics.js';
@@ -54,11 +61,20 @@ initRecovery();    // count failures; recover from a lost graphics context (reco
 // ---------------------------------------------------------------- scene ----
 
 const initialEarth = createInitialEarthLayer();
+let batterySaver = (() => {
+  try { return parseBatterySaverPref(localStorage.getItem(POWER_STORAGE_KEY)); }
+  catch { return false; }
+})();
+const initialPowerProfile = getPowerProfile(batterySaver);
 
 const viewer = new Viewer('cesiumContainer', {
   baseLayer: initialEarth.baseLayer,
   terrainProvider: new EllipsoidTerrainProvider(),
-  useBrowserRecommendedResolution: useBrowserRecommendedResolutionFor(initialEarth.prefs.nativeResolution),
+  scene3DOnly: true,
+  requestRenderMode: true,
+  maximumRenderTimeChange: Infinity,
+  msaaSamples: initialPowerProfile.msaaSamples,
+  useBrowserRecommendedResolution: batterySaver ? true : useBrowserRecommendedResolutionFor(initialEarth.prefs.nativeResolution),
   baseLayerPicker: false, geocoder: false, homeButton: false,
   sceneModePicker: false, navigationHelpButton: false, animation: false,
   timeline: false, fullscreenButton: false, infoBox: false,
@@ -153,7 +169,42 @@ let lastTickMs = 0;
 // dropped instead of mis-indexing conjunctions, TCA keys, or pass lists.
 let catalogGen = 0;
 let posTicks = 0;   // debug: count of applied full-catalog updates (idle-pause verification)
+let clipPlaying = false;
+let lastReadoutTickMs = 0;
+let propagateTimer = null;
+let clockUiTimer = null;
+let lastClockText = '';
 const initMsg = () => ({ type: 'init', tles: catalog.map(({ norad, l1, l2 }) => ({ norad, l1, l2 })) });
+
+function sendVisibilityMask() {
+  if (!swarm?.visibilityMask || !catalog.length) return;
+  const copy = new Uint8Array(swarm.visibilityMask);
+  worker.post({ type: 'mask', mask: copy }, [copy.buffer]);
+}
+
+function updateSelectedReadoutFromCurrent(date = JulianDate.toDate(viewer.clock.currentTime)) {
+  if (!selected) return;
+  const pv = satellite.propagate(selected.satrec, date);
+  if (!pv?.position) return;
+  const gmst = satellite.gstime(date);
+  const ecf = satellite.eciToEcf(pv.position, gmst);
+  const pos = new Cartesian3(ecf.x * 1000, ecf.y * 1000, ecf.z * 1000);
+  selected.highlight.position = pos;
+
+  const camDist = Cartesian3.distance(viewer.camera.positionWC, pos);
+  if (autoFollowDisabled && camDist > MODEL_SWAP_M) autoFollowDisabled = false;
+  if (!following && !autoFollowDisabled && !cam.isAutoFollowHeld()
+      && camDist < MODEL_SWAP_M * 0.85) {
+    engageFollow({ preserveView: true, smooth: false });
+  }
+
+  const geo = satellite.eciToGeodetic(pv.position, gmst);
+  $('info-alt').textContent = `${(geo.height).toFixed(0)} km`;
+  const v = pv.velocity;
+  $('info-speed').textContent = `${Math.hypot(v.x, v.y, v.z).toFixed(2)} km/s`;
+  atmosphere.updateSelectedSatReadout(catalog[selected.index], geo, date);
+}
+
 // A crashed worker must never deadlock the tracker, and a dead one must not
 // stay dead (every dot would freeze at its last position): the guard replaces
 // it and we hand the new one the catalog again.  If it keeps dying, stop and
@@ -166,7 +217,12 @@ const worker = guardWorker({
     track('error/worker-propagator');
     status('position engine hiccuped — restarting…');
   },
-  onRestart: () => { if (catalog.length) worker.post(initMsg()); },
+  onRestart: () => {
+    if (catalog.length) {
+      worker.post(initMsg());
+      sendVisibilityMask();
+    }
+  },
   onGiveUp: () => {
     track('error/worker-gave-up');
     status('position engine stopped');
@@ -181,13 +237,32 @@ const worker = guardWorker({
     if (msg.type === 'positions') {
       workerBusy = false; busyMs = 0;
       if (msg.gen !== catalogGen) return;   // computed against a now-replaced catalog — drop it
-      lastBuf = msg.buf;
-      posTicks++;                           // debug: applied full-catalog updates (idle-pause check)
-      swarm?.updatePositions(msg.buf);
-      conj.render(msg.pairs ?? []);
+      if (msg.sparse) {
+        if (lastBuf && msg.indices && msg.coords) {
+          for (let k = 0; k < msg.indices.length; k++) {
+            const idx = msg.indices[k];
+            const b = idx * 3;
+            if (b + 2 < lastBuf.length) {
+              lastBuf[b] = msg.coords[k * 3];
+              lastBuf[b + 1] = msg.coords[k * 3 + 1];
+              lastBuf[b + 2] = msg.coords[k * 3 + 2];
+            }
+          }
+        }
+        swarm?.updateSparsePositions(msg.indices, msg.coords);
+      } else {
+        lastBuf = msg.buf;
+        swarm?.updatePositions(msg.buf);
+      }
+      posTicks++;                           // debug: applied catalog updates (idle-pause check)
+      if (!msg.sparse) conj.render(msg.pairs ?? []);
       groundStation.renderSky();
       gsNetwork.onPositionsTick();
       atmosphere.onPositionsTick();
+      if (selected && viewer.scene.requestRenderMode) {
+        updateSelectedReadoutFromCurrent();
+      }
+      viewer.scene.requestRender();
     }
   },
 });
@@ -197,9 +272,7 @@ const worker = guardWorker({
 const STALL_MS = 30_000;
 const STALL_STEP_CAP_MS = 2000;   // most one tick may add — see the watchdog below
 
-// Ask the worker for a full-catalog update ~every 600 ms of wall time,
-// evaluated at the simulation clock's current moment.
-setInterval(() => {
+function requestPropagateTick() {
   if (catalog.length === 0) return;
   const tickMs = performance.now();
   const sinceLast = tickMs - lastTickMs; lastTickMs = tickMs;
@@ -214,20 +287,32 @@ setInterval(() => {
   // Don't propagate the whole catalog when the Earth view isn't on screen — a
   // System / Moon view is up (its own render loop drives the shared clock), or
   // the tab is backgrounded.  The swarm, conjunctions and sky chart are all
-  // hidden then; propagation resumes on the next tick (≤ 600 ms) once Earth is
-  // showing again.  This is the big idle-battery / thermal saver.
+  // hidden then; propagation resumes on the next tick once Earth is showing again.
   if (document.hidden) return;
   const mode = document.body.classList;
   if (mode.contains('system-mode') || mode.contains('moon-mode')) return;
+  const fullCatalog = shouldPropagateFullCatalog({
+    conjunctionsOn: $('toggle-conj').checked,
+    coverageOn: coverage.enabled,
+    groundStationSelected: Boolean(gsNetwork.selected),
+    skyChartVisible: $('toggle-station').checked && !$('sky-now').hidden,
+  });
   workerBusy = worker.post({   // false while the worker is being restarted — try again next tick
     type: 'propagate',
     isoTime: JulianDate.toIso8601(viewer.clock.currentTime),
     conjKm: $('toggle-conj').checked ? Number($('conj-range').value) : 0,
+    fullCatalog,
     gen: catalogGen,
   });
   busyMs = 0;
   updateDriftBadge();
-}, 600);
+}
+
+function restartPropagateTimer(ms) {
+  if (propagateTimer !== null) clearInterval(propagateTimer);
+  propagateTimer = setInterval(requestPropagateTick, ms);
+}
+restartPropagateTimer(initialPowerProfile.propagateMs);
 
 // SGP4 accuracy decays as the propagation time moves away from the element
 // epoch (~km/day for LEO).  Warn once the sim clock — under time-warp, or just a
@@ -303,6 +388,8 @@ function applyCatalog(list) {
   timeline.refreshCounts();
 
   worker.post(initMsg());   // if the worker is mid-restart, its onRestart sends this instead
+  sendVisibilityMask();
+  viewer.scene.requestRender();
 
   // A hot-swap renumbers every index, so any pass results point at the wrong
   // satellites now — drop them and re-scan if the station feature is live.
@@ -616,6 +703,7 @@ function selectByIndex(index) {
     setDetailCollapsed($('infopanel'), drawerMq.matches);
     writeHash({ sat: sat.norad });
   }
+  syncEarthRenderMode();
 }
 
 function setDetailCollapsed(panel, collapsed) {
@@ -636,6 +724,7 @@ function syncFollowUiOff() {
   document.body.classList.remove('following');
   $('info-track').classList.remove('active');
   $('info-track').textContent = 'Follow this satellite';
+  syncEarthRenderMode();
 }
 
 function clearSelection({ restoreEarthView = false } = {}) {
@@ -664,6 +753,7 @@ function clearSelection({ restoreEarthView = false } = {}) {
   // Earth still clears the hash as it should).
   const m = document.body.classList;
   if (!m.contains('system-mode') && !m.contains('moon-mode')) writeHash(null);
+  syncEarthRenderMode();
 }
 
 // Closed-ellipse orbit track: sample one full period in ECI, then project to the
@@ -695,8 +785,23 @@ function renderOrbitTrack(date = JulianDate.toDate(viewer.clock.currentTime)) {
   if (!selected?.trackEci) return;
   const gmst = satellite.gstime(date);
   const cg = Math.cos(gmst), sg = Math.sin(gmst);
-  selected.trackPositions = selected.trackEci.map((p) =>   // ECI → ECF (rotate by −gmst about Z), km → m
-    new Cartesian3((p.x * cg + p.y * sg) * 1000, (-p.x * sg + p.y * cg) * 1000, p.z * 1000));
+  const eci = selected.trackEci;
+  let positions = selected.trackPositions;
+  if (!positions || positions.length !== eci.length) {
+    positions = eci.map((p) =>
+      new Cartesian3((p.x * cg + p.y * sg) * 1000, (-p.x * sg + p.y * cg) * 1000, p.z * 1000));
+    selected.trackPositions = positions;
+  } else {
+    for (let k = 0; k < eci.length; k++) {
+      const p = eci[k];
+      Cartesian3.fromElements(
+        (p.x * cg + p.y * sg) * 1000,
+        (-p.x * sg + p.y * cg) * 1000,
+        p.z * 1000,
+        positions[k],
+      );
+    }
+  }
   if (!selected.trackEntity) {
     selected.trackEntity = viewer.entities.add({
       polyline: {
@@ -707,6 +812,7 @@ function renderOrbitTrack(date = JulianDate.toDate(viewer.clock.currentTime)) {
     });
   }
   selected.trackGmst = gmst;
+  viewer.scene.requestRender();
 }
 
 viewer.scene.preRender.addEventListener(() => {
@@ -729,31 +835,12 @@ viewer.clock.onTick.addEventListener((clock) => {
   // The System view hand-ticks this same clock while Earth's loop idles; the
   // Earth selection is invisible then, so don't burn a per-frame propagation on it.
   if (document.hidden || document.body.classList.contains('system-mode') || document.body.classList.contains('moon-mode')) return;
-  const date = JulianDate.toDate(clock.currentTime);
-  const pv = satellite.propagate(selected.satrec, date);
-  if (!pv?.position) return;
-  const gmst = satellite.gstime(date);
-  const ecf = satellite.eciToEcf(pv.position, gmst);
-  const pos = new Cartesian3(ecf.x * 1000, ecf.y * 1000, ecf.z * 1000);
-  selected.highlight.position = pos;
-
-  // Inside model range a free camera loses a 7.6 km/s satellite in seconds —
-  // lock on automatically so zooming in "just works".  Release is manual
-  // (Stop following / Esc / deselect).  A manual stop disables auto-follow so
-  // it doesn't immediately re-lock; it re-arms once you pull back out of model
-  // range, so a later zoom-in locks on again.
-  const camDist = Cartesian3.distance(viewer.camera.positionWC, pos);
-  if (autoFollowDisabled && camDist > MODEL_SWAP_M) autoFollowDisabled = false;
-  if (!following && !autoFollowDisabled && !cam.isAutoFollowHeld()
-      && camDist < MODEL_SWAP_M * 0.85) {
-    engageFollow({ preserveView: true, smooth: false });
+  if (batterySaver && !following && !viewer.trackedEntity && !payload.isFovVisible()) {
+    const nowMs = performance.now();
+    if (nowMs - lastReadoutTickMs < 1000) return;
+    lastReadoutTickMs = nowMs;
   }
-
-  const geo = satellite.eciToGeodetic(pv.position, gmst);
-  $('info-alt').textContent = `${(geo.height).toFixed(0)} km`;
-  const v = pv.velocity;
-  $('info-speed').textContent = `${Math.hypot(v.x, v.y, v.z).toFixed(2)} km/s`;
-  atmosphere.updateSelectedSatReadout(catalog[selected.index], geo, date);
+  updateSelectedReadoutFromCurrent(JulianDate.toDate(clock.currentTime));
 });
 
 // ---------------------------------------------------------------- picking ----
@@ -895,6 +982,7 @@ function engageFollow({ preserveView = false, smooth = true } = {}) {
     preserveView,
     smooth,
   });
+  syncEarthRenderMode();
 }
 
 function releaseFollow({ levelHorizon = true } = {}) {
@@ -1274,6 +1362,11 @@ const timeline = initTimeline({
     if (on && !location.hash) writeHash({ timeline: true });
     else if (!on && location.hash === '#timeline') writeHash(null);
   },
+  onVisibilityChange: (revealed) => {
+    sendVisibilityMask();
+    viewer.scene.requestRender();
+    if (revealed && !workerBusy) requestPropagateTick();
+  },
 });
 // "Watch 1957 → today": the #timeline link and the first-visit card.  It needs
 // the catalog, so on a slow cold load it says so once and starts when it lands.
@@ -1305,6 +1398,17 @@ $('toggle-orbit').addEventListener('change', () => {
     selected.trackEntity = null;
   }
   if (selected && $('toggle-orbit').checked) drawOrbitTrack(selected.satrec);
+  viewer.scene.requestRender();
+});
+
+$('toggle-conj')?.addEventListener('change', (e) => {
+  if (e.target.checked && !workerBusy) requestPropagateTick();
+});
+$('toggle-station')?.addEventListener('change', (e) => {
+  if (e.target.checked && !workerBusy) requestPropagateTick();
+});
+$('toggle-coverage')?.addEventListener('change', (e) => {
+  if (e.target.checked && !workerBusy) requestPropagateTick();
 });
 
 // Optional time controls bar (#timebar) — remembered across visits.
@@ -1396,7 +1500,10 @@ document.querySelectorAll('.detail-collapse').forEach((btn) => {
   });
 });
 
-const payload = initPayload({ viewer });
+const payload = initPayload({
+  viewer,
+  onFovChange: () => syncEarthRenderMode(),
+});
 
 const imagery = initImagery({
   viewer,
@@ -1466,7 +1573,7 @@ const tour = initTour({
   focusGroup: (id) => { if (groups.activeId() !== id) groups.setActive(id); },
   setCoverage: (on) => { const c = $('toggle-coverage'); if (c.checked !== on) c.click(); },
   flyHome: () => cam.flyHome(1.5),
-  setDotScale: (k) => { dotScale = k; if (swarm) swarm.scale = k; },
+  setDotScale: (k) => { dotScale = k; if (swarm) swarm.scale = k; viewer.scene.requestRender(); },
   flyOut: (km) => cam.flyOut(km, 1.5),
   // a famous geostationary bird if one is up today (GOES weather), else any GEO payload
   findGeo: () => (catalog.find((s) => s.name.startsWith('GOES') && s.regime === 'GEO')
@@ -1581,12 +1688,74 @@ $('time-now').addEventListener('click', () => {
 
 // The year is in a span of its own so the smallest phones can leave it out (style.css, under 360 px):
 // the whole bar doesn't fit across them.
-setInterval(() => {
+function updateClockUi() {
+  if (document.hidden) return;
   const t = JulianDate.toDate(viewer.clock.currentTime).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+  if (t === lastClockText) return;
+  lastClockText = t;
   const cut = t.indexOf('-', 1) + 1;
   $('time-year').textContent = t.slice(0, cut);
   $('time-rest').textContent = t.slice(cut);
-}, 250);
+}
+function restartClockTimer(ms) {
+  if (clockUiTimer !== null) clearInterval(clockUiTimer);
+  clockUiTimer = setInterval(updateClockUi, ms);
+}
+updateClockUi();
+restartClockTimer(initialPowerProfile.clockUiMs);
+
+function syncEarthRenderMode() {
+  const continuous = shouldEarthRenderContinuously({
+    batterySaver,
+    selected: Boolean(selected),
+    following,
+    trackingEntity: Boolean(viewer.trackedEntity),
+    clipPlaying,
+    payloadFov: payload.isFovVisible(),
+  });
+  viewer.scene.requestRenderMode = !continuous;
+  viewer.scene.maximumRenderTimeChange = Infinity;
+  viewer.scene.requestRender();
+}
+viewer.trackedEntityChanged.addEventListener(() => syncEarthRenderMode());
+
+function applyPowerMode(on, { persist = true } = {}) {
+  batterySaver = Boolean(on);
+  const profile = getPowerProfile(batterySaver);
+  if (persist && !clipMode) {
+    try { localStorage.setItem(POWER_STORAGE_KEY, batterySaver ? '1' : '0'); } catch { /* storage blocked */ }
+  }
+  document.body.classList.toggle('battery-saver', batterySaver);
+  const cb = $('toggle-battery-saver');
+  if (cb) cb.checked = batterySaver;
+  const badge = $('battery-saver-badge');
+  if (badge) {
+    badge.textContent = batterySaver ? 'On' : 'Off';
+    badge.classList.toggle('on', batterySaver);
+  }
+  viewer.targetFrameRate = profile.targetFrameRate;
+  viewer.scene.msaaSamples = profile.msaaSamples;
+  viewer.scene.globe.maximumScreenSpaceError = profile.maximumScreenSpaceError;
+  viewer.resolutionScale = profile.resolutionScale;
+  if (viewer.scene.skyAtmosphere) viewer.scene.skyAtmosphere.show = !profile.disableAtmosphere;
+  viewer.scene.globe.showGroundAtmosphere = !profile.disableAtmosphere;
+  viewer.scene.fog.enabled = !profile.disableAtmosphere;
+
+  earthModel.setBatterySaver(batterySaver);
+  moonView.applyPowerProfile(profile);
+  systemView.applyPowerProfile(profile);
+  coverage.setRefreshMs(profile.coverageMs);
+  restartPropagateTimer(profile.propagateMs);
+  restartClockTimer(profile.clockUiMs);
+  syncEarthRenderMode();
+  viewer.scene.requestRender();
+}
+
+$('toggle-battery-saver')?.addEventListener('change', (e) => {
+  applyPowerMode(e.target.checked);
+  track('use/battery-saver');
+});
+applyPowerMode(batterySaver, { persist: false });
 
 // The sim clock only advances when something ticks it, and Cesium's tick runs
 // inside a view's render loop.  The system view hand-ticks per frame, but the
@@ -1747,6 +1916,10 @@ const clip = initClip({
   // be days old, and the clip would label and warn about the wrong data.
   isReady: () => catalog.length > 500 && !!lastBuf && feedSettled,
   dataAgeDays: () => (catalogEpochMs == null ? 0 : (Date.now() - catalogEpochMs) / 86_400_000),
+  onStateChange: (state) => {
+    clipPlaying = state === 'playing';
+    syncEarthRenderMode();
+  },
 });
 
 // ----------------------------------------------------------------- debug ----
@@ -1787,4 +1960,9 @@ window.__orbital = {
   missions,                                                 // debug: the missions chapter
   catalogBrowser,                                           // debug: the catalog browser
   coverage,                                                 // debug: Starlink coverage overlay
+  powerMode: {
+    get enabled() { return batterySaver; },
+    setEnabled: (on) => applyPowerMode(Boolean(on)),
+    get profile() { return getPowerProfile(batterySaver); },
+  },
 };

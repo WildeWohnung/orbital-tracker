@@ -23,6 +23,12 @@ export function initMapScale({ viewer }) {
   let lastLabel = '';
   let lastWidth = -1;
   let lastHidden = true;
+  let lastCamX = NaN;
+  let lastCamY = NaN;
+  let lastCamZ = NaN;
+  let lastDirX = NaN;
+  let lastDirY = NaN;
+  let lastDirZ = NaN;
 
   const ptLeft = new Cartesian2();
   const ptRight = new Cartesian2();
@@ -78,7 +84,23 @@ export function initMapScale({ viewer }) {
 
     const now = performance.now();
     if (!force && now - lastUpdateMs < THROTTLE_MS) return;
+
+    const pos = viewer.camera.positionWC;
+    const dir = viewer.camera.directionWC;
+    if (
+      !force
+      && Math.abs(pos.x - lastCamX) < 1e-6
+      && Math.abs(pos.y - lastCamY) < 1e-6
+      && Math.abs(pos.z - lastCamZ) < 1e-6
+      && Math.abs(dir.x - lastDirX) < 1e-6
+      && Math.abs(dir.y - lastDirY) < 1e-6
+      && Math.abs(dir.z - lastDirZ) < 1e-6
+    ) {
+      return;
+    }
     lastUpdateMs = now;
+    lastCamX = pos.x; lastCamY = pos.y; lastCamZ = pos.z;
+    lastDirX = dir.x; lastDirY = dir.y; lastDirZ = dir.z;
 
     const mpp = sampleMetersPerPixel();
     const nice = mpp ? pickNiceScale(mpp, { unit }) : null;

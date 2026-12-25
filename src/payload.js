@@ -18,7 +18,7 @@ import {
 
 const CONE_FACETS = 12;
 
-export function initPayload({ viewer }) {
+export function initPayload({ viewer, onFovChange }) {
   const $ = (id) => document.getElementById(id);
 
   // Pooled 3D sensor rays + swath border lines
@@ -88,9 +88,11 @@ export function initPayload({ viewer }) {
     lastSwathMs = null;
     lastRenderSimMs = null;
     lastFovBuildWallMs = 0;
+    viewer.scene.requestRender();
   }
 
   function clear() {
+    const wasVisible = fovVisible;
     fovVisible = false;
     customFovEnabled = false;
     activeSat = null;
@@ -98,6 +100,7 @@ export function initPayload({ viewer }) {
     activeRecord = null;
     selectedInstIdx = 0;
     hideVisuals();
+    if (wasVisible) onFovChange?.(false);
     const box = $('info-payload');
     if (box) { box.hidden = true; box.innerHTML = ''; }
   }
@@ -477,6 +480,8 @@ export function initPayload({ viewer }) {
         lastSwathMs = null;
         if (fovVisible) render3DAt(JulianDate.toDate(viewer.clock.currentTime), { force: true });
         else hideVisuals();
+        onFovChange?.(fovVisible);
+        viewer.scene.requestRender();
         renderPanel();
       });
       box.appendChild(btn);
@@ -496,6 +501,8 @@ export function initPayload({ viewer }) {
         lastSwathMs = null;
         if (fovVisible) render3DAt(JulianDate.toDate(viewer.clock.currentTime), { force: true });
         else hideVisuals();
+        onFovChange?.(fovVisible);
+        viewer.scene.requestRender();
         renderPanel();
       });
       box.appendChild(simBtn);
@@ -555,5 +562,6 @@ export function initPayload({ viewer }) {
     onTick: () => {},
     get activeRecord() { return activeRecord; },
     get fovVisible() { return fovVisible; },
+    isFovVisible: () => fovVisible,
   };
 }

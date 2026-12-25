@@ -638,6 +638,51 @@ body.system-mode #explore-menu, body.moon-mode #explore-menu { display: none; }
 }
 #help-toggle:hover { border-color: #FFB454; color: #E8EFF8; }
 
+.legend-power {
+  margin-top: 2px; padding: 6px 0 4px;
+  border-top: 1px solid #1A2434;
+  border-bottom: 1px solid #1A2434;
+}
+.legend-power .legend-row { padding: 2px 0; }
+#battery-saver-badge.on { color: #41E1CD; font-weight: 600; }
+
+/* Battery Saver: remove compositor backdrop blurs over the WebGL canvas. */
+body.battery-saver #catalog,
+body.battery-saver #explore-dropdown,
+body.battery-saver #system-panel,
+body.battery-saver #moon-panel,
+body.battery-saver #probe-panel,
+body.battery-saver #welcome,
+body.battery-saver #guide,
+body.battery-saver #missions,
+body.battery-saver #legend,
+body.battery-saver #tl-hud,
+body.battery-saver .detail-panel,
+body.battery-saver #imagery-hud,
+body.battery-saver #imagery-modal,
+body.battery-saver #timebar {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+body.battery-saver #explore-dropdown,
+body.battery-saver #system-panel,
+body.battery-saver #moon-panel,
+body.battery-saver #probe-panel,
+body.battery-saver #legend,
+body.battery-saver #tl-hud,
+body.battery-saver .detail-panel,
+body.battery-saver #imagery-hud,
+body.battery-saver #timebar {
+  background: rgba(11, 16, 24, 0.96);
+}
+body.battery-saver #catalog,
+body.battery-saver #welcome,
+body.battery-saver #guide,
+body.battery-saver #missions,
+body.battery-saver #imagery-modal {
+  background: rgba(2, 4, 10, 0.92);
+}
+
 /* First-run welcome / how-to (also re-openable from the ? button) */
 #welcome {
   position: fixed; inset: 0; z-index: 50; display: flex;

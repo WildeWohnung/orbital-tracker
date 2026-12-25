@@ -162,6 +162,7 @@ export function initConjunctions({
         conjMarkers.get(k * 2 + 1).show = false;
       }
     }
+    viewer.scene.requestRender();
 
     const listEl = $('conj-list');
     $('conj-count').textContent = $('toggle-conj').checked ? String(n) : '—';
@@ -298,7 +299,10 @@ export function initConjunctions({
   $('toggle-conj').addEventListener('change', () => {
     $('conj-range').disabled = !$('toggle-conj').checked;
     $('conj-note').hidden = !$('toggle-conj').checked;   // public elements are not collision-warning grade — say so where the list is
-    if (!$('toggle-conj').checked) render([]);
+    if (!$('toggle-conj').checked) {
+      render([]);
+      viewer.scene.requestRender();
+    }
     // turning it on: the next worker tick (≤ 600 ms) delivers pairs
   });
   $('info-screen').addEventListener('click', () => {
@@ -307,7 +311,7 @@ export function initConjunctions({
   });
 
   // Drop cached forecasts/pending when the catalog is hot-swapped (indices moved).
-  function onCatalogSwap() { tcaCache.clear(); tcaPending.clear(); }
+  function onCatalogSwap() { tcaCache.clear(); tcaPending.clear(); viewer.scene.requestRender(); }
   // An in-place element refresh keeps indices valid, but a running screen was
   // computed on the old elements — reset it (its progress would otherwise stick
   // at "Screening… NN%" forever, since onCatalogSwap only clears the TCA cache).

@@ -132,6 +132,36 @@ export class SatSwarm {
     this._posDirty = true;
   }
 
+  /** Read-only reference to the per-object visibility flags (0/1). */
+  get visibilityMask() {
+    return this._visible;
+  }
+
+  /** New ECF positions for a subset of catalog indices (Uint32Array + Float64Array). */
+  updateSparsePositions(indices, coords) {
+    const m = Math.min(indices.length, coords.length / 3 | 0);
+    if (m === 0) return;
+    for (let j = 0; j < m; j++) {
+      const i = indices[j];
+      if (i >= this._count) continue;
+      const x = coords[j * 3];
+      if (Number.isNaN(x)) {
+        if (this._alive[i]) { this._alive[i] = 0; this._refreshAlpha(i); }
+        continue;
+      }
+      if (!this._alive[i]) { this._alive[i] = 1; this._refreshAlpha(i); }
+      for (let k = 0; k < 3; k++) {
+        const v = coords[j * 3 + k];
+        const high = v >= 0
+          ? Math.floor(v / 65536) * 65536
+          : -(Math.floor(-v / 65536) * 65536);
+        this._high[i * 3 + k] = high;
+        this._low[i * 3 + k] = v - high;
+      }
+    }
+    this._posDirty = true;
+  }
+
   setVisible(i, visible) {
     this._visible[i] = visible ? 1 : 0;
     this._refreshAlpha(i);
