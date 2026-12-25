@@ -84,6 +84,10 @@ watchViewer(viewer, 'earth');
 
 viewer.scene.moon = new Moon();
 viewer.scene.globe.enableLighting = true;
+// Close-range horizon fog triggers a Cesium 1.147 terminator artifact over sunlit polar
+// snow/ocean under dynamic atmosphere lighting; skyAtmosphere, showGroundAtmosphere,
+// and day/night shading remain enabled.
+viewer.scene.fog.enabled = false;
 viewer.clock.shouldAnimate = true;
 viewer.clock.multiplier = 1;
 const cam = initCameraController({
@@ -1739,7 +1743,7 @@ function applyPowerMode(on, { persist = true } = {}) {
   viewer.resolutionScale = profile.resolutionScale;
   if (viewer.scene.skyAtmosphere) viewer.scene.skyAtmosphere.show = !profile.disableAtmosphere;
   viewer.scene.globe.showGroundAtmosphere = !profile.disableAtmosphere;
-  viewer.scene.fog.enabled = !profile.disableAtmosphere;
+  viewer.scene.fog.enabled = false;
 
   earthModel.setBatterySaver(batterySaver);
   moonView.applyPowerProfile(profile);
