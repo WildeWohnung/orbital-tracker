@@ -638,12 +638,6 @@ body.system-mode #explore-menu, body.moon-mode #explore-menu { display: none; }
 }
 #help-toggle:hover { border-color: #FFB454; color: #E8EFF8; }
 
-.legend-power {
-  margin-top: 2px; padding: 6px 0 4px;
-  border-top: 1px solid #1A2434;
-  border-bottom: 1px solid #1A2434;
-}
-.legend-power .legend-row { padding: 2px 0; }
 #battery-saver-badge.on { color: #41E1CD; font-weight: 600; }
 
 /* Battery Saver: remove compositor backdrop blurs over the WebGL canvas. */

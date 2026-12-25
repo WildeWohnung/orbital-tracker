@@ -410,6 +410,7 @@
         </div>
         <div class="legend-divider"></div>
         <label class="legend-row" title="Render at your display's native pixel density (HiDPI) instead of CSS pixels for sharper satellite dots and orbit tracks; uses more GPU"><input type="checkbox" id="toggle-earth-hidpi" />Native resolution (HiDPI)<span class="count" id="earth-hidpi-ratio">1×</span></label>
+        <label class="legend-row" title="Cap at 30 fps, disable MSAA &amp; blur, coarser globe tiles, and slower satellite updates to save CPU and battery"><input type="checkbox" id="toggle-battery-saver" />Battery saver <span class="count" id="battery-saver-badge">Off</span></label>
       </div>
     </details>
 
@@ -499,10 +500,6 @@
         </details>
       </div>
     </details>
-
-    <div class="legend-power">
-      <label class="legend-row" title="Cap at 30 fps, disable MSAA &amp; blur, coarser globe tiles, and slower satellite updates to save CPU and battery"><input type="checkbox" id="toggle-battery-saver" /><span>🔋 Battery saver</span><span class="count" id="battery-saver-badge">Off</span></label>
-    </div>
 
     <div class="legend-foot" id="status" role="status">loading catalog…</div>
     <!-- Where the data comes from — on screen, not only at the foot of the guide. -->
