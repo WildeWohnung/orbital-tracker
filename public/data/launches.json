@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-25T18:49:49.725Z",
+  "updatedAt": "2026-12-26T06:11:37.798Z",
   "launches": [
     {
       "id": "517a5db1-26e7-499c-9b1b-67a81d88e7bd",
@@ -40,9 +40,9 @@
       "targetInclination": 53.2,
       "status": "Go",
       "statusName": "Go for Launch",
-      "net": "2026-12-26T19:18:00Z",
-      "netPrecision": "MIN",
-      "netPrecisionName": "Minute",
+      "net": "2026-12-26T20:00:00Z",
+      "netPrecision": "SEC",
+      "netPrecisionName": "Second",
       "windowStart": "2026-12-26T19:18:00Z",
       "windowEnd": "2026-12-26T23:18:00Z",
       "webcastLive": false,
