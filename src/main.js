@@ -1094,7 +1094,7 @@ allSatsBox?.addEventListener('change', () => {
 syncAllCatsCheckbox();
 
 // Control panel (#legend): collapsible on desktop via ☰ or ◂, slide-in drawer on phones.
-const drawerMq = window.matchMedia('(max-width: 760px)');
+const drawerMq = window.matchMedia('(max-width: 760px), (max-height: 500px) and (pointer: coarse)');
 const LEGEND_COLLAPSE_KEY = 'orbital.legendCollapsed';
 let desktopCollapsed = false;
 try { desktopCollapsed = localStorage.getItem(LEGEND_COLLAPSE_KEY) === '1'; } catch { /* ignore */ }

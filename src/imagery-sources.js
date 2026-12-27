@@ -1172,6 +1172,37 @@ export function unionBboxes(items) {
 }
 
 /**
+ * Choose the best default scene index for the sidebar gallery:
+ * - Honors `focusSceneId` when present in `scenes`.
+ * - Otherwise prefers non-sliver scenes (`noDataPct == null || noDataPct < 50`)
+ *   and picks the lowest `cloudCover` among them (or the first non-sliver scene).
+ * - Falls back to lowest `cloudCover` across all scenes only if all are slivers.
+ */
+export function pickDefaultSceneIndex(scenes, focusSceneId = '') {
+  if (!Array.isArray(scenes) || !scenes.length) return 0;
+  if (focusSceneId) {
+    const focusedIdx = scenes.findIndex((sc) => sc?.id === focusSceneId);
+    if (focusedIdx >= 0) return focusedIdx;
+  }
+  const fullIndices = [];
+  for (let i = 0; i < scenes.length; i++) {
+    const nd = scenes[i]?.noDataPct;
+    if (nd == null || !Number.isFinite(nd) || nd < 50) fullIndices.push(i);
+  }
+  const pool = fullIndices.length ? fullIndices : scenes.map((_, i) => i);
+  let bestIdx = pool[0];
+  let bestCloud = Infinity;
+  for (const idx of pool) {
+    const cc = scenes[idx]?.cloudCover;
+    if (cc != null && Number.isFinite(cc) && cc < bestCloud) {
+      bestCloud = cc;
+      bestIdx = idx;
+    }
+  }
+  return bestIdx;
+}
+
+/**
  * Filter normalized scenes to keep all granules belonging to the latest contiguous pass burst
  * (within `windowMs` of the newest item's timestamp).
  */

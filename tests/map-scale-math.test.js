@@ -62,6 +62,11 @@ describe('bboxDimensionsKm', () => {
     expect(bboxDimensionsKm([10, 0, 11, 1])).toEqual({ widthKm: 111, heightKm: 111 });
     // At 60°N, longitude width halves (~cos 60° = 0.5)
     expect(bboxDimensionsKm([10, 59.5, 11, 60.5])).toEqual({ widthKm: 56, heightKm: 111 });
+    // Unwrapped antimeridian Sentinel-3 bbox reports true swath width (~1,060 km), not 10,379 km
+    const s3 = bboxDimensionsKm([-199.78, -80.22, -162.87, -69.76]);
+    expect(s3?.heightKm).toBe(1164);
+    expect(s3?.widthKm).toBeGreaterThan(950);
+    expect(s3?.widthKm).toBeLessThan(1200);
   });
 
   it('returns null for invalid bboxes', () => {

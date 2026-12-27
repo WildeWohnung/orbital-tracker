@@ -68,6 +68,7 @@ import {
   evalCoonsPatch,
   unionBboxes,
   filterLatestBurst,
+  pickDefaultSceneIndex,
   stacEndpointFor,
   stacGetSearchUrl,
   normalizeStacItem,
@@ -878,7 +879,7 @@ export function initImagery({
     const camLatDeg = carto ? Math.abs(CesiumMath.toDegrees(carto.latitude)) : (ov.centerLat ?? 0);
     const switchAltM = computeHiResSwitchAltM(ov.minZoom, camLatDeg, {
       sse: viewer.scene.globe.maximumScreenSpaceError || 2,
-      screenHeightPx: viewer.scene.canvas?.clientHeight || 900,
+      screenHeightPx: viewer.scene.drawingBufferHeight || viewer.scene.canvas?.clientHeight || 900,
       fovyRad: viewer.camera.frustum?.fovy || Math.PI / 3,
     });
     if (!ov.overviewHidden && ov.hiResLoaded && camAlt < switchAltM && viewer.scene.globe.tilesLoaded) {
@@ -1532,6 +1533,7 @@ export function initImagery({
     let sublabel = spec.cadence;
     let footprintEntities = [];
     let overviewPromise = null;
+    let extraOverviewPromises = [];
     let mosaicBbox = null;
     let flyTarget = null;
     let hiResBlocked = false;
@@ -1885,15 +1887,18 @@ export function initImagery({
           sublabel = `${scenes.length} tiles · 10 m/px · ${formatCaptureTime(latestDt)} · CDSE`;
           indexingSublabel = sublabel.replace(/· CDSE$/, '· quicklook (CDSE indexing)');
         } else {
-          overviewPromise = Promise.all(
-            usableClusters.map((c) => buildSwathOverviewProviders(
-              c.scenes,
-              c.bbox,
-              new Credit(spec.attribution),
-              bust,
-              () => myToken !== overlayToken,
-            ).catch(() => [])),
-          ).then((lists) => lists.flat().filter(Boolean));
+          const otherClusters = usableClusters.filter((c) => c !== targetCluster);
+          const buildCluster = (c) => buildSwathOverviewProviders(
+            c.scenes,
+            c.bbox,
+            new Credit(spec.attribution),
+            bust,
+            () => myToken !== overlayToken,
+          ).catch(() => []);
+          const targetOverviewPromise = buildCluster(targetCluster);
+          const otherOverviewPromises = otherClusters.map((c) => buildCluster(c));
+          overviewPromise = Promise.all([targetOverviewPromise, ...otherOverviewPromises])
+            .then((lists) => lists.flat().filter(Boolean));
 
           let searchId = null;
           if (scenes.some((s) => s.tileUrl)) {
@@ -1914,9 +1919,16 @@ export function initImagery({
             const mosaicRes = resolveResolutionLabel(spec, { scene: scenes[0] }) || spec.resolution || '10 m/px';
             sublabel = `${scenes.length} tiles · ${mosaicRes} · ${formatCaptureTime(latestDt)}`;
           } else {
-            const builtOverview = await overviewPromise;
-            overviewPromise = null;
+            let builtOverview = await targetOverviewPromise;
+            let pendingOthers = otherOverviewPromises;
             if (myToken !== overlayToken) return;
+            if (!builtOverview.length && otherOverviewPromises.length) {
+              const allRest = (await Promise.all(otherOverviewPromises)).flat().filter(Boolean);
+              if (myToken !== overlayToken) return;
+              builtOverview = allRest;
+              pendingOthers = [];
+            }
+            overviewPromise = null;
             if (!builtOverview.length) {
               removeFootprintEntities(footprintEntities);
               finalizeClearedOverlay();
@@ -1925,6 +1937,9 @@ export function initImagery({
             }
             provider = builtOverview[0];
             extraProviders = builtOverview.slice(1);
+            if (pendingOthers.length) {
+              extraOverviewPromises = pendingOthers;
+            }
             hiResBlocked = true;
             label = spec.label;
             const ovRes = resolveResolutionLabel(spec, { scene: scenes[0], hiResBlocked: true });
@@ -2255,6 +2270,22 @@ export function initImagery({
       if (activeSpec) {
         const needsFullRender = spec.kind === 'stac' && hiResBlocked;
         if (needsFullRender || !syncPanelOverlayButtons()) renderPanel();
+      }
+
+      if (extraOverviewPromises.length) {
+        for (const op of extraOverviewPromises) {
+          op.then((more) => {
+            if (myToken !== overlayToken || !activeOverlay || activeOverlay.layer !== nextLayer || !more?.length) {
+              return;
+            }
+            for (const mp of more) {
+              const ml = viewer.imageryLayers.addImageryProvider(mp);
+              ml.alpha = overlayOpacity;
+              activeOverlay.extraLayers.push(ml);
+            }
+            viewer.scene.requestRender();
+          }).catch(() => {});
+        }
       }
 
       if (overviewPromise) {
@@ -2662,7 +2693,7 @@ export function initImagery({
 
     if (activeSpec.kind === 'stac' && modalContext.scene) {
       const s = modalContext.scene;
-      const dims = bboxDimensionsKm(s.bbox);
+      const dims = bboxDimensionsKm(s.unwrappedBbox || s.bbox);
       const previewNatW = $('imagery-preview-img')?.naturalWidth || 0;
       const modalRes = resolveResolutionLabel(activeSpec, {
         scene: s,
@@ -2954,7 +2985,7 @@ export function initImagery({
         const age = formatRelativeAge(scene.datetime);
         if (age) pill.textContent = age;
 
-        const dims = bboxDimensionsKm(scene.bbox);
+        const dims = bboxDimensionsKm(scene.unwrappedBbox || scene.bbox);
         const dimStr = dims ? ` · ~${dims.widthKm} × ${dims.heightKm} km` : '';
         const isSceneHiResBlocked = activeOverlay?.spec.id === spec.id && !!activeOverlay?.hiResBlocked;
         const meta = document.createElement('div');
@@ -3329,23 +3360,10 @@ export function initImagery({
       if (myToken !== panelToken) return;
       panelState.loading = false;
       panelState.scenes = items;
-      let bestIdx = 0;
       const focusedId = activeOverlay?.mosaicAll && activeOverlay.spec.id === activeSpec.id
         ? activeOverlay.focusSceneId
         : '';
-      const focusedIdx = focusedId ? items.findIndex((sc) => sc.id === focusedId) : -1;
-      if (focusedIdx >= 0) {
-        bestIdx = focusedIdx;
-      } else {
-        let bestCloud = Infinity;
-        items.forEach((sc, idx) => {
-          if (sc.cloudCover != null && sc.cloudCover < bestCloud) {
-            bestCloud = sc.cloudCover;
-            bestIdx = idx;
-          }
-        });
-      }
-      panelState.selectedSceneIdx = bestIdx;
+      panelState.selectedSceneIdx = pickDefaultSceneIndex(items, focusedId);
       renderPanel();
       if (activeSpec.supportsMosaic && items.length > 1 && items[0]?.datetime && items[0]?.tileUrl && items[0]?.providerKey !== 'cdse-s2') {
         registerMpcMosaic(activeSpec, items, force).catch(() => {});
@@ -3478,7 +3496,7 @@ export function initImagery({
         btn.addEventListener('click', () => {
           selectByIndex?.(idx);
           flyToSat?.(idx);
-          if (window.matchMedia?.('(max-width: 760px)').matches) {
+          if (window.matchMedia?.('(max-width: 760px), (max-height: 500px) and (pointer: coarse)').matches) {
             setLegendOpen?.(false);
           }
         });

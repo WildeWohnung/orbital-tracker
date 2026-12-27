@@ -56,6 +56,7 @@ import {
   realEarthPreviewUrl,
   unionBboxes,
   filterLatestBurst,
+  pickDefaultSceneIndex,
   stacGetSearchUrl,
   normalizeStacItem,
 } from '../src/imagery-sources.js';
@@ -586,6 +587,27 @@ describe('unionBboxes and filterLatestBurst', () => {
     ];
     expect(filterLatestBurst(items, 10 * 60_000).map((x) => x.id)).toEqual(['g1', 'g2', 'g3']);
     expect(filterLatestBurst([])).toEqual([]);
+  });
+
+  it('picks the clearest non-sliver scene as default hero and respects focusSceneId', () => {
+    const scenes = [
+      { id: 'sliver-clear', noDataPct: 92, cloudCover: 0 },
+      { id: 'full-cloudy', noDataPct: 5, cloudCover: 40 },
+      { id: 'full-clear', noDataPct: 10, cloudCover: 8 },
+      { id: 'edge-clear', noDataPct: 55, cloudCover: 1 },
+    ];
+    expect(pickDefaultSceneIndex(scenes)).toBe(2);
+    expect(pickDefaultSceneIndex(scenes, 'full-cloudy')).toBe(1);
+    expect(pickDefaultSceneIndex(scenes, 'missing')).toBe(2);
+    expect(pickDefaultSceneIndex([
+      { id: 's1', noDataPct: 80, cloudCover: 20 },
+      { id: 's2', noDataPct: 70, cloudCover: 5 },
+    ])).toBe(1);
+    expect(pickDefaultSceneIndex([
+      { id: 'no-cloud-1', noDataPct: 0, cloudCover: null },
+      { id: 'no-cloud-2', noDataPct: 10, cloudCover: null },
+    ])).toBe(0);
+    expect(pickDefaultSceneIndex([])).toBe(0);
   });
 });
 

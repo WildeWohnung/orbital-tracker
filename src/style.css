@@ -775,10 +775,12 @@ body.battery-saver #imagery-modal {
 .brand-mark {
   font-family: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, monospace;
   font-weight: 700; letter-spacing: 0.35em; font-size: 15px; color: #E8EFF8;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92), 0 0 10px rgba(0, 0, 0, 0.72);
 }
 .brand-sub {
   font-family: ui-monospace, monospace; font-size: 11px;
   letter-spacing: 0.18em; text-transform: uppercase; color: #8595A8;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92), 0 0 10px rgba(0, 0, 0, 0.72);
 }
 
 .topbar-right { position: relative; }
@@ -1701,7 +1703,7 @@ body.body-mode #map-scale, body.clip-mode #map-scale { display: none; }
   * { transition: none !important; animation: none !important; }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
   /* comfortable touch targets for the tappable rows (44px guideline) */
   .conj-row { min-height: 44px; display: flex; flex-direction: column; justify-content: center; }
   .result-row { min-height: 44px; display: flex; flex-direction: column; justify-content: center; }
@@ -1940,6 +1942,9 @@ body.clip-mode #tl-era { top: auto; bottom: 7vh; left: auto; right: 4vw; text-al
   #legend, #system-panel, #moon-panel, #probe-panel, #system-legend {
     max-height: calc(100dvh - 76px); overflow-y: auto;
   }
+}
+@media (max-height: 500px) and (pointer: coarse) {
+  #imagery-hud { padding: 4px 10px; gap: 4px 8px; }
 }
 
 /* ---------- recovery card (recover.js) ----------
