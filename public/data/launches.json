@@ -1,33 +1,7 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-26T22:01:40.294Z",
+  "updatedAt": "2026-12-27T05:58:52.070Z",
   "launches": [
-    {
-      "id": "82949491-5117-4e7c-8d48-10304d2868ca",
-      "name": "Soyuz 2.1b/Fregat | Kosmos 2626? (EKS 7/Tundra 7)",
-      "rocket": "Soyuz 2.1b Fregat",
-      "provider": "Russian Space Forces",
-      "mission": "Kosmos 2626? (EKS 7/Tundra 7)",
-      "missionDesc": "Note: Payload identity and launch time are tentative, based on actual orbit parameters. Kosmos designation uncertain. The Tundra or EKS (meaning Unified Space System) series of satellites is the next generation of Russian early warning satellites.",
-      "orbitAbbrev": "Elliptical",
-      "orbitName": "Elliptical Orbit",
-      "targetInclination": 64.4,
-      "status": "Success",
-      "statusName": "Launch Successful",
-      "net": "2026-12-26T03:30:00Z",
-      "netPrecision": "MIN",
-      "netPrecisionName": "Minute",
-      "windowStart": "2026-12-25T21:00:00Z",
-      "windowEnd": "2026-12-26T09:00:00Z",
-      "webcastLive": false,
-      "livestreams": [],
-      "padName": "43/4 (43R)",
-      "padLat": 62.92883,
-      "padLon": 40.457098,
-      "locationName": "Plesetsk Cosmodrome, Russian Federation",
-      "siteId": "plesetsk",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/soyuz_2.1b_image_20230802085331.jpg"
-    },
     {
       "id": "517a5db1-26e7-499c-9b1b-67a81d88e7bd",
       "name": "Long March 4B | Yaogan 56-04 to 09",
@@ -64,14 +38,14 @@
       "orbitAbbrev": "LEO",
       "orbitName": "Low Earth Orbit",
       "targetInclination": 53.2,
-      "status": "Go",
-      "statusName": "Go for Launch",
+      "status": "Success",
+      "statusName": "Launch Successful",
       "net": "2026-12-26T22:28:02Z",
       "netPrecision": "SEC",
       "netPrecisionName": "Second",
       "windowStart": "2026-12-26T19:18:00Z",
       "windowEnd": "2026-12-26T23:18:00Z",
-      "webcastLive": true,
+      "webcastLive": false,
       "livestreams": [
         {
           "url": "https://www.youtube.com/watch?v=usLQWdGPMII",
@@ -95,23 +69,28 @@
     },
     {
       "id": "fa12ae06-9a43-447b-836b-977e5a3fdc97",
-      "name": "Smart Dragon 3 | Geely Constellation Group 07?",
+      "name": "Smart Dragon 3 | Geely Constellation Group 07",
       "rocket": "Smart Dragon 3",
       "provider": "China Rocket Co. Ltd.",
-      "mission": "Geely Constellation Group 07?",
+      "mission": "Geely Constellation Group 07",
       "missionDesc": "12 LEO communications satellites for Chinese car manufacturer Geely Automotive for testing autonomous driving/inter-vehicle communication services. They also carry payloads for ocean observation.",
       "orbitAbbrev": "LEO",
       "orbitName": "Low Earth Orbit",
       "targetInclination": 51.6,
-      "status": "Go",
-      "statusName": "Go for Launch",
-      "net": "2026-12-27T00:50:00Z",
-      "netPrecision": "HR",
-      "netPrecisionName": "Hour",
+      "status": "Success",
+      "statusName": "Launch Successful",
+      "net": "2026-12-27T00:51:00Z",
+      "netPrecision": "MIN",
+      "netPrecisionName": "Minute",
       "windowStart": "2026-12-27T00:41:00Z",
       "windowEnd": "2026-12-27T01:02:00Z",
       "webcastLive": false,
-      "livestreams": [],
+      "livestreams": [
+        {
+          "url": "https://weibo.com/l/wblive/p/show/1022:2321325380658007769309",
+          "title": "微博直播"
+        }
+      ],
       "padName": "Haiyang offshore launch location",
       "padLat": 36.631333,
       "padLon": 121.198361,
@@ -164,6 +143,10 @@
       "windowEnd": "2026-12-28T09:44:25Z",
       "webcastLive": false,
       "livestreams": [
+        {
+          "url": "https://www.youtube.com/watch?v=bWJNVIyAQ1U",
+          "title": "Vega C | Flight VV31 | IRIDE Nimbus SAR | Avio"
+        },
         {
           "url": "https://www.youtube.com/watch?v=Y4-I-_FLO8w",
           "title": "IRIDE satellite launch on Vega-C (Official broadcast)"
@@ -1090,6 +1073,32 @@
       "locationName": "Vandenberg SFB, CA, USA",
       "siteId": "vsfb",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_image_20230807133459.jpeg"
+    },
+    {
+      "id": "dfac5ab7-7017-454f-b6cf-eeed277a97b5",
+      "name": "LVM-3 | Gaganyaan-1",
+      "rocket": "Launch Vehicle Mark-3 (GSLV Mk III)",
+      "provider": "Indian Space Research Organization",
+      "mission": "Gaganyaan-1",
+      "missionDesc": "First uncrewed orbital test flight of the Gaganyaan capsule.",
+      "orbitAbbrev": "LEO",
+      "orbitName": "Low Earth Orbit",
+      "targetInclination": 43,
+      "status": "TBD",
+      "statusName": "To Be Determined",
+      "net": "2027-03-31T00:00:00Z",
+      "netPrecision": "Q1",
+      "netPrecisionName": "Quarter 1",
+      "windowStart": "2027-03-31T00:00:00Z",
+      "windowEnd": "2027-03-31T00:00:00Z",
+      "webcastLive": false,
+      "livestreams": [],
+      "padName": "Satish Dhawan Space Centre Second Launch Pad",
+      "padLat": 13.7199,
+      "padLon": 80.2304,
+      "locationName": "Satish Dhawan Space Centre, India",
+      "siteId": "sriharikota",
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/gslv2520mk2520iii_image_20190604000938.jpg"
     }
   ]
 }
