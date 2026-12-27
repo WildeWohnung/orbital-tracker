@@ -9,13 +9,11 @@
 
 import {
   BlendingState,
-  BoxGeometry,
   Buffer,
   BufferUsage,
-  Cartesian3,
   ComponentDatatype,
+  ContextLimits,
   DrawCommand,
-  GeometryPipeline,
   Pass,
   PixelDatatype,
   PixelFormat,
@@ -30,7 +28,6 @@ import {
   TextureMinificationFilter,
   TextureWrap,
   VertexArray,
-  VertexFormat,
 } from 'cesium';
 import { decodeStars, tint } from './galaxy-data.js';
 import { galacticToEquatorial, starLook } from './sky-frame.js';
@@ -40,14 +37,30 @@ const BASE = import.meta.env.BASE_URL;
 const SKY_TEX_URL = `${BASE}galaxy/sky.jpg`;
 const SKY_STARS_URL = `${BASE}galaxy/sky-stars.bin`;
 
+const BACKDROP_ATTRS = {
+  ndc: 0,
+};
+
+// CCW fullscreen triangle covering NDC [-1, 1] x [-1, 1] with no near/far clipping.
+const FULLSCREEN_TRIANGLE_NDC = new Float32Array([
+  -1, -1,
+   3, -1,
+  -1,  3,
+]);
+
 const BACKDROP_VS = /* glsl */ `
-in vec3 position;
+in vec2 ndc;
 out vec3 v_dir;
 
 void main() {
-  vec3 p = czm_viewRotation * (czm_temeToPseudoFixed * (czm_entireFrustum.y * 0.5 * position));
-  gl_Position = czm_projection * vec4(p, 1.0);
-  v_dir = position;
+  gl_Position = vec4(ndc, 0.0, 1.0);
+  vec3 dirEC = vec3(
+    (ndc.x + czm_projection[2][0]) / czm_projection[0][0],
+    (ndc.y + czm_projection[2][1]) / czm_projection[1][1],
+    -1.0
+  );
+  vec3 dirECEF = dirEC * czm_viewRotation;
+  v_dir = dirECEF * czm_temeToPseudoFixed;
 }
 `;
 
@@ -68,7 +81,7 @@ const float PI = 3.14159265359;
 
 void main() {
   vec3 g = normalize(EQ_TO_GAL * normalize(v_dir));
-  float l = atan(g.y, g.x);
+  float l = (abs(g.x) + abs(g.y) > 1e-6) ? atan(g.y, g.x) : 0.0;
   float b = asin(clamp(g.z, -1.0, 1.0));
   vec2 uv = vec2(fract(0.5 - l / TWO_PI), 0.5 + b / PI);
   vec4 color = texture(u_skyTex, uv);
@@ -83,6 +96,7 @@ const STAR_ATTRS = {
 };
 
 const STARS_VS = /* glsl */ `
+uniform float u_maxPointSize;
 in vec3 direction;
 in vec4 color;
 in vec2 size;
@@ -93,10 +107,20 @@ out float v_glowRad;
 
 void main() {
   vec3 dirEC = czm_viewRotation * (czm_temeToPseudoFixed * direction);
-  gl_Position = czm_projection * vec4(dirEC * (czm_entireFrustum.y * 0.5), 1.0);
+  if (dirEC.z >= -1e-6) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    gl_PointSize = 0.0;
+    v_color = vec4(0.0);
+    v_drawPx = 1.0;
+    v_corePx = 1.0;
+    v_glowRad = 0.0;
+    return;
+  }
+  vec4 clip = czm_projection * vec4(dirEC, 0.0);
+  gl_Position = vec4(clip.xy, 0.0, clip.w);
   float corePx = size.x * czm_pixelRatio;
   float glowRad = 0.5 * size.y * czm_pixelRatio;
-  float drawPx = max(corePx <= 1.25 ? 3.0 : corePx + 2.0, glowRad * 2.0);
+  float drawPx = min(u_maxPointSize, max(corePx <= 1.25 ? 3.0 : corePx + 2.0, glowRad * 2.0));
   gl_PointSize = drawPx;
   v_color = color;
   v_drawPx = drawPx;
@@ -183,7 +207,6 @@ class GaiaSkyBox {
 
     this._skyTex = null;
     this._backdropCmd = null;
-    this._backdropAttrs = null;
     this._useHdr = undefined;
 
     this._starsCmd = null;
@@ -247,18 +270,20 @@ class GaiaSkyBox {
     }
 
     if (!this._backdropCmd) {
-      const geometry = BoxGeometry.createGeometry(
-        BoxGeometry.fromDimensions({
-          dimensions: new Cartesian3(2.0, 2.0, 2.0),
-          vertexFormat: VertexFormat.POSITION_ONLY,
-        }),
-      );
-      this._backdropAttrs = GeometryPipeline.createAttributeLocations(geometry);
-      const va = VertexArray.fromGeometry({
+      const va = new VertexArray({
         context,
-        geometry,
-        attributeLocations: this._backdropAttrs,
-        bufferUsage: BufferUsage.STATIC_DRAW,
+        attributes: [
+          {
+            index: BACKDROP_ATTRS.ndc,
+            vertexBuffer: Buffer.createVertexBuffer({
+              context,
+              typedArray: FULLSCREEN_TRIANGLE_NDC,
+              usage: BufferUsage.STATIC_DRAW,
+            }),
+            componentsPerAttribute: 2,
+            componentDatatype: ComponentDatatype.FLOAT,
+          },
+        ],
       });
       const self = this;
       this._backdropCmd = new DrawCommand({
@@ -270,6 +295,7 @@ class GaiaSkyBox {
         }),
         primitiveType: PrimitiveType.TRIANGLES,
         pass: Pass.ENVIRONMENT,
+        count: 3,
         uniformMap: {
           u_skyTex: () => self._skyTex,
           u_skyBrightness: () => GAIA_SKY_BRIGHTNESS,
@@ -287,7 +313,7 @@ class GaiaSkyBox {
         context,
         vertexShaderSource: BACKDROP_VS,
         fragmentShaderSource: fs,
-        attributeLocations: this._backdropAttrs,
+        attributeLocations: BACKDROP_ATTRS,
       });
       this._useHdr = useHdr;
     }
@@ -328,6 +354,7 @@ class GaiaSkyBox {
         fragmentShaderSource: STARS_FS,
         attributeLocations: STAR_ATTRS,
       });
+      const maxPointSize = Math.max(1, ContextLimits.maximumAliasedPointSize || 64);
       this._starsCmd = new DrawCommand({
         vertexArray: va,
         shaderProgram: sp,
@@ -341,6 +368,7 @@ class GaiaSkyBox {
         count,
         uniformMap: {
           u_starAlpha: () => GAIA_STAR_ALPHA,
+          u_maxPointSize: () => maxPointSize,
         },
         owner: this,
       });
