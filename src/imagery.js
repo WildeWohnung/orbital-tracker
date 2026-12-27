@@ -1293,12 +1293,30 @@ export function initImagery({
     }
   }
 
-  function canvasToDataUrl(canvas) {
-    let dataUrl = canvas.toDataURL('image/webp', 0.9);
-    if (!dataUrl.startsWith('data:image/webp')) {
-      dataUrl = canvas.toDataURL('image/png');
+  async function canvasToSingleTileProvider(canvas, rectangle, credit) {
+    if (typeof canvas.toBlob === 'function' && typeof URL?.createObjectURL === 'function') {
+      const toBlobType = (type, quality) => new Promise((resolve) => {
+        try {
+          canvas.toBlob((blob) => resolve(blob), type, quality);
+        } catch {
+          resolve(null);
+        }
+      });
+      let blob = await toBlobType('image/webp', 0.9);
+      if (!blob || blob.type !== 'image/webp') {
+        blob = await toBlobType('image/png');
+      }
+      if (blob) {
+        const blobUrl = URL.createObjectURL(blob);
+        try {
+          return await SingleTileImageryProvider.fromUrl(blobUrl, { rectangle, credit });
+        } finally {
+          URL.revokeObjectURL(blobUrl);
+        }
+      }
     }
-    return dataUrl;
+    const dataUrl = canvas.toDataURL('image/png');
+    return SingleTileImageryProvider.fromUrl(dataUrl, { rectangle, credit });
   }
 
   /**
@@ -1337,7 +1355,11 @@ export function initImagery({
         if (isStale() || !img || img.naturalWidth === 0) continue;
         if (sc.swathPatch) {
           const uvBounds = detectValidImageUVBounds(img);
-          drawPatchWarpedImage(ctx, img, sc.swathPatch, unionBbox, width, height, 12, uvBounds);
+          const isCurved = sc.swathPatch.topEdge.length > 2
+            || sc.swathPatch.bottomEdge.length > 2
+            || sc.swathPatch.leftEdge.length > 2
+            || sc.swathPatch.rightEdge.length > 2;
+          drawPatchWarpedImage(ctx, img, sc.swathPatch, unionBbox, width, height, isCurved ? 10 : 6, uvBounds);
         } else if (sc.sarQuad) {
           drawQuadWarpedImage(ctx, img, sc.sarQuad, unionBbox, width, height, 8);
         } else if (sc.providerKey === 'cdse-s2') {
@@ -1374,6 +1396,8 @@ export function initImagery({
           ctx.drawImage(img, r.x, r.y, r.width, r.height);
         }
         drawnCount++;
+        // Yield between granules so camera flyTo animations stay responsive.
+        await new Promise((r) => setTimeout(r, 0));
       }
     }
 
@@ -1389,10 +1413,7 @@ export function initImagery({
       const sCtx = sub.getContext('2d');
       if (!sCtx) return null;
       sCtx.drawImage(canvas, sx, 0, sw, height, 0, 0, sw, height);
-      return SingleTileImageryProvider.fromUrl(canvasToDataUrl(sub), {
-        rectangle: Rectangle.fromDegrees(...rectDeg),
-        credit,
-      });
+      return canvasToSingleTileProvider(sub, Rectangle.fromDegrees(...rectDeg), credit);
     };
 
     if (uw < -180 && ue > -180) {
@@ -1414,10 +1435,7 @@ export function initImagery({
 
     const clamped = [Math.max(-180, uw), us, Math.min(180, ue), un];
     if (clamped[0] >= clamped[2]) return [];
-    const single = await SingleTileImageryProvider.fromUrl(canvasToDataUrl(canvas), {
-      rectangle: Rectangle.fromDegrees(...clamped),
-      credit,
-    });
+    const single = await canvasToSingleTileProvider(canvas, Rectangle.fromDegrees(...clamped), credit);
     return single ? [single] : [];
   }
 
@@ -2566,9 +2584,11 @@ export function initImagery({
         ? (getGibsDailyOptions(activeOverlay.spec, Date.now())?.options || gibsDailyDateOptions(Date.now()).options)
         : gibsDailyDateOptions(Date.now()).options;
       for (const opt of hudDateOpts) {
+        const isActive = effMode === opt.mode;
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = `im-pill${effMode === opt.mode ? ' active' : ''}`;
+        b.className = `im-pill${isActive ? ' active' : ''}`;
+        b.setAttribute('aria-pressed', String(isActive));
         b.textContent = opt.label;
         b.title = opt.title;
         b.addEventListener('click', () => {
@@ -2789,6 +2809,8 @@ export function initImagery({
 
     const status = document.createElement('div');
     status.className = 'imagery-preview-status';
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
     status.textContent = 'Loading latest image…';
     wrap.appendChild(status);
 
@@ -2882,9 +2904,11 @@ export function initImagery({
       const row = document.createElement('div');
       row.className = 'imagery-pills';
       spec.variants.forEach((v, idx) => {
+        const isActive = panelState.variantIdx === idx;
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = `im-pill${panelState.variantIdx === idx ? ' active' : ''}`;
+        b.className = `im-pill${isActive ? ' active' : ''}`;
+        b.setAttribute('aria-pressed', String(isActive));
         b.textContent = v.label;
         b.addEventListener('click', () => {
           panelState.variantIdx = idx;
@@ -2908,9 +2932,11 @@ export function initImagery({
         const effMode = effectiveDateMode(spec, panelState.dateMode);
         const dailyOpts = getGibsDailyOptions(spec, Date.now());
         for (const opt of (dailyOpts?.options || gibsDailyDateOptions(Date.now()).options)) {
+          const isActive = effMode === opt.mode;
           const b = document.createElement('button');
           b.type = 'button';
-          b.className = `im-pill${effMode === opt.mode ? ' active' : ''}`;
+          b.className = `im-pill${isActive ? ' active' : ''}`;
+          b.setAttribute('aria-pressed', String(isActive));
           b.textContent = opt.label;
           b.title = opt.title;
           b.addEventListener('click', () => {
@@ -2926,9 +2952,11 @@ export function initImagery({
       }
 
       for (const sc of ['global', 'nadir']) {
+        const isActive = panelState.previewScope === sc;
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = `im-pill${panelState.previewScope === sc ? ' active' : ''}`;
+        b.className = `im-pill${isActive ? ' active' : ''}`;
+        b.setAttribute('aria-pressed', String(isActive));
         b.textContent = sc === 'global' ? 'Global' : 'Under sat';
         b.addEventListener('click', () => {
           panelState.previewScope = sc;
@@ -2959,11 +2987,14 @@ export function initImagery({
       if (panelState.loading) {
         const loading = document.createElement('div');
         loading.className = 'imagery-note';
+        loading.setAttribute('role', 'status');
+        loading.setAttribute('aria-live', 'polite');
         loading.textContent = 'Fetching latest scene captures…';
         box.appendChild(loading);
       } else if (panelState.error) {
         const errBox = document.createElement('div');
         errBox.className = 'imagery-error';
+        errBox.setAttribute('role', 'alert');
         errBox.textContent = `Could not reach ${spec.attribution} (${panelState.error}). `;
         const retry = document.createElement('button');
         retry.type = 'button';
@@ -2983,6 +3014,8 @@ export function initImagery({
       } else if (!panelState.scenes.length) {
         const empty = document.createElement('div');
         empty.className = 'imagery-note';
+        empty.setAttribute('role', 'status');
+        empty.setAttribute('aria-live', 'polite');
         empty.textContent = 'No recent scene previews returned right now.';
         box.appendChild(empty);
       } else {
@@ -3050,14 +3083,18 @@ export function initImagery({
           panelState.scenes.forEach((sc, idx) => {
             const btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = `imagery-thumb-btn${idx === panelState.selectedSceneIdx ? ' active' : ''}`;
+            const isSelected = idx === panelState.selectedSceneIdx;
+            btn.className = `imagery-thumb-btn${isSelected ? ' active' : ''}`;
+            if (isSelected) btn.setAttribute('aria-current', 'true');
             const labelParts = [
               sc.tileCode ? `Tile ${sc.tileCode}` : `${thumbNoun} ${idx + 1}`,
               sc.orbitState ? sc.orbitState : '',
               sc.datetime ? formatCaptureTime(sc.datetime) : '',
               sc.cloudCover != null ? `${Math.round(sc.cloudCover)}% cloud` : '',
             ].filter(Boolean);
-            btn.title = labelParts.join(' · ');
+            const desc = labelParts.join(' · ');
+            btn.title = desc;
+            btn.setAttribute('aria-label', desc);
             const im = document.createElement('img');
             im.crossOrigin = 'anonymous';
             im.classList.toggle('imagery-flip-y', !!sc.flipPreviewY);
@@ -3168,9 +3205,11 @@ export function initImagery({
           pills.className = 'imagery-pills';
           const effMode = effectiveDateMode(spec, panelState.dateMode);
           for (const opt of gibsDailyDateOptions(Date.now()).options) {
+            const isActive = effMode === opt.mode;
             const b = document.createElement('button');
             b.type = 'button';
-            b.className = `im-pill${effMode === opt.mode ? ' active' : ''}`;
+            b.className = `im-pill${isActive ? ' active' : ''}`;
+            b.setAttribute('aria-pressed', String(isActive));
             b.textContent = opt.label;
             b.title = opt.title;
             b.addEventListener('click', () => {

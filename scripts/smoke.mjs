@@ -710,6 +710,62 @@ try {
     check('aboutAbsentWhenNothingIsKnown', !ab.available || (!ab.without.shown && ab.without.photo === null && ab.without.name.length > 0));
   }
 
+  // --- Live satellite imagery browser, Aqua drape/HUD, lightbox & cleanup ---
+  {
+    const im = await p.evaluate(async () => {
+      const o = window.__orbital, nap = (ms) => new Promise((r) => setTimeout(r, ms));
+      const sec = document.getElementById('sec-imagery');
+      if (sec) sec.open = true;
+      await nap(150);
+      const browserCount = document.querySelectorAll('#imagery-list .imagery-sat-btn').length;
+      const baseLayers = o.viewer.imageryLayers.length;
+      const baseLighting = o.viewer.scene.globe.enableLighting;
+      const aquaIdx = o.catalog.findIndex((s) => s.norad === 27424);
+      if (aquaIdx < 0) return { available: false, browserCount };
+      o.selectByIndex(aquaIdx);
+      for (let k = 0; k < 40; k++) {
+        const box = document.getElementById('info-imagery');
+        if (box && !box.hidden && box.querySelector('.imagery-drape-btn')) break;
+        await nap(250);
+      }
+      const drapeBtn = document.querySelector('#info-imagery .imagery-drape-btn');
+      if (!drapeBtn) return { available: true, browserCount, hasDrapeBtn: false };
+      drapeBtn.click();
+      for (let k = 0; k < 40; k++) {
+        if (o.imagery.activeOverlay) break;
+        await nap(250);
+      }
+      const hud = document.getElementById('imagery-hud');
+      const draped = {
+        hudShown: !!(hud && !hud.hidden),
+        layersAdded: o.viewer.imageryLayers.length > baseLayers,
+        lightingOff: o.viewer.scene.globe.enableLighting === false,
+      };
+      const fullBtn = document.querySelector('#info-imagery .imagery-full-btn');
+      fullBtn?.click();
+      await nap(250);
+      const modal = document.getElementById('imagery-modal');
+      const modalOk = !!(modal && !modal.hidden && modal.getAttribute('aria-modal') === 'true');
+      document.getElementById('imagery-modal-close')?.click();
+      await nap(150);
+      document.querySelector('#imagery-hud .im-hud-close')?.click();
+      await nap(300);
+      const cleaned = {
+        hudHidden: !!(hud && hud.hidden),
+        layersRestored: o.viewer.imageryLayers.length === baseLayers,
+        lightingRestored: o.viewer.scene.globe.enableLighting === baseLighting,
+      };
+      document.getElementById('info-close')?.click();
+      await nap(150);
+      return { available: true, browserCount, hasDrapeBtn: true, draped, modalOk, cleaned };
+    });
+    R._liveImagery = im;
+    check('liveImageryBrowser', im.browserCount >= 10);
+    check('liveImageryDrapeAndHud', !im.available || (im.hasDrapeBtn && im.draped.hudShown && im.draped.layersAdded && im.draped.lightingOff));
+    check('liveImageryModal', !im.available || im.modalOk);
+    check('liveImageryCleanup', !im.available || (im.cleaned.hudHidden && im.cleaned.layersRestored && im.cleaned.lightingRestored));
+  }
+
   // Satellite data comes from the site itself (data/): in this whole run, no
   // page may have asked CelesTrak for anything.
   R._celestrakHits = celestrakHits.slice(0, 3);

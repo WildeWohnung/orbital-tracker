@@ -1509,6 +1509,18 @@ body.body-mode #imagery-hud, body.clip-mode #imagery-hud { display: none; }
 .im-hud-title-btn:focus-visible {
   outline: 1px solid #5EC8E5; outline-offset: 2px; border-radius: 3px;
 }
+.im-pill:focus-visible,
+.imagery-refresh-btn:focus-visible,
+.imagery-thumb-btn:focus-visible,
+.imagery-full-btn:focus-visible,
+.imagery-retry-btn:focus-visible,
+.im-globe-btn:focus-visible,
+.im-hud-focus:focus-visible,
+.im-hud-refresh:focus-visible,
+.im-hud-close:focus-visible,
+.imagery-modal-open:focus-visible {
+  outline: 1.5px solid #5EC8E5; outline-offset: 2px;
+}
 .im-hud-sub { font-size: 10.5px; color: #8595A8; white-space: nowrap; }
 .im-hud-warn { font-size: 10.5px; color: #FFB454; line-height: 1.3; margin-top: 2px; }
 .im-hud-dates { display: flex; gap: 4px; }
