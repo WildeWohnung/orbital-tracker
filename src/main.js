@@ -1477,6 +1477,7 @@ const conj = initConjunctions({
 // onElementsRefresh() from its catalog lifecycle.
 const atmosphere = initAtmosphere({
   viewer,
+  earthModel,
   getCatalog: () => catalog,
   getLastBuf: () => lastBuf,
   getSelected: () => selected,

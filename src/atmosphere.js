@@ -256,6 +256,7 @@ function createEllipsoidShellPrimitive(canvas, altKm, alpha) {
 
 export function initAtmosphere({
   viewer,
+  earthModel,
   getCatalog,
   getLastBuf,
   getSelected,
@@ -298,6 +299,7 @@ export function initAtmosphere({
     if (eoImageryLayer) {
       try { viewer.imageryLayers.remove(eoImageryLayer, true); } catch { /* ignore */ }
       eoImageryLayer = null;
+      earthModel?.setImageryActive?.(false, { global: false, source: 'atmosphere' });
     }
     setDipEquatorVisible(false);
   }
@@ -592,6 +594,7 @@ export function initAtmosphere({
       if (token !== heatmapToken) return;
       eoImageryLayer = viewer.imageryLayers.addImageryProvider(provider);
       eoImageryLayer.alpha = state.opacity;
+      earthModel?.setImageryActive?.(true, { global: false, source: 'atmosphere' });
 
       const btnLabel = formatEoDateButtonLabel(selectedDate);
       const tag = btnLabel === 'Today' || btnLabel === 'Yesterday' ? `${btnLabel} · full globe` : 'full globe';

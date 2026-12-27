@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   CDSE_TILE_SIZE,
   CDSE_MIN_ZOOM,
@@ -9,6 +9,8 @@ import {
   normalizeS1Options,
   buildCdseProcessPayload,
   isAllowedRequestOrigin,
+  getAllowedCorsOrigin,
+  getCdseAccessToken,
 } from '../functions/_lib/cdse.js';
 
 describe('tileToMercatorBbox', () => {
@@ -148,5 +150,53 @@ describe('isAllowedRequestOrigin', () => {
       Referer: 'https://evil.example/page',
     }))).toBe(false);
     expect(isAllowedRequestOrigin(mkReq('https://orbital-live.pages.dev/api/cdse/tile/6/1/2'))).toBe(false);
+  });
+});
+
+describe('getAllowedCorsOrigin', () => {
+  const mkReq = (url, headers = {}) => new Request(url, { headers });
+
+  it('returns the allowed Origin header value and empty string otherwise', () => {
+    expect(getAllowedCorsOrigin(mkReq('https://orbital-live.pages.dev/api/cdse/status', {
+      Origin: 'https://preview-mobile.orbital-live.pages.dev',
+    }))).toBe('https://preview-mobile.orbital-live.pages.dev');
+    expect(getAllowedCorsOrigin(mkReq('https://orbital-live.pages.dev/api/cdse/status', {
+      Origin: 'http://localhost:5173',
+    }))).toBe('http://localhost:5173');
+    expect(getAllowedCorsOrigin(mkReq('https://orbital-live.pages.dev/api/cdse/status', {
+      Origin: 'https://evil.example',
+    }))).toBe('');
+    expect(getAllowedCorsOrigin(mkReq('https://orbital-live.pages.dev/api/cdse/status'))).toBe('');
+  });
+});
+
+describe('getCdseAccessToken deduplication', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('deduplicates concurrent OAuth token requests into a single fetch', async () => {
+    let resolveFetch;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      () => new Promise((resolve) => {
+        resolveFetch = () => resolve(new Response(
+          JSON.stringify({ access_token: 'tok-dedup-1', expires_in: 600 }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ));
+      }),
+    );
+
+    const env = { CDSE_CLIENT_ID: 'id-1', CDSE_CLIENT_SECRET: 'secret-1' };
+    const p1 = getCdseAccessToken(env, { forceRefresh: true });
+    const p2 = getCdseAccessToken(env);
+    const p3 = getCdseAccessToken(env);
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    resolveFetch();
+    const [t1, t2, t3] = await Promise.all([p1, p2, p3]);
+    expect(t1).toBe('tok-dedup-1');
+    expect(t2).toBe('tok-dedup-1');
+    expect(t3).toBe('tok-dedup-1');
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 });

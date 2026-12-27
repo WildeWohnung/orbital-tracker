@@ -117,6 +117,7 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs, initial
   let overlayLayer = null;
   let baseSwitchToken = 0;
   let overlaySwitchToken = 0;
+  const activeImagerySources = new Map();
   let imageryActive = false;
   let globalImageryActive = false;
   let globalLightingOverride = null;
@@ -351,9 +352,14 @@ export function initEarthModel({ viewer, initialBaseLayer, initialPrefs, initial
     viewer.scene.requestRender();
   }
 
-  async function setImageryActive(active, { global = false } = {}) {
-    imageryActive = Boolean(active);
-    const nextGlobal = imageryActive && Boolean(global);
+  async function setImageryActive(active, { global = false, source = 'imagery' } = {}) {
+    if (active) {
+      activeImagerySources.set(source, { global: Boolean(global) });
+    } else {
+      activeImagerySources.delete(source);
+    }
+    imageryActive = activeImagerySources.size > 0;
+    const nextGlobal = [...activeImagerySources.values()].some((v) => v.global);
     if (nextGlobal !== globalImageryActive) {
       globalImageryActive = nextGlobal;
       globalLightingOverride = null;

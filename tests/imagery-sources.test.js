@@ -34,6 +34,8 @@ import {
   computeHiResSwitchAltM,
   groupScenesBySarPol,
   splitGlobeRect,
+  splitUnwrappedBbox,
+  scenePruneBboxes,
   mpcLandsatPreviewUrl,
   mpcLandsatOverviewUrl,
   mpcLandsatTileUrl,
@@ -1024,7 +1026,7 @@ describe('Landsat mosaic, Sentinel-2 platform casing, and global overlay helpers
     expect(item?.cloudCover).toBe(4.2);
     expect(item?.tileSize).toBe(512);
     expect(item?.minZoom).toBe(6);
-    expect(item?.maxLevel).toBe(14);
+    expect(item?.maxLevel).toBe(13);
     expect(item?.sourceLabel).toBe('Copernicus CDSE');
     expect(item?.thumbUrl).toBe('https://zipper.creodias.eu/odata/v1/Assets(abc-123)/$value');
     expect(item?.tileUrl).toBe('/api/cdse/tile/{z}/{x}/{y}?dt=2026-12-26T07%3A52%3A39.024000Z&v=4');
@@ -1107,5 +1109,59 @@ describe('Landsat mosaic, Sentinel-2 platform casing, and global overlay helpers
     expect(splitGlobeRect([80, -60, -180, 60])).toEqual([[80, -60, 180, 60]]);
     expect(splitGlobeRect(null)).toEqual([]);
     expect(splitGlobeRect([0, 60, 10, 50])).toEqual([]);
+  });
+
+  it('splits unwrapped antimeridian bboxes and computes wrapped centerLon/prune boxes', () => {
+    expect(splitUnwrappedBbox([-188.98, -80.22, -151.64, -69.66])).toEqual([
+      [171.02, -80.22, 180, -69.66],
+      [-180, -80.22, -151.64, -69.66],
+    ]);
+    expect(splitUnwrappedBbox([170, 10, 190, 20])).toEqual([
+      [170, 10, 180, 20],
+      [-180, 10, -170, 20],
+    ]);
+    expect(splitUnwrappedBbox([10, 20, 30, 40])).toEqual([[10, 20, 30, 40]]);
+    expect(splitUnwrappedBbox([30, 20, 10, 40])).toEqual([]);
+
+    const s3Am = {
+      id: 'S3A_AM',
+      type: 'Feature',
+      properties: { 'sat:orbit_state': 'ascending', platform: 'sentinel-3a', datetime: '2026-12-21T12:25:08Z' },
+      geometry: {
+        type: 'MultiPolygon',
+        coordinates: [
+          [[
+            [-180.00, -79.96], [-162.62, -76.22], [-151.64, -70.84], [-158.17, -69.66],
+            [-167.32, -73.71], [-180.00, -76.84], [-180.00, -79.96],
+          ]],
+          [[
+            [180.00, -79.96], [180.00, -76.84], [178.32, -77.13], [176.02, -77.49],
+            [173.59, -77.83], [171.02, -78.14], [178.02, -80.22], [180.00, -79.96],
+          ]],
+        ],
+      },
+      assets: { thumbnail: { href: 'https://zipper.creodias.eu/odata/v1/Assets(3)/$value' } },
+      bbox: [-180, -80.22, 180, -69.66],
+    };
+    const norm = normalizeStacItem(s3Am, 'cdse-s3');
+    expect(norm?.unwrappedBbox).toBeTruthy();
+    expect(Math.abs(norm.centerLon)).toBeGreaterThan(165);
+    const prune = scenePruneBboxes(norm);
+    expect(prune).toHaveLength(2);
+    expect(prune[0][0]).toBeGreaterThan(170);
+    expect(prune[1][2]).toBeLessThan(-150);
+    expect(scenePruneBboxes({ bbox: [10, 20, 12, 22] })).toEqual([[10, 20, 12, 22]]);
+    expect(scenePruneBboxes(null)).toEqual([]);
+  });
+
+  it('removes dead GOES rectangle fields and marks retired archive missions honestly', () => {
+    const byId = (id) => IMAGERY_SPECS.find((s) => s.id === id);
+    expect('rectangle' in byId('goes-east')).toBe(false);
+    expect('rectangle' in byId('goes-west')).toBe(false);
+    expect(byId('goes-east')?.globeRect).toBeDefined();
+    expect(byId('goes-west')?.globeRect).toBeDefined();
+    expect(byId('terra')?.cadence).toBe('Archive (Dec 2026)');
+    expect(byId('suomi-npp')?.cadence).toBe('Archive (Nov 2026)');
+    expect(byId('sentinel-1a')?.cadence).toBe('Archive (Jun 2026)');
   });
 });

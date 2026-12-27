@@ -296,6 +296,18 @@ function isOriginAllowed(origin, reqOrigin, env) {
 }
 
 /**
+ * Return the allowed CORS Origin header value for a request, or '' if disallowed.
+ */
+export function getAllowedCorsOrigin(request, env = {}) {
+  const reqOrigin = originOf(request.url);
+  const originHeader = originOf(request.headers.get('Origin'));
+  if (originHeader && isOriginAllowed(originHeader, reqOrigin, env)) {
+    return originHeader;
+  }
+  return '';
+}
+
+/**
  * Guard the CDSE tile proxy against cross-site hotlinking.
  */
 export function isAllowedRequestOrigin(request, env = {}) {
@@ -313,13 +325,18 @@ export function isAllowedRequestOrigin(request, env = {}) {
   return false;
 }
 
-// Isolate-level OAuth token cache to avoid hitting CDSE Identity on every tile.
+// Isolate-level OAuth token cache and in-flight deduplication to avoid hitting
+// CDSE Identity concurrently on every tile request.
 let cachedToken = null; // { accessToken: string, expiresAtMs: number }
+let inflightTokenPromise = null;
 
 export async function getCdseAccessToken(env, { forceRefresh = false } = {}) {
   const now = Date.now();
   if (!forceRefresh && cachedToken && now < cachedToken.expiresAtMs - 60_000) {
     return cachedToken.accessToken;
+  }
+  if (!forceRefresh && inflightTokenPromise) {
+    return inflightTokenPromise;
   }
 
   const clientId = String(env?.CDSE_CLIENT_ID || '').trim();
@@ -328,28 +345,40 @@ export async function getCdseAccessToken(env, { forceRefresh = false } = {}) {
     throw new Error('CDSE credentials not configured');
   }
 
-  const body = new URLSearchParams({
-    grant_type: 'client_credentials',
-    client_id: clientId,
-    client_secret: clientSecret,
-  });
+  const p = (async () => {
+    const body = new URLSearchParams({
+      grant_type: 'client_credentials',
+      client_id: clientId,
+      client_secret: clientSecret,
+    });
 
-  const res = await fetch(CDSE_TOKEN_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: body.toString(),
-  });
-  if (!res.ok) {
-    throw new Error(`CDSE OAuth failed: HTTP ${res.status}`);
+    const res = await fetch(CDSE_TOKEN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) {
+      throw new Error(`CDSE OAuth failed: HTTP ${res.status}`);
+    }
+    const data = await res.json();
+    if (!data?.access_token) {
+      throw new Error('CDSE OAuth response missing access_token');
+    }
+    const expiresInSec = Number.isFinite(Number(data.expires_in)) ? Number(data.expires_in) : 600;
+    cachedToken = {
+      accessToken: data.access_token,
+      expiresAtMs: Date.now() + expiresInSec * 1000,
+    };
+    return cachedToken.accessToken;
+  })();
+
+  inflightTokenPromise = p;
+  try {
+    return await p;
+  } finally {
+    if (inflightTokenPromise === p) {
+      inflightTokenPromise = null;
+    }
   }
-  const data = await res.json();
-  if (!data?.access_token) {
-    throw new Error('CDSE OAuth response missing access_token');
-  }
-  const expiresInSec = Number.isFinite(Number(data.expires_in)) ? Number(data.expires_in) : 600;
-  cachedToken = {
-    accessToken: data.access_token,
-    expiresAtMs: Date.now() + expiresInSec * 1000,
-  };
-  return cachedToken.accessToken;
 }

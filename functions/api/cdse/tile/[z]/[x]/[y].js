@@ -7,17 +7,34 @@ import {
   normalizeS1Options,
   buildCdseProcessPayload,
   isAllowedRequestOrigin,
+  getAllowedCorsOrigin,
   getCdseAccessToken,
 } from '../../../../../_lib/cdse.js';
 
-function jsonError(message, status, extraHeaders = {}) {
+function withCorsHeaders(response, corsOrigin) {
+  if (!corsOrigin) return response;
+  const headers = new Headers(response.headers);
+  headers.set('Access-Control-Allow-Origin', corsOrigin);
+  headers.set('Vary', 'Origin');
+  return new Response(response.body, {
+    status: response.status,
+    headers,
+  });
+}
+
+function jsonError(message, status, extraHeaders = {}, corsOrigin = '') {
+  const headers = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    ...extraHeaders,
+  };
+  if (corsOrigin) {
+    headers['Access-Control-Allow-Origin'] = corsOrigin;
+    headers['Vary'] = 'Origin';
+  }
   return new Response(JSON.stringify({ error: message }), {
     status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store',
-      ...extraHeaders,
-    },
+    headers,
   });
 }
 
@@ -30,25 +47,27 @@ async function fetchProcessTile(token, payload) {
       Accept: 'image/png',
     },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(15_000),
   });
 }
 
 export async function onRequestGet(context) {
   const { request, env, params, waitUntil } = context;
+  const corsOrigin = getAllowedCorsOrigin(request, env);
 
   if (!isAllowedRequestOrigin(request, env)) {
     return jsonError('Forbidden origin', 403);
   }
 
   if (!env?.CDSE_CLIENT_ID || !env?.CDSE_CLIENT_SECRET) {
-    return jsonError('CDSE credentials not configured', 503);
+    return jsonError('CDSE credentials not configured', 503, {}, corsOrigin);
   }
 
   const url = new URL(request.url);
   const col = String(url.searchParams.get('col') || 's2').trim().toLowerCase();
   const colCfg = CDSE_COLLECTIONS[col];
   if (!colCfg) {
-    return jsonError('Unsupported collection', 400);
+    return jsonError('Unsupported collection', 400, {}, corsOrigin);
   }
 
   const bbox = tileToMercatorBbox(params?.z, params?.x, params?.y, {
@@ -56,12 +75,12 @@ export async function onRequestGet(context) {
     maxZoom: colCfg.maxZoom,
   });
   if (!bbox) {
-    return jsonError('Invalid tile coordinates or zoom level', 400);
+    return jsonError('Invalid tile coordinates or zoom level', 400, {}, corsOrigin);
   }
 
   const timeRange = parseTimeRangeFromIso(url.searchParams.get('dt'));
   if (!timeRange) {
-    return jsonError('Invalid or missing dt query parameter', 400);
+    return jsonError('Invalid or missing dt query parameter', 400, {}, corsOrigin);
   }
 
   const s1Opts = col === 's1'
@@ -89,10 +108,10 @@ export async function onRequestGet(context) {
   if (cached) {
     const hitHeaders = new Headers(cached.headers);
     hitHeaders.set('X-CDSE-Cache', 'HIT');
-    return new Response(cached.body, {
+    return withCorsHeaders(new Response(cached.body, {
       status: cached.status,
       headers: hitHeaders,
-    });
+    }), corsOrigin);
   }
 
   try {
@@ -113,11 +132,11 @@ export async function onRequestGet(context) {
     }
 
     if (upstream.status === 429) {
-      return jsonError('CDSE quota or rate limit reached', 429, { 'X-CDSE-Quota': 'exhausted' });
+      return jsonError('CDSE quota or rate limit reached', 429, { 'X-CDSE-Quota': 'exhausted' }, corsOrigin);
     }
     if (!upstream.ok) {
       const status = upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502;
-      return jsonError(`CDSE upstream error (HTTP ${upstream.status})`, status);
+      return jsonError(`CDSE upstream error (HTTP ${upstream.status})`, status, {}, corsOrigin);
     }
 
     const bodyBuf = await upstream.arrayBuffer();
@@ -135,8 +154,8 @@ export async function onRequestGet(context) {
     if (!isLikelyBlank) {
       waitUntil(cache.put(cacheKey, res.clone()));
     }
-    return res;
+    return withCorsHeaders(res, corsOrigin);
   } catch (err) {
-    return jsonError(err?.message || 'CDSE proxy failed', 502);
+    return jsonError(err?.message || 'CDSE proxy failed', 502, {}, corsOrigin);
   }
 }

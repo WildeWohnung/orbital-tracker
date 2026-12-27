@@ -1267,6 +1267,51 @@ export function groupScenesBySarPol(scenes) {
 }
 
 /**
+ * Split a `[west, south, east, north]` degree box (which may extend past `±180°`)
+ * into 1 or 2 clamped non-wrapping boxes inside `[-180, 180]`.
+ */
+export function splitUnwrappedBbox(bbox) {
+  if (!Array.isArray(bbox) || bbox.length < 4) return [];
+  const [w, s, e, n] = bbox.slice(0, 4).map(Number);
+  if (![w, s, e, n].every(Number.isFinite) || w >= e || s >= n) return [];
+  if (w < -180 && e > -180) {
+    const out = [];
+    const westPartW = Math.max(-180, w + 360);
+    if (westPartW < 180) out.push([westPartW, s, 180, n]);
+    const eastPartE = Math.min(180, e);
+    if (eastPartE > -180) out.push([-180, s, eastPartE, n]);
+    return out;
+  }
+  if (w < 180 && e > 180) {
+    const out = [];
+    const westPartW = Math.max(-180, w);
+    if (westPartW < 180) out.push([westPartW, s, 180, n]);
+    const eastPartE = Math.min(180, e - 360);
+    if (eastPartE > -180) out.push([-180, s, eastPartE, n]);
+    return out;
+  }
+  const cw = Math.max(-180, w);
+  const ce = Math.min(180, e);
+  if (cw >= ce) return [];
+  return [[cw, s, ce, n]];
+}
+
+/**
+ * Return 1 or 2 non-wrapping `[west, south, east, north]` boxes for spatial
+ * pruning and antimeridian-safe camera framing.
+ */
+export function scenePruneBboxes(scene) {
+  if (Array.isArray(scene?.unwrappedBbox) && scene.unwrappedBbox.length >= 4) {
+    const split = splitUnwrappedBbox(scene.unwrappedBbox);
+    if (split.length) return split;
+  }
+  if (Array.isArray(scene?.bbox) && scene.bbox.length >= 4) {
+    return [scene.bbox];
+  }
+  return [];
+}
+
+/**
  * Split a `[west, south, east, north]` degree rectangle into 1 or 2
  * non-antimeridian-wrapping rectangles so Cesium `Rectangle.intersection()`
  * never discards the western side across `±180°`.
@@ -1454,7 +1499,7 @@ export function normalizeStacItem(feature, providerKey, opts = {}) {
       cdseTileMeta = {
         tileSize: 512,
         minZoom: 6,
-        maxLevel: 14,
+        maxLevel: 13,
         providerKey: 'cdse-s2',
       };
     } else if (providerKey === 'earthsearch-s2') {
@@ -1475,6 +1520,16 @@ export function normalizeStacItem(feature, providerKey, opts = {}) {
   const sarQuad = providerKey === 'cdse-s1' ? extractSarQuad(feature) : null;
   const swathPatch = providerKey === 'cdse-s3' ? extractOlciPatch(feature) : null;
   const unwrappedBbox = swathPatch?.crossesAntimeridian ? swathPatch.unwrappedBbox : null;
+  const normLonCenter = (mid) => {
+    const wrapped = ((((mid + 180) % 360) + 360) % 360) - 180;
+    return wrapped === -180 && mid > 0 ? 180 : wrapped;
+  };
+  const centerLon = unwrappedBbox
+    ? Number(normLonCenter((unwrappedBbox[0] + unwrappedBbox[2]) / 2).toFixed(2))
+    : Number(((west + east) / 2).toFixed(2));
+  const centerLat = unwrappedBbox
+    ? Number(((unwrappedBbox[1] + unwrappedBbox[3]) / 2).toFixed(2))
+    : Number(((south + north) / 2).toFixed(2));
   const footprintParts = (swathPatch?.crossesAntimeridian && feature?.geometry?.type === 'MultiPolygon')
     ? feature.geometry.coordinates.map((poly) => stripClosingVertex(poly?.[0])).filter(Boolean)
     : null;
@@ -1489,8 +1544,8 @@ export function normalizeStacItem(feature, providerKey, opts = {}) {
     noDataPct,
     tileCode,
     bbox: [west, south, east, north],
-    centerLon: Number(((west + east) / 2).toFixed(2)),
-    centerLat: Number(((south + north) / 2).toFixed(2)),
+    centerLon,
+    centerLat,
     thumbUrl,
     ...(overviewUrl ? { overviewUrl } : {}),
     previewUrl,
@@ -1532,7 +1587,6 @@ export const IMAGERY_SPECS = [
     matrixSet: 'GoogleMapsCompatible_Level7',
     ext: 'png',
     maxLevel: 7,
-    rectangle: [-81.3, -156.2, 81.3, 6.2],
     globeRect: [-156.2, -81.3, 6.2, 81.3],
     resolution: '~1 km/px',
     nativeResLabel: '~1 km/px globe tiles',
@@ -1554,7 +1608,6 @@ export const IMAGERY_SPECS = [
     matrixSet: 'GoogleMapsCompatible_Level7',
     ext: 'png',
     maxLevel: 7,
-    rectangle: [-81.3, 143.0, 81.3, -55.0],
     globeRect: [143.0, -81.3, -55.0, 81.3],
     resolution: '~1 km/px',
     nativeResLabel: '~1 km/px globe tiles',
@@ -1704,9 +1757,9 @@ export const IMAGERY_SPECS = [
     supportsDateToggle: true,
     resolution: '~250 m/px',
     nativeResLabel: '~250 m/px daily mosaic',
-    cadence: 'Daily',
+    cadence: 'Archive (Dec 2026)',
     attribution: 'NASA EOSDIS GIBS',
-    description: 'Daily global morning-pass corrected reflectance mosaic from Terra MODIS.',
+    description: 'Daily global morning-pass corrected reflectance mosaic archive from Terra MODIS (through Dec 2026).',
   },
   {
     id: 'aqua',
@@ -1781,9 +1834,9 @@ export const IMAGERY_SPECS = [
     supportsDateToggle: false,
     resolution: '~375 m/px',
     nativeResLabel: '~375 m/px daily mosaic',
-    cadence: 'Latest Archive',
+    cadence: 'Archive (Nov 2026)',
     attribution: 'NOAA / NASA GIBS',
-    description: 'Latest available global VIIRS True Color mosaic from Suomi NPP.',
+    description: 'Archived global VIIRS True Color mosaic from Suomi NPP (through Nov 2026).',
   },
 
   // ---- High-Res Scene Captures (STAC) ----
@@ -1945,9 +1998,9 @@ export const IMAGERY_SPECS = [
     supportsSwathDrape: true,
     resolution: '~1.5 km/px quicklook',
     nativeResLabel: '~1–2 km/px SAR quicklook',
-    cadence: 'Latest SAR',
+    cadence: 'Archive (Jun 2026)',
     attribution: 'ESA Copernicus Data Space',
-    description: 'Most recent Sentinel-1A all-weather C-band synthetic aperture radar captures.',
+    description: 'Archived Sentinel-1A C-band synthetic aperture radar captures (replaced by S1C/S1D).',
   },
   {
     id: 'sentinel-3a',
