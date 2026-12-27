@@ -100,7 +100,7 @@ const DEFAULT_PREFS = {
   satLighting: true,
   mapLighting: false,
   bordersAboveImagery: false,
-  gaiaSky: false,
+  gaiaSky: true,
   gaiaStars: true,
   nativeResolution: false,
 };
@@ -152,10 +152,23 @@ export function effectiveOverlayState(model, prefs) {
 }
 
 /** Return whether day/night globe lighting is enabled for the active model. */
-export function effectiveLighting(model, prefs) {
+export function effectiveLighting(model, prefs, { globalImageryActive = false, lightingOverride = null } = {}) {
+  if (globalImageryActive) {
+    return lightingOverride !== null ? Boolean(lightingOverride) : false;
+  }
   return model?.lightingGroup === 'satellite'
     ? Boolean(prefs?.satLighting)
     : Boolean(prefs?.mapLighting);
+}
+
+/** Return whether the Real Sky (Gaia Milky Way) backdrop is active. */
+export function effectiveGaiaSky(prefs, batterySaver = false) {
+  return Boolean(prefs?.gaiaSky) && !Boolean(batterySaver);
+}
+
+/** Return whether Gaia catalog stars are overlaid on the Real Sky backdrop. */
+export function effectiveGaiaStars(prefs, batterySaver = false) {
+  return effectiveGaiaSky(prefs, batterySaver) && Boolean(prefs?.gaiaStars);
 }
 
 /** Return the Cesium Viewer useBrowserRecommendedResolution flag for the HiDPI preference. */

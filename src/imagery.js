@@ -49,6 +49,15 @@ import {
   realEarthTileUrl,
   realEarthPreviewUrl,
   mpcMosaicTileUrl,
+  cdseS2TileUrl,
+  cdseTileUrl,
+  groupScenesBySarPol,
+  splitGlobeRect,
+  selectBestCdseS2Datatake,
+  stacPlatformVariants,
+  mosaicDatetimeParam,
+  isGlobalImageryOverlay,
+  computeHiResSwitchAltM,
   bboxIntersectsAny,
   computeOverviewCanvasSize,
   projectBboxToCanvasRect,
@@ -82,6 +91,32 @@ function getEmptyTileCanvas() {
   return emptyTileCanvas;
 }
 
+let tileProbeCanvas = null;
+let tileProbeCtx = null;
+function tileHasVisiblePixels(img) {
+  try {
+    const w = img?.naturalWidth || img?.width || 0;
+    const h = img?.naturalHeight || img?.height || 0;
+    if (!w || !h) return false;
+    if (!tileProbeCanvas) {
+      tileProbeCanvas = document.createElement('canvas');
+      tileProbeCanvas.width = 32;
+      tileProbeCanvas.height = 32;
+      tileProbeCtx = tileProbeCanvas.getContext('2d', { willReadFrequently: true });
+    }
+    if (!tileProbeCtx) return true;
+    tileProbeCtx.clearRect(0, 0, 32, 32);
+    tileProbeCtx.drawImage(img, 0, 0, 32, 32);
+    const data = tileProbeCtx.getImageData(0, 0, 32, 32).data;
+    for (let i = 3; i < data.length; i += 4) {
+      if (data[i] > 4) return true;
+    }
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 export function initImagery({
   viewer,
   earthModel,
@@ -99,14 +134,22 @@ export function initImagery({
 }) {
   const $ = (id) => document.getElementById(id);
 
-  // Planetary Computer supports HTTP/2 multiplexing; raise Cesium's per-host limit from default.
+  // Planetary Computer and same-origin CDSE proxy support HTTP/2 multiplexing;
+  // raise Cesium's per-host limit from the default 6 so tiles refine quickly.
   RequestScheduler.requestsByServer['planetarycomputer.microsoft.com:443'] = 24;
+  if (typeof window !== 'undefined' && window.location?.hostname) {
+    const port = window.location.port || (window.location.protocol === 'https:' ? '443' : '80');
+    RequestScheduler.requestsByServer[`${window.location.hostname}:${port}`] = 24;
+  }
 
   // 10-minute in-memory caches (never bulk-fetch STAC on boot)
   const stacCache = new Map();
   const mosaicCache = new Map();
   const headAgeCache = new Map();
   const gibsTimeCache = new Map();
+  let cdseStatusPromise = null;
+  let cdseCollections = new Set();
+  let cdseDisabledUntilMs = 0;
   const GIBS_DAILY_CACHE_TTL_MS = 15 * 60_000;
   const gibsDailyCache = new Map();
   const gibsDailyInflight = new Map();
@@ -135,7 +178,7 @@ export function initImagery({
   // Active 3D globe overlay state (intentionally survives deselecting a sat)
   let overlayToken = 0;
   let activeOverlay = null; // { key, spec, label, sublabel, layer, footprintEntity, opacity, dateMode, variantIdx, scene }
-  let overlayOpacity = 0.85;
+  let overlayOpacity = 1;
   let cacheBust = 0;
 
   // Lightbox context
@@ -516,28 +559,124 @@ export function initImagery({
     return items;
   }
 
+  async function isCdseReady(col = 's2') {
+    if (Date.now() < cdseDisabledUntilMs) return false;
+    if (!cdseStatusPromise) {
+      const base = String(import.meta.env.BASE_URL || '/');
+      const statusUrl = `${base.endsWith('/') ? base : `${base}/`}api/cdse/status`;
+      cdseStatusPromise = fetch(statusUrl, {
+        credentials: 'omit',
+        signal: AbortSignal.timeout(3000),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!data?.configured) return false;
+          cdseCollections = new Set(Array.isArray(data.collections) ? data.collections : ['s2']);
+          return true;
+        })
+        .catch(() => false);
+    }
+    const ok = await cdseStatusPromise;
+    return ok && cdseCollections.has(col);
+  }
+
+  function disableCdseTemporarily(spec, reason = 'quota', { reloadPanel = true } = {}) {
+    cdseDisabledUntilMs = Date.now() + 15 * 60_000;
+    for (const k of [...stacCache.keys()]) {
+      if (k.startsWith('sentinel-2')) stacCache.delete(k);
+    }
+    const fallbackTarget = spec?.stacProvider === 'mpc-s2' ? 'Planetary Computer' : 'quicklook imagery';
+    const msg = reason === 'quota'
+      ? `Copernicus quota reached — switching to ${fallbackTarget}.`
+      : `Copernicus tiles unavailable — switching to ${fallbackTarget}.`;
+    toast?.(msg, 5000);
+    if (reloadPanel && spec && activeSpec?.id === spec.id) {
+      loadStacForPanel(true);
+    }
+  }
+
+  async function queryCdseSentinel2(spec) {
+    const endpoint = stacEndpointFor('cdse-s2');
+    const headFeatures = await postStacSearch(endpoint, {
+      collections: [spec.collection],
+      limit: 60,
+      sortby: [{ field: 'properties.datetime', direction: 'desc' }],
+      filter: { op: '=', args: [{ property: 'platform' }, spec.platform] },
+      'filter-lang': 'cql2-json',
+    });
+    let chosen = selectBestCdseS2Datatake(headFeatures);
+    const dt = chosen[0]?.properties?.datetime;
+    if (!dt) return [];
+
+    // Fetch full datatake when the initial 60-item window may have truncated it.
+    if (headFeatures.length >= 60 || chosen.length >= 15) {
+      const ms = Date.parse(dt);
+      if (Number.isFinite(ms)) {
+        const dtWindow = `${new Date(ms - 1000).toISOString()}/${new Date(ms + 1000).toISOString()}`;
+        try {
+          const full = await postStacSearch(endpoint, {
+            collections: [spec.collection],
+            limit: 100,
+            datetime: dtWindow,
+            filter: { op: '=', args: [{ property: 'platform' }, spec.platform] },
+            'filter-lang': 'cql2-json',
+          });
+          if (full.length > chosen.length) chosen = full;
+        } catch { /* keep chosen datatake slice */ }
+      }
+    }
+
+    const baseUrl = String(import.meta.env.BASE_URL || '/');
+    const items = chosen
+      .map((f) => normalizeStacItem(f, 'cdse-s2', { baseUrl }))
+      .filter(Boolean);
+    items.sort((a, b) => (b.centerLat - a.centerLat) || (a.centerLon - b.centerLon));
+    return items;
+  }
+
   async function queryStac(spec, withCloudFilter = true) {
     const endpoint = stacEndpointFor(spec.stacProvider);
     if (!endpoint) throw new Error('Unknown STAC provider');
 
     if (spec.fetchAllLatestTimestamp && spec.stacProvider === 'mpc-s2') {
+      if (await isCdseReady('s2')) {
+        try {
+          const cdseItems = await queryCdseSentinel2(spec);
+          if (cdseItems.length) return cdseItems;
+        } catch { /* silently fall back to Planetary Computer */ }
+      }
       try {
-        const headFeatures = await getStacSearch(endpoint, {
+        const platformVariants = stacPlatformVariants(spec.platform);
+        const headFields = '-assets,-links,-stac_extensions,+id,+properties.datetime,+properties.platform';
+        let headFeatures = await getStacSearch(endpoint, {
           collections: [spec.collection],
           limit: 1,
           sortby: '-properties.datetime',
-          query: { platform: { eq: spec.platform } },
-          fields: '-assets,-links,-stac_extensions,+id,+properties.datetime',
+          query: {
+            platform: { in: platformVariants },
+            's2:nodata_pixel_percentage': { lt: 50 },
+          },
+          fields: headFields,
         });
+        if (!headFeatures.length) {
+          headFeatures = await getStacSearch(endpoint, {
+            collections: [spec.collection],
+            limit: 1,
+            sortby: '-properties.datetime',
+            query: { platform: { in: platformVariants } },
+            fields: headFields,
+          });
+        }
         const latestDt = headFeatures[0]?.properties?.datetime;
         if (!latestDt) return [];
+        const resolvedPlatform = headFeatures[0]?.properties?.platform || spec.platform;
 
         const allFeatures = await getStacSearch(endpoint, {
           collections: [spec.collection],
           limit: 200,
           datetime: latestDt,
-          query: { platform: { eq: spec.platform } },
-          fields: '-assets,-links,-stac_extensions,+id,+bbox,+properties.datetime,+properties.platform,+properties.eo:cloud_cover,+properties.s2:mgrs_tile,+properties.s2:nodata_pixel_percentage',
+          query: { platform: { eq: resolvedPlatform } },
+          fields: '-assets,-links,-stac_extensions,+id,+bbox,+geometry,+properties.datetime,+properties.platform,+properties.eo:cloud_cover,+properties.s2:mgrs_tile,+properties.s2:nodata_pixel_percentage',
         });
         const items = allFeatures.map((f) => normalizeStacItem(f, spec.stacProvider)).filter(Boolean);
         items.sort((a, b) => (b.centerLat - a.centerLat) || (a.centerLon - b.centerLon));
@@ -561,7 +700,7 @@ export function initImagery({
         limit: 12,
         sortby: '-properties.datetime',
         query,
-        fields: '-assets,-links,-stac_extensions,+id,+bbox,+properties.datetime,+properties.platform,+properties.eo:cloud_cover',
+        fields: '-assets,-links,-stac_extensions,+id,+bbox,+geometry,+properties.datetime,+properties.platform,+properties.eo:cloud_cover',
       });
       return features.map((f) => normalizeStacItem(f, spec.stacProvider)).filter(Boolean);
     }
@@ -590,8 +729,18 @@ export function initImagery({
     return burst;
   }
 
-  async function registerMpcMosaic(spec, datetime, force = false) {
-    const key = `${spec.collection}:${spec.platform}:${datetime}`;
+  async function registerMpcMosaic(spec, scenes, force = false) {
+    const datetime = mosaicDatetimeParam(scenes);
+    if (!datetime) throw new Error('Missing mosaic datetime');
+    const platform = scenes?.[0]?.platform || spec.platform;
+    const query = { platform: { eq: platform } };
+    const useCloudFilter = !spec.fetchAllLatestTimestamp
+      && Number.isFinite(spec.maxCloud)
+      && scenes.every((s) => !Number.isFinite(s?.cloudCover) || s.cloudCover <= spec.maxCloud);
+    if (useCloudFilter) {
+      query['eo:cloud_cover'] = { lte: spec.maxCloud };
+    }
+    const key = `${spec.collection}:${platform}:${datetime}:${query['eo:cloud_cover']?.lte ?? 'all'}`;
     const cached = mosaicCache.get(key);
     if (!force && cached && Date.now() - cached.ts < CACHE_TTL_MS) return cached.searchId;
 
@@ -602,7 +751,7 @@ export function initImagery({
       body: JSON.stringify({
         collections: [spec.collection],
         datetime,
-        query: { platform: { eq: spec.platform } },
+        query,
       }),
       signal: AbortSignal.timeout(12_000),
     });
@@ -652,46 +801,96 @@ export function initImagery({
     return true;
   }
 
-  function clearGlobeOverlay() {
-    overlayToken++;
-    if (activeOverlay?.removeErrorListener) {
-      try { activeOverlay.removeErrorListener(); } catch { /* ignore */ }
+  function removeOverlayLayers(overlay) {
+    if (!overlay) return;
+    if (overlay.removeErrorListener) {
+      try { overlay.removeErrorListener(); } catch { /* ignore */ }
     }
-    if (activeOverlay?.layer) {
-      try { viewer.imageryLayers.remove(activeOverlay.layer, true); } catch { /* ignore */ }
+    if (overlay.layer) {
+      try { viewer.imageryLayers.remove(overlay.layer, true); } catch { /* ignore */ }
     }
-    if (activeOverlay?.overviewLayer) {
-      try { viewer.imageryLayers.remove(activeOverlay.overviewLayer, true); } catch { /* ignore */ }
+    if (overlay.overviewLayer) {
+      try { viewer.imageryLayers.remove(overlay.overviewLayer, true); } catch { /* ignore */ }
     }
-    for (const extra of activeOverlay?.extraLayers || []) {
+    for (const ov of overlay.overviewLayers || []) {
+      try { viewer.imageryLayers.remove(ov, true); } catch { /* ignore */ }
+    }
+    for (const extra of overlay.extraLayers || []) {
       try { viewer.imageryLayers.remove(extra, true); } catch { /* ignore */ }
     }
+  }
+
+  function clearGlobeOverlay() {
+    overlayToken++;
+    removeOverlayLayers(activeOverlay);
     removeFootprintEntities(activeOverlay?.footprintEntities);
     activeOverlay = null;
-    earthModel?.setImageryActive?.(false);
+    earthModel?.setImageryActive?.(false, { global: false });
     updateHud();
     syncBrowserActiveButtons();
     if (activeSpec && !syncPanelOverlayButtons()) renderPanel();
   }
 
   /**
-   * Wrap a Planetary Computer TiTiler mosaic provider so z < mosaicMinZoom and empty
-   * corners outside the actual STAC scene footprints return an instant 1x1 transparent
-   * canvas without hitting the network.
+   * Wrap a same-origin CDSE Sentinel Hub Process API tile provider so tiles
+   * below z=6 or outside the actual STAC scene footprints return an instant
+   * 1x1 transparent canvas without consuming monthly Processing Units.
    */
-  function createPrunedMosaicProvider(searchId, spec, scenes, rect) {
+  function syncOverviewVisibility() {
+    const ov = activeOverlay;
+    if (!ov || !ov.overviewLayers?.length || ov.minZoom == null) return;
+    if (ov.hiResBlocked) {
+      if (ov.overviewHidden) {
+        for (const l of ov.overviewLayers) l.show = true;
+        ov.overviewHidden = false;
+        viewer.scene.requestRender();
+      }
+      return;
+    }
+    const carto = Cartographic.fromCartesian(viewer.camera.positionWC);
+    const camAlt = carto ? carto.height : Number.POSITIVE_INFINITY;
+    const camLatDeg = carto ? Math.abs(CesiumMath.toDegrees(carto.latitude)) : (ov.centerLat ?? 0);
+    const switchAltM = computeHiResSwitchAltM(ov.minZoom, camLatDeg, {
+      sse: viewer.scene.globe.maximumScreenSpaceError || 2,
+      screenHeightPx: viewer.scene.canvas?.clientHeight || 900,
+      fovyRad: viewer.camera.frustum?.fovy || Math.PI / 3,
+    });
+    if (!ov.overviewHidden && ov.hiResLoaded && camAlt < switchAltM && viewer.scene.globe.tilesLoaded) {
+      for (const l of ov.overviewLayers) l.show = false;
+      ov.overviewHidden = true;
+      viewer.scene.requestRender();
+    } else if (ov.overviewHidden && camAlt >= switchAltM * 1.15) {
+      for (const l of ov.overviewLayers) l.show = true;
+      ov.overviewHidden = false;
+      viewer.scene.requestRender();
+    }
+  }
+
+  function createPrunedCdseTileProvider(tileUrl, spec, scenes, rect, {
+    minZoom: minZoomOpt,
+    maxLevel: maxLevelOpt,
+    onQuotaError,
+    onHiResTileLoaded,
+  } = {}) {
+    const minZoom = minZoomOpt ?? scenes[0]?.minZoom ?? 6;
+    const maxLevel = maxLevelOpt ?? Math.min(scenes[0]?.maxLevel ?? 13, 13);
+    // Keep tileWidth/tileHeight at 256 while the proxy returns crisp 512x512 PNGs
+    // so Cesium treats them as @2x HiDPI tiles and steps up to z>=6 twice as early.
     const provider = new UrlTemplateImageryProvider({
-      url: mpcMosaicTileUrl(searchId, spec.collection),
+      url: tileUrl,
       tilingScheme: new WebMercatorTilingScheme(),
       rectangle: rect,
-      maximumLevel: spec.tileMaxLevel || 15,
-      credit: new Credit(spec.attribution),
+      tileWidth: 256,
+      tileHeight: 256,
+      maximumLevel: maxLevel,
+      credit: new Credit('ESA Copernicus Data Space'),
     });
     const sceneBboxes = scenes
       .map((s) => s?.bbox)
       .filter((b) => Array.isArray(b) && b.length >= 4);
-    const minZoom = spec.mosaicMinZoom ?? 9;
     const origRequestImage = provider.requestImage.bind(provider);
+    let fallbackTriggered = false;
+    let hiResNotified = false;
 
     provider.requestImage = (x, y, level, request) => {
       if (level < minZoom) {
@@ -712,14 +911,127 @@ export function initImagery({
       const p = origRequestImage(x, y, level, request);
       if (!p) return p;
       return p.then(
-        (img) => img ?? getEmptyTileCanvas(),
+        (img) => {
+          if (img && !hiResNotified && tileHasVisiblePixels(img)) {
+            hiResNotified = true;
+            onHiResTileLoaded?.();
+          }
+          return img ?? getEmptyTileCanvas();
+        },
         (err) => {
-          if (err?.statusCode === 204) return getEmptyTileCanvas();
+          const status = err?.statusCode;
+          if (status === 204 || status === 404) return getEmptyTileCanvas();
+          if ((status === 429 || status === 503) && !fallbackTriggered) {
+            fallbackTriggered = true;
+            onQuotaError?.(status);
+            return getEmptyTileCanvas();
+          }
           throw err;
         },
       );
     };
     return provider;
+  }
+
+  /**
+   * Wrap a Planetary Computer TiTiler mosaic provider so z < mosaicMinZoom and empty
+   * corners outside the actual STAC scene footprints return an instant 1x1 transparent
+   * canvas without hitting the network.
+   */
+  function createPrunedMosaicProvider(searchId, spec, scenes, rect, { onHiResTileLoaded } = {}) {
+    const provider = new UrlTemplateImageryProvider({
+      url: mpcMosaicTileUrl(searchId, spec.collection),
+      tilingScheme: new WebMercatorTilingScheme(),
+      rectangle: rect,
+      maximumLevel: spec.tileMaxLevel || 15,
+      credit: new Credit(spec.attribution),
+    });
+    const sceneBboxes = scenes
+      .map((s) => s?.bbox)
+      .filter((b) => Array.isArray(b) && b.length >= 4);
+    const minZoom = spec.mosaicMinZoom ?? 9;
+    const origRequestImage = provider.requestImage.bind(provider);
+    let hiResNotified = false;
+
+    provider.requestImage = (x, y, level, request) => {
+      if (level < minZoom) {
+        return Promise.resolve(getEmptyTileCanvas());
+      }
+      if (sceneBboxes.length) {
+        const tileRect = provider.tilingScheme.tileXYToRectangle(x, y, level);
+        const tileDeg = [
+          CesiumMath.toDegrees(tileRect.west),
+          CesiumMath.toDegrees(tileRect.south),
+          CesiumMath.toDegrees(tileRect.east),
+          CesiumMath.toDegrees(tileRect.north),
+        ];
+        if (!bboxIntersectsAny(tileDeg, sceneBboxes)) {
+          return Promise.resolve(getEmptyTileCanvas());
+        }
+      }
+      const p = origRequestImage(x, y, level, request);
+      if (!p) return p;
+      return p.then(
+        (img) => {
+          if (img && !hiResNotified && tileHasVisiblePixels(img)) {
+            hiResNotified = true;
+            onHiResTileLoaded?.();
+          }
+          return img ?? getEmptyTileCanvas();
+        },
+        (err) => {
+          if (err?.statusCode === 204 || err?.statusCode === 404) return getEmptyTileCanvas();
+          throw err;
+        },
+      );
+    };
+    return provider;
+  }
+
+  /**
+   * Detect exact bounding box `[uMin, uMax, vMin, vMax]` of non-black pixels on
+   * a quicklook image without clamping or rejecting thin swath-edge slivers.
+   */
+  function detectNonBlackImageBounds(img, threshold = 16) {
+    const sw = img.naturalWidth || img.width;
+    const sh = img.naturalHeight || img.height;
+    if (!sw || !sh) return null;
+    try {
+      const probeW = Math.min(128, sw);
+      const probeH = Math.min(128, sh);
+      const pCanvas = document.createElement('canvas');
+      pCanvas.width = probeW;
+      pCanvas.height = probeH;
+      const pCtx = pCanvas.getContext('2d', { willReadFrequently: true });
+      if (!pCtx) return null;
+      pCtx.drawImage(img, 0, 0, probeW, probeH);
+      const data = pCtx.getImageData(0, 0, probeW, probeH).data;
+      let minX = probeW;
+      let maxX = -1;
+      let minY = probeH;
+      let maxY = -1;
+      for (let y = 0; y < probeH; y++) {
+        const rowOff = y * probeW * 4;
+        for (let x = 0; x < probeW; x++) {
+          const i = rowOff + x * 4;
+          if (Math.max(data[i], data[i + 1], data[i + 2]) > threshold) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX < minX || maxY < minY) return null;
+      return {
+        uMin: minX / probeW,
+        uMax: (maxX + 1) / probeW,
+        vMin: minY / probeH,
+        vMax: (maxY + 1) / probeH,
+      };
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -951,7 +1263,7 @@ export function initImagery({
       while (nextIdx < scenes.length && !isStale()) {
         const sc = scenes[nextIdx++];
         if (!sc?.bbox && !sc?.unwrappedBbox) continue;
-        const srcUrl = withCacheBust(sc.thumbUrl || sc.previewUrl, bust);
+        const srcUrl = withCacheBust(sc.overviewUrl || sc.thumbUrl || sc.previewUrl, bust);
         if (!srcUrl) continue;
         const img = await loadSceneThumb(srcUrl);
         if (isStale() || !img || img.naturalWidth === 0) continue;
@@ -960,6 +1272,35 @@ export function initImagery({
           drawPatchWarpedImage(ctx, img, sc.swathPatch, unionBbox, width, height, 12, uvBounds);
         } else if (sc.sarQuad) {
           drawQuadWarpedImage(ctx, img, sc.sarQuad, unionBbox, width, height, 8);
+        } else if (sc.providerKey === 'cdse-s2') {
+          const bounds = detectNonBlackImageBounds(img, 16);
+          if (!bounds) continue;
+          const nw = img.naturalWidth || img.width;
+          const nh = img.naturalHeight || img.height;
+          const sx = bounds.uMin * nw;
+          const sy = bounds.vMin * nh;
+          const sw = Math.max(1, (bounds.uMax - bounds.uMin) * nw);
+          const sh = Math.max(1, (bounds.vMax - bounds.vMin) * nh);
+          const r = projectBboxToCanvasRect(sc.bbox, unionBbox, width, height);
+          if (Array.isArray(sc.footprint) && sc.footprint.length >= 3) {
+            const [uw, us, ue, un] = unionBbox;
+            const spanLon = Math.max(1e-9, ue - uw);
+            const spanLat = Math.max(1e-9, un - us);
+            ctx.save();
+            ctx.beginPath();
+            sc.footprint.forEach(([lon, lat], idx) => {
+              const px = ((lon - uw) / spanLon) * width;
+              const py = ((un - lat) / spanLat) * height;
+              if (idx === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            });
+            ctx.closePath();
+            ctx.clip();
+            ctx.drawImage(img, sx, sy, sw, sh, r.x, r.y, r.width, r.height);
+            ctx.restore();
+          } else {
+            ctx.drawImage(img, sx, sy, sw, sh, r.x, r.y, r.width, r.height);
+          }
         } else {
           const r = projectBboxToCanvasRect(sc.bbox, unionBbox, width, height);
           ctx.drawImage(img, r.x, r.y, r.width, r.height);
@@ -1017,8 +1358,8 @@ export function initImagery({
     return list[0] || null;
   }
 
-  function buildFootprintEntity(sceneOrBbox, { width = 2.5, alpha = 0.95, hex = '#5EC8E5' } = {}) {
-    const h = 1500;
+  function buildFootprintEntity(sceneOrBbox, { width = 2.5, alpha = 0.95, hex = '#5EC8E5', height = 1500 } = {}) {
+    const h = height;
     const parts = Array.isArray(sceneOrBbox?.footprintParts) && sceneOrBbox.footprintParts.length
       ? sceneOrBbox.footprintParts
       : null;
@@ -1045,26 +1386,62 @@ export function initImagery({
         west, south, h,
       );
     }
-    return viewer.entities.add({
+    const entity = viewer.entities.add({
       polyline: {
         positions: Cartesian3.fromDegreesArrayHeights(coords),
         width,
         material: Color.fromCssColorString(hex).withAlpha(alpha),
       },
     });
+    entity._sceneId = sceneOrBbox?.id || '';
+    return entity;
   }
 
   function buildSwathFootprintEntities(scenes, highlightId = '') {
     const out = [];
+    let highlightedScene = null;
     for (const sc of scenes) {
       if (!sc?.bbox && !sc?.footprint) continue;
-      const isHi = highlightId && sc.id === highlightId;
-      const ent = buildFootprintEntity(sc, isHi
-        ? { width: 2.5, alpha: 0.95, hex: '#FFB454' }
-        : { width: 1.2, alpha: 0.5, hex: '#5EC8E5' });
+      if (highlightId && sc.id === highlightId) {
+        highlightedScene = sc;
+        continue;
+      }
+      const ent = buildFootprintEntity(sc, { width: 1.2, alpha: 0.5, hex: '#5EC8E5', height: 1500 });
+      if (ent) out.push(ent);
+    }
+    if (highlightedScene) {
+      const ent = buildFootprintEntity(highlightedScene, { width: 3.2, alpha: 1.0, hex: '#FFB454', height: 2500 });
       if (ent) out.push(ent);
     }
     return out;
+  }
+
+  function syncActiveMosaicHighlight(sceneId) {
+    if (!activeOverlay?.mosaicAll || !activeSpec || activeOverlay.spec.id !== activeSpec.id) return;
+    if (!Array.isArray(activeOverlay.scenes) || !activeOverlay.scenes.length) return;
+    removeFootprintEntities(activeOverlay.footprintEntities);
+    activeOverlay.footprintEntities = buildSwathFootprintEntities(activeOverlay.scenes, sceneId || '');
+    activeOverlay.focusSceneId = sceneId || '';
+    viewer.scene.requestRender();
+  }
+
+  function buildGeoProviders(url, maxLevel, credit, globeRect) {
+    const rects = globeRect ? splitGlobeRect(globeRect) : [];
+    if (!rects.length) {
+      return [new UrlTemplateImageryProvider({
+        url,
+        tilingScheme: new WebMercatorTilingScheme(),
+        maximumLevel: maxLevel,
+        credit,
+      })];
+    }
+    return rects.map((r) => new UrlTemplateImageryProvider({
+      url,
+      tilingScheme: new WebMercatorTilingScheme(),
+      rectangle: Rectangle.fromDegrees(...r),
+      maximumLevel: maxLevel,
+      credit,
+    }));
   }
 
   async function applyGlobeOverlay(spec, opts = {}) {
@@ -1090,6 +1467,13 @@ export function initImagery({
     let removeErrorListener = null;
     let overlayActualIso = null;
     let usedGibsFallback = false;
+    let overlayMinZoom = null;
+    let overlayCenterLat = 0;
+    const markHiResLoaded = () => {
+      if (myToken !== overlayToken || !activeOverlay) return;
+      activeOverlay.hiResLoaded = true;
+      syncOverviewVisibility();
+    };
 
     const bust = opts.cacheBust ?? 0;
 
@@ -1102,24 +1486,16 @@ export function initImagery({
         const goRes = resolveResolutionLabel(spec);
         if (reTime) {
           const url = withCacheBust(realEarthTileUrl(spec.realEarthProduct, reTime), bust);
-          provider = new UrlTemplateImageryProvider({
-            url,
-            tilingScheme: new WebMercatorTilingScheme(),
-            ...(spec.globeRect ? { rectangle: Rectangle.fromDegrees(...spec.globeRect) } : {}),
-            maximumLevel: spec.maxLevel || 7,
-            credit: new Credit('NOAA NESDIS / SSEC RealEarth'),
-          });
+          const list = buildGeoProviders(url, spec.maxLevel || 7, new Credit('NOAA NESDIS / SSEC RealEarth'), spec.globeRect);
+          provider = list[0];
+          extraProviders = list.slice(1);
           overlayActualIso = reTime.iso;
           sublabel = [spec.sensorShort, goRes, formatCaptureTime(reTime.iso)].filter(Boolean).join(' · ');
         } else {
           const url = withCacheBust(gibsWmtsUrl(spec.gibsLayer, 'default', spec.matrixSet, spec.ext), bust);
-          provider = new UrlTemplateImageryProvider({
-            url,
-            tilingScheme: new WebMercatorTilingScheme(),
-            ...(spec.globeRect ? { rectangle: Rectangle.fromDegrees(...spec.globeRect) } : {}),
-            maximumLevel: spec.maxLevel,
-            credit: new Credit(spec.attribution),
-          });
+          const list = buildGeoProviders(url, spec.maxLevel, new Credit(spec.attribution), spec.globeRect);
+          provider = list[0];
+          extraProviders = list.slice(1);
           usedGibsFallback = true;
           sublabel = [spec.sensorShort, goRes, 'NASA GIBS'].filter(Boolean).join(' · ');
         }
@@ -1132,24 +1508,16 @@ export function initImagery({
         if (myToken !== overlayToken) return;
         if (reTime) {
           const url = withCacheBust(realEarthTileUrl(v.realEarthProduct, reTime), bust);
-          provider = new UrlTemplateImageryProvider({
-            url,
-            tilingScheme: new WebMercatorTilingScheme(),
-            ...(spec.globeRect ? { rectangle: Rectangle.fromDegrees(...spec.globeRect) } : {}),
-            maximumLevel: v.realEarthMaxLevel || v.maxLevel || 7,
-            credit: new Credit('JMA / SSEC RealEarth'),
-          });
+          const list = buildGeoProviders(url, v.realEarthMaxLevel || v.maxLevel || 7, new Credit('JMA / SSEC RealEarth'), spec.globeRect);
+          provider = list[0];
+          extraProviders = list.slice(1);
           overlayActualIso = reTime.iso;
           sublabel = [v.label, geoRes, formatCaptureTime(reTime.iso)].filter(Boolean).join(' · ');
         } else {
           const url = withCacheBust(gibsWmtsUrl(v.layer, 'default', v.matrixSet, v.ext), bust);
-          provider = new UrlTemplateImageryProvider({
-            url,
-            tilingScheme: new WebMercatorTilingScheme(),
-            ...(spec.globeRect ? { rectangle: Rectangle.fromDegrees(...spec.globeRect) } : {}),
-            maximumLevel: v.maxLevel,
-            credit: new Credit(spec.attribution),
-          });
+          const list = buildGeoProviders(url, v.maxLevel, new Credit(spec.attribution), spec.globeRect);
+          provider = list[0];
+          extraProviders = list.slice(1);
           usedGibsFallback = true;
           sublabel = [v.label, geoRes, 'Live'].filter(Boolean).join(' · ');
         }
@@ -1210,18 +1578,7 @@ export function initImagery({
         if (!usableClusters.length) return;
         mosaicBbox = usableClusters[0].bbox;
 
-        if (activeOverlay?.removeErrorListener) {
-          try { activeOverlay.removeErrorListener(); } catch { /* ignore */ }
-        }
-        if (activeOverlay?.layer) {
-          try { viewer.imageryLayers.remove(activeOverlay.layer, true); } catch { /* ignore */ }
-        }
-        if (activeOverlay?.overviewLayer) {
-          try { viewer.imageryLayers.remove(activeOverlay.overviewLayer, true); } catch { /* ignore */ }
-        }
-        for (const extra of activeOverlay?.extraLayers || []) {
-          try { viewer.imageryLayers.remove(extra, true); } catch { /* ignore */ }
-        }
+        removeOverlayLayers(activeOverlay);
         removeFootprintEntities(activeOverlay?.footprintEntities);
         if (activeOverlay) activeOverlay = null;
 
@@ -1271,40 +1628,106 @@ export function initImagery({
           toast?.(`Couldn’t drape ${spec.label} swath imagery`, 4000);
           return;
         }
-        provider = built[0];
-        extraProviders = built.slice(1);
-        label = spec.label;
-        const swathRes = resolveResolutionLabel(spec, { scene: scenes[0] });
-        sublabel = [`${scenes.length} tiles`, swathRes || 'Mosaic', latestDt ? formatCaptureTime(latestDt) : '']
-          .filter(Boolean)
-          .join(' · ');
+        const cdseCol = spec.stacProvider === 'cdse-s1' ? 's1' : (spec.stacProvider === 'cdse-s3' ? 's3' : '');
+        const useCdseSwath = Boolean(cdseCol && (await isCdseReady(cdseCol)));
+        if (myToken !== overlayToken) return;
+        const base = String(import.meta.env.BASE_URL || '/');
+        const onQuotaError = (status) => {
+          if (myToken !== overlayToken) return;
+          disableCdseTemporarily(spec, status === 429 ? 'quota' : 'unavailable', { reloadPanel: false });
+          applyGlobeOverlay(spec, { mosaicAll: true, scenes, focusSceneId: opts.focusSceneId, fly: false });
+        };
+        if (useCdseSwath && cdseCol === 's1') {
+          const polGroups = groupScenesBySarPol(scenes);
+          if (polGroups.length) {
+            const allBbox = unionBboxes(scenes) || usableClusters[0].bbox;
+            overlayMinZoom = 6;
+            overlayCenterLat = (allBbox[1] + allBbox[3]) / 2;
+            const groupProviders = polGroups.map((g) => {
+              // Intentionally omit mode/res so mixed EW/IW and HIGH/MEDIUM bursts render seamlessly.
+              const url = cdseTileUrl({ col: 's1', dt: g.dt, pol: g.pol }, base);
+              return createPrunedCdseTileProvider(url, spec, g.scenes, Rectangle.fromDegrees(...g.bbox), {
+                minZoom: 6,
+                maxLevel: 12,
+                onHiResTileLoaded: markHiResLoaded,
+                onQuotaError,
+              });
+            });
+            provider = groupProviders[0];
+            extraProviders = groupProviders.slice(1);
+            overviewPromise = Promise.resolve(built);
+            label = spec.label;
+            const resScene = scenes.find((s) => s.sarRes === 'HIGH') || scenes[0];
+            const cdseRes = resolveResolutionLabel(spec, { scene: resScene, cdseActive: true });
+            sublabel = [`${scenes.length} tiles`, cdseRes, latestDt ? formatCaptureTime(latestDt) : '', 'CDSE']
+              .filter(Boolean)
+              .join(' · ');
+          } else {
+            provider = built[0];
+            extraProviders = built.slice(1);
+            label = spec.label;
+            const swathRes = resolveResolutionLabel(spec, { scene: scenes[0] });
+            sublabel = [`${scenes.length} tiles`, swathRes || 'Mosaic', latestDt ? formatCaptureTime(latestDt) : '']
+              .filter(Boolean)
+              .join(' · ');
+          }
+        } else if (useCdseSwath && cdseCol === 's3') {
+          const swathDt = mosaicDatetimeParam(scenes);
+          if (swathDt) {
+            const allBbox = unionBboxes(scenes) || usableClusters[0].bbox;
+            const url = cdseTileUrl({ col: 's3', dt: swathDt }, base);
+            overlayMinZoom = 6;
+            overlayCenterLat = (allBbox[1] + allBbox[3]) / 2;
+            provider = createPrunedCdseTileProvider(url, spec, scenes, Rectangle.fromDegrees(...allBbox), {
+              minZoom: 6,
+              maxLevel: 9,
+              onHiResTileLoaded: markHiResLoaded,
+              onQuotaError,
+            });
+            overviewPromise = Promise.resolve(built);
+            label = spec.label;
+            const cdseRes = resolveResolutionLabel(spec, { scene: scenes[0], cdseActive: true });
+            sublabel = [`${scenes.length} tiles`, cdseRes, latestDt ? formatCaptureTime(latestDt) : '', 'CDSE']
+              .filter(Boolean)
+              .join(' · ');
+          } else {
+            provider = built[0];
+            extraProviders = built.slice(1);
+            label = spec.label;
+            const swathRes = resolveResolutionLabel(spec, { scene: scenes[0] });
+            sublabel = [`${scenes.length} tiles`, swathRes || 'Mosaic', latestDt ? formatCaptureTime(latestDt) : '']
+              .filter(Boolean)
+              .join(' · ');
+          }
+        } else {
+          provider = built[0];
+          extraProviders = built.slice(1);
+          label = spec.label;
+          const swathRes = resolveResolutionLabel(spec, { scene: scenes[0] });
+          sublabel = [`${scenes.length} tiles`, swathRes || 'Mosaic', latestDt ? formatCaptureTime(latestDt) : '']
+            .filter(Boolean)
+            .join(' · ');
+        }
       } else if (spec.kind === 'stac' && mosaicAll && scenes?.length) {
         const latestDt = scenes[0]?.datetime;
         const bbox = unionBboxes(scenes);
         if (!latestDt || !bbox) return;
         mosaicBbox = bbox;
         const rect = Rectangle.fromDegrees(...bbox);
+        const clusters = clusterScenesForDrape(scenes);
+        const usableClusters = clusters.length ? clusters : [{ scenes, bbox }];
+        const targetCluster = (opts.focusSceneId && usableClusters.find((c) => c.scenes.some((s) => s.id === opts.focusSceneId)))
+          || usableClusters[0];
 
         // Clean up prior overlay and begin flyTo + footprint rendering immediately
         // without waiting for mosaic registration or tile overview stitching.
-        if (activeOverlay?.removeErrorListener) {
-          try { activeOverlay.removeErrorListener(); } catch { /* ignore */ }
-        }
-        if (activeOverlay?.layer) {
-          try { viewer.imageryLayers.remove(activeOverlay.layer, true); } catch { /* ignore */ }
-        }
-        if (activeOverlay?.overviewLayer) {
-          try { viewer.imageryLayers.remove(activeOverlay.overviewLayer, true); } catch { /* ignore */ }
-        }
-        for (const extra of activeOverlay?.extraLayers || []) {
-          try { viewer.imageryLayers.remove(extra, true); } catch { /* ignore */ }
-        }
+        removeOverlayLayers(activeOverlay);
         removeFootprintEntities(activeOverlay?.footprintEntities);
         if (activeOverlay) activeOverlay = null;
 
-        footprintEntities = buildSwathFootprintEntities(scenes);
+        footprintEntities = buildSwathFootprintEntities(scenes, opts.focusSceneId || '');
         const mosaicFlyBox = computePaddedFlyBbox(
-          scenes.map((s) => s?.bbox),
+          targetCluster.scenes.map((s) => s?.bbox),
           { padFraction: 0.18, minPadDeg: 0.5 },
         );
         if (mosaicFlyBox) flyTarget = { type: 'rect', bbox: mosaicFlyBox };
@@ -1326,46 +1749,114 @@ export function initImagery({
           camera?.stopTracking({ levelHorizon: false });
         }
 
-        overviewPromise = buildSwathOverviewProvider(
-          scenes,
-          bbox,
-          new Credit(spec.attribution),
-          bust,
-          () => myToken !== overlayToken,
-        ).catch(() => null);
-
-        let searchId = null;
-        if (scenes.some((s) => s.tileUrl)) {
-          try {
-            searchId = await registerMpcMosaic(spec, latestDt, !!bust);
-          } catch {
-            searchId = null;
-          }
-          if (myToken !== overlayToken) return;
-        }
-        if (searchId) {
-          provider = createPrunedMosaicProvider(searchId, spec, scenes, rect);
+        const isCdseS2 = scenes[0]?.providerKey === 'cdse-s2';
+        let cdseFallbackHandler = null;
+        if (isCdseS2) {
+          overviewPromise = Promise.all(
+            usableClusters.map((c) => buildSwathOverviewProviders(
+              c.scenes,
+              c.bbox,
+              new Credit('ESA Copernicus Data Space'),
+              bust,
+              () => myToken !== overlayToken,
+              2048,
+            ).catch(() => [])),
+          ).then((lists) => lists.flat().filter(Boolean));
+          const cdseTileUrl = scenes[0].tileUrl || cdseS2TileUrl(latestDt, String(import.meta.env.BASE_URL || '/'));
+          cdseFallbackHandler = (status) => {
+            if (myToken !== overlayToken) return;
+            disableCdseTemporarily(spec, status === 429 ? 'quota' : 'unavailable');
+            fetchRecentScenes(spec, true)
+              .then((mpcScenes) => {
+                if (myToken !== overlayToken || !mpcScenes?.length) return;
+                applyGlobeOverlay(spec, { mosaicAll: true, scenes: mpcScenes, focusSceneId: opts.focusSceneId, fly: false });
+              })
+              .catch(() => {});
+          };
+          overlayMinZoom = scenes[0]?.minZoom ?? 6;
+          overlayCenterLat = (bbox[1] + bbox[3]) / 2;
+          provider = createPrunedCdseTileProvider(cdseTileUrl, spec, scenes, rect, {
+            onHiResTileLoaded: markHiResLoaded,
+            onQuotaError: cdseFallbackHandler,
+          });
           label = spec.label;
-          sublabel = `${scenes.length} tiles · 10 m/px · ${formatCaptureTime(latestDt)}`;
+          sublabel = `${scenes.length} tiles · 10 m/px · ${formatCaptureTime(latestDt)} · CDSE`;
         } else {
-          provider = await overviewPromise;
-          overviewPromise = null;
-          if (myToken !== overlayToken) return;
-          if (!provider) {
-            removeFootprintEntities(footprintEntities);
-            toast?.(`Couldn’t load ${spec.label} swath imagery`, 4000);
-            return;
+          overviewPromise = Promise.all(
+            usableClusters.map((c) => buildSwathOverviewProviders(
+              c.scenes,
+              c.bbox,
+              new Credit(spec.attribution),
+              bust,
+              () => myToken !== overlayToken,
+            ).catch(() => [])),
+          ).then((lists) => lists.flat().filter(Boolean));
+
+          let searchId = null;
+          if (scenes.some((s) => s.tileUrl)) {
+            try {
+              searchId = await registerMpcMosaic(spec, scenes, !!bust);
+            } catch {
+              searchId = null;
+            }
+            if (myToken !== overlayToken) return;
           }
-          hiResBlocked = true;
-          label = spec.label;
-          const ovRes = resolveResolutionLabel(spec, { scene: scenes[0], hiResBlocked: true });
-          sublabel = [`${scenes.length} tiles`, ovRes, formatCaptureTime(latestDt)].filter(Boolean).join(' · ');
-          toast?.('High-res zoom tiles from planetarycomputer.microsoft.com are unavailable — showing overview imagery (check Firefox Tracking Protection or ad blocker).', 6000);
+          if (searchId) {
+            overlayMinZoom = spec.mosaicMinZoom ?? 9;
+            overlayCenterLat = (bbox[1] + bbox[3]) / 2;
+            provider = createPrunedMosaicProvider(searchId, spec, scenes, rect, {
+              onHiResTileLoaded: markHiResLoaded,
+            });
+            label = spec.label;
+            const mosaicRes = resolveResolutionLabel(spec, { scene: scenes[0] }) || spec.resolution || '10 m/px';
+            sublabel = `${scenes.length} tiles · ${mosaicRes} · ${formatCaptureTime(latestDt)}`;
+          } else {
+            const builtOverview = await overviewPromise;
+            overviewPromise = null;
+            if (myToken !== overlayToken) return;
+            if (!builtOverview.length) {
+              removeFootprintEntities(footprintEntities);
+              toast?.(`Couldn’t load ${spec.label} swath imagery`, 4000);
+              return;
+            }
+            provider = builtOverview[0];
+            extraProviders = builtOverview.slice(1);
+            hiResBlocked = true;
+            label = spec.label;
+            const ovRes = resolveResolutionLabel(spec, { scene: scenes[0], hiResBlocked: true });
+            sublabel = [`${scenes.length} tiles`, ovRes, formatCaptureTime(latestDt)].filter(Boolean).join(' · ');
+            toast?.('High-res zoom tiles from planetarycomputer.microsoft.com are unavailable — showing overview imagery (check Firefox Tracking Protection or ad blocker).', 6000);
+          }
         }
       } else if (spec.kind === 'stac' && scene) {
         const [west, south, east, north] = scene.bbox;
         const rect = Rectangle.fromDegrees(west, south, east, north);
-        if (scene.tileUrl) {
+        if (scene.providerKey === 'cdse-s2' && scene.tileUrl) {
+          overviewPromise = buildSwathOverviewProviders(
+            [scene],
+            scene.bbox,
+            new Credit('ESA Copernicus Data Space'),
+            bust,
+            () => myToken !== overlayToken,
+            512,
+          ).catch(() => []);
+          overlayMinZoom = scene.minZoom ?? 6;
+          overlayCenterLat = (south + north) / 2;
+          provider = createPrunedCdseTileProvider(scene.tileUrl, spec, [scene], rect, {
+            onHiResTileLoaded: markHiResLoaded,
+            onQuotaError: (status) => {
+              if (myToken !== overlayToken) return;
+              disableCdseTemporarily(spec, status === 429 ? 'quota' : 'unavailable');
+              fetchRecentScenes(spec, true)
+                .then((mpcScenes) => {
+                  if (myToken !== overlayToken || !mpcScenes?.length) return;
+                  const match = mpcScenes.find((s) => s.tileCode && s.tileCode === scene.tileCode) || mpcScenes[0];
+                  applyGlobeOverlay(spec, { scene: match, fly: false });
+                })
+                .catch(() => {});
+            },
+          });
+        } else if (scene.tileUrl) {
           provider = new UrlTemplateImageryProvider({
             url: scene.tileUrl,
             tilingScheme: new WebMercatorTilingScheme(),
@@ -1382,7 +1873,33 @@ export function initImagery({
             () => myToken !== overlayToken,
             1024,
           );
-          if (built.length) {
+          const cdseCol = spec.stacProvider === 'cdse-s1' ? 's1' : (spec.stacProvider === 'cdse-s3' ? 's3' : '');
+          const useCdseScene = Boolean(cdseCol && scene.datetime && (await isCdseReady(cdseCol)));
+          if (myToken !== overlayToken) return;
+          if (useCdseScene) {
+            const url = cdseCol === 's1'
+              ? cdseTileUrl({ col: 's1', dt: scene.datetime, pol: scene.sarPol }, String(import.meta.env.BASE_URL || '/'))
+              : cdseTileUrl({ col: 's3', dt: scene.datetime }, String(import.meta.env.BASE_URL || '/'));
+            const minZoom = 6;
+            const maxLevel = cdseCol === 's3' ? 9 : 12;
+            overlayMinZoom = minZoom;
+            overlayCenterLat = (south + north) / 2;
+            provider = createPrunedCdseTileProvider(url, spec, [scene], rect, {
+              minZoom,
+              maxLevel,
+              onHiResTileLoaded: markHiResLoaded,
+              onQuotaError: (status) => {
+                if (myToken !== overlayToken) return;
+                disableCdseTemporarily(spec, status === 429 ? 'quota' : 'unavailable', { reloadPanel: false });
+                applyGlobeOverlay(spec, { scene, fly: false });
+              },
+            });
+            if (built.length) overviewPromise = Promise.resolve(built);
+            label = `${spec.label}`;
+            const dtStr = scene.datetime ? scene.datetime.slice(0, 16).replace('T', ' ') + 'Z' : '';
+            const cdseRes = resolveResolutionLabel(spec, { scene, cdseActive: true });
+            sublabel = [cdseRes, dtStr, 'CDSE'].filter(Boolean).join(' · ');
+          } else if (built.length) {
             provider = built[0];
             extraProviders = built.slice(1);
           } else if (myToken === overlayToken) {
@@ -1398,10 +1915,12 @@ export function initImagery({
           });
         }
         if (myToken !== overlayToken) return;
-        label = `${spec.label}`;
-        const dtStr = scene.datetime ? scene.datetime.slice(0, 16).replace('T', ' ') + 'Z' : '';
-        const resTag = resolveResolutionLabel(spec, { scene, hiResBlocked });
-        sublabel = [resTag || 'Scene', dtStr].filter(Boolean).join(' · ');
+        if (!sublabel || sublabel === spec.cadence) {
+          label = `${spec.label}`;
+          const dtStr = scene.datetime ? scene.datetime.slice(0, 16).replace('T', ' ') + 'Z' : '';
+          const resTag = resolveResolutionLabel(spec, { scene, hiResBlocked });
+          sublabel = [resTag || 'Scene', dtStr].filter(Boolean).join(' · ');
+        }
       } else if (spec.kind === 'stac' && spec.globeOverlay?.type === 'eumetsat-wms') {
         const olciLatestIso = await fetchEumetsatLayerTime(spec.globeOverlay.layer, !!bust);
         if (myToken !== overlayToken) return;
@@ -1443,7 +1962,9 @@ export function initImagery({
 
       const isMpcTiledProvider =
         (spec.stacProvider === 'mpc-s2' || spec.stacProvider === 'mpc-landsat')
-        && provider instanceof UrlTemplateImageryProvider;
+        && provider instanceof UrlTemplateImageryProvider
+        && !(scenes?.[0]?.providerKey === 'cdse-s2')
+        && !(scene?.providerKey === 'cdse-s2');
 
       const nextLayer = viewer.imageryLayers.addImageryProvider(provider);
       nextLayer.alpha = overlayOpacity;
@@ -1466,11 +1987,13 @@ export function initImagery({
         removeErrorListener = provider.errorEvent.addEventListener((err) => {
           if (myToken !== overlayToken || hiResBlocked) return;
           const status = err?.error?.statusCode;
+          if (status === 204 || status === 404) return;
           tileErrCount++;
           if (!status || tileErrCount >= 2) {
             hiResBlocked = true;
             if (activeOverlay && activeOverlay.layer === nextLayer) {
               activeOverlay.hiResBlocked = true;
+              syncOverviewVisibility();
               updateHud();
               if (activeSpec?.id === spec.id) renderPanel();
             }
@@ -1479,18 +2002,7 @@ export function initImagery({
         });
       }
 
-      if (activeOverlay?.removeErrorListener) {
-        try { activeOverlay.removeErrorListener(); } catch { /* ignore */ }
-      }
-      if (activeOverlay?.layer) {
-        try { viewer.imageryLayers.remove(activeOverlay.layer, true); } catch { /* ignore */ }
-      }
-      if (activeOverlay?.overviewLayer) {
-        try { viewer.imageryLayers.remove(activeOverlay.overviewLayer, true); } catch { /* ignore */ }
-      }
-      for (const extra of activeOverlay?.extraLayers || []) {
-        try { viewer.imageryLayers.remove(extra, true); } catch { /* ignore */ }
-      }
+      removeOverlayLayers(activeOverlay);
       if (!mosaicBbox) {
         removeFootprintEntities(activeOverlay?.footprintEntities);
       }
@@ -1549,6 +2061,7 @@ export function initImagery({
         sublabel,
         layer: nextLayer,
         overviewLayer: null,
+        overviewLayers: [],
         extraLayers,
         removeErrorListener,
         hiResBlocked,
@@ -1560,8 +2073,14 @@ export function initImagery({
         scene,
         mosaicAll,
         scenes,
+        focusSceneId: opts.focusSceneId || '',
+        satNorad: activeSpec?.id === spec.id ? (activeSat?.norad ?? null) : null,
+        minZoom: overlayMinZoom,
+        centerLat: overlayCenterLat,
+        hiResLoaded: false,
+        overviewHidden: false,
       };
-      earthModel?.setImageryActive?.(true);
+      earthModel?.setImageryActive?.(true, { global: isGlobalImageryOverlay(spec, { scene, mosaicAll }) });
       updateHud();
       if (shouldFly) onOverlayApplied?.();
       syncBrowserActiveButtons();
@@ -1571,16 +2090,23 @@ export function initImagery({
       }
 
       if (overviewPromise) {
-        overviewPromise.then((ovProvider) => {
-          if (myToken !== overlayToken || !activeOverlay || activeOverlay.layer !== nextLayer || !ovProvider) {
+        overviewPromise.then((ovProviders) => {
+          const list = Array.isArray(ovProviders) ? ovProviders.filter(Boolean) : (ovProviders ? [ovProviders] : []);
+          if (myToken !== overlayToken || !activeOverlay || activeOverlay.layer !== nextLayer || !list.length) {
             return;
           }
-          const idx = viewer.imageryLayers.indexOf(nextLayer);
-          const ovLayer = idx >= 0
-            ? viewer.imageryLayers.addImageryProvider(ovProvider, idx)
-            : viewer.imageryLayers.addImageryProvider(ovProvider);
-          ovLayer.alpha = overlayOpacity;
-          activeOverlay.overviewLayer = ovLayer;
+          const layers = [];
+          for (const ovProvider of list) {
+            const idx = viewer.imageryLayers.indexOf(nextLayer);
+            const ovLayer = idx >= 0
+              ? viewer.imageryLayers.addImageryProvider(ovProvider, idx)
+              : viewer.imageryLayers.addImageryProvider(ovProvider);
+            ovLayer.alpha = overlayOpacity;
+            layers.push(ovLayer);
+          }
+          activeOverlay.overviewLayer = layers[0] || null;
+          activeOverlay.overviewLayers = layers;
+          syncOverviewVisibility();
         });
       }
 
@@ -1729,9 +2255,34 @@ export function initImagery({
 
     const info = document.createElement('div');
     info.className = 'im-hud-info';
-    const title = document.createElement('span');
-    title.className = 'im-hud-title';
+    const title = document.createElement('button');
+    title.type = 'button';
+    title.className = 'im-hud-title im-hud-title-btn';
     title.textContent = `📷 ${activeOverlay.label}`;
+    title.title = `Open ${activeOverlay.label} details`;
+    title.addEventListener('click', () => {
+      const catalog = getCatalog?.() || [];
+      let idx = -1;
+      if (activeOverlay.satNorad != null) {
+        idx = catalog.findIndex((s) => Number(s.norad) === Number(activeOverlay.satNorad));
+      }
+      if (idx < 0) idx = findCatalogMatch(activeOverlay.spec, catalog);
+      if (idx >= 0) {
+        selectByIndex?.(idx);
+        const panel = $('infopanel');
+        if (panel) {
+          panel.hidden = false;
+          panel.classList.remove('collapsed');
+          const collapseBtn = panel.querySelector('.detail-collapse');
+          if (collapseBtn) {
+            collapseBtn.textContent = '▾';
+            collapseBtn.setAttribute('aria-expanded', 'true');
+            collapseBtn.setAttribute('aria-label', 'Collapse panel');
+            collapseBtn.title = 'Collapse panel';
+          }
+        }
+      }
+    });
     const sub = document.createElement('span');
     sub.className = 'im-hud-sub';
     sub.textContent = activeOverlay.sublabel;
@@ -1787,9 +2338,10 @@ export function initImagery({
     slider.value = String(overlayOpacity);
     slider.setAttribute('aria-label', 'Satellite imagery overlay opacity');
     slider.addEventListener('input', () => {
-      overlayOpacity = Number(slider.value) || 0.85;
+      overlayOpacity = Number(slider.value) || 1;
       if (activeOverlay?.layer) activeOverlay.layer.alpha = overlayOpacity;
       if (activeOverlay?.overviewLayer) activeOverlay.overviewLayer.alpha = overlayOpacity;
+      for (const ov of activeOverlay?.overviewLayers || []) ov.alpha = overlayOpacity;
       for (const extra of activeOverlay?.extraLayers || []) extra.alpha = overlayOpacity;
       if (activeOverlay) activeOverlay.opacity = overlayOpacity;
     });
@@ -1871,6 +2423,7 @@ export function initImagery({
     imgEl.src = url;
     imgEl.alt = `Most recent satellite picture from ${activeSpec.label}`;
     imgEl.classList.toggle('imagery-flip-y', !!modalContext.scene?.flipPreviewY);
+    imgEl.classList.toggle('imagery-flip-x', !!modalContext.scene?.flipPreviewX);
 
     if (activeSpec.kind === 'stac' && modalContext.scene) {
       const s = modalContext.scene;
@@ -1960,7 +2513,7 @@ export function initImagery({
     }
   }
 
-  function renderPreviewBlock(container, spec, url, altText, onRetry, { deferSrc = false, fallbackUrl = '', flipY = false, onLoad = null } = {}) {
+  function renderPreviewBlock(container, spec, url, altText, onRetry, { deferSrc = false, fallbackUrl = '', flipY = false, flipX = false, onLoad = null } = {}) {
     const wrap = document.createElement('div');
     wrap.className = 'imagery-preview-wrap';
 
@@ -1971,7 +2524,7 @@ export function initImagery({
 
     const img = document.createElement('img');
     img.id = 'imagery-preview-img';
-    img.className = `imagery-preview${flipY ? ' imagery-flip-y' : ''}`;
+    img.className = `imagery-preview${flipY ? ' imagery-flip-y' : ''}${flipX ? ' imagery-flip-x' : ''}`;
     img.crossOrigin = 'anonymous';
     img.alt = altText;
     img.loading = 'eager';
@@ -2192,6 +2745,7 @@ export function initImagery({
           () => loadStacForPanel(true),
           {
             flipY: !!scene.flipPreviewY,
+            flipX: !!scene.flipPreviewX,
             onLoad: (loadedImg) => {
               if (!scene.tileUrl && dims?.widthKm && loadedImg.naturalWidth > 0) {
                 const refinedRes = resolveResolutionLabel(spec, {
@@ -2235,7 +2789,8 @@ export function initImagery({
             btn.title = labelParts.join(' · ');
             const im = document.createElement('img');
             im.crossOrigin = 'anonymous';
-            if (sc.flipPreviewY) im.className = 'imagery-flip-y';
+            im.classList.toggle('imagery-flip-y', !!sc.flipPreviewY);
+            im.classList.toggle('imagery-flip-x', !!sc.flipPreviewX);
             im.src = sc.thumbUrl || sc.previewUrl;
             im.alt = sc.tileCode ? `Tile ${sc.tileCode}` : `${thumbNoun} ${idx + 1}`;
             im.loading = 'lazy';
@@ -2248,6 +2803,7 @@ export function initImagery({
             }
             btn.addEventListener('click', () => {
               panelState.selectedSceneIdx = idx;
+              syncActiveMosaicHighlight(sc.id);
               renderPanel();
             });
             strip.appendChild(btn);
@@ -2507,6 +3063,9 @@ export function initImagery({
     const isFallbackOverview = Boolean(spec.supportsMosaic && activeStacScene && !activeStacScene.tileUrl);
     if (isFallbackOverview) {
       credit.textContent = `Overview fallback via ${activeStacScene.sourceLabel}. ${spec.description}`;
+    } else if (activeStacScene?.providerKey === 'cdse-s2') {
+      const resHint = spec.nativeResLabel ? `${spec.nativeResLabel.charAt(0).toUpperCase()}${spec.nativeResLabel.slice(1)}. ` : '';
+      credit.textContent = `${resHint}${spec.description} Source: ESA Copernicus Data Space.`;
     } else {
       const resHint = spec.nativeResLabel ? `${spec.nativeResLabel.charAt(0).toUpperCase()}${spec.nativeResLabel.slice(1)}. ` : '';
       credit.textContent = `${resHint}${spec.description} Source: ${spec.attribution}.`;
@@ -2526,17 +3085,25 @@ export function initImagery({
       panelState.loading = false;
       panelState.scenes = items;
       let bestIdx = 0;
-      let bestCloud = Infinity;
-      items.forEach((sc, idx) => {
-        if (sc.cloudCover != null && sc.cloudCover < bestCloud) {
-          bestCloud = sc.cloudCover;
-          bestIdx = idx;
-        }
-      });
+      const focusedId = activeOverlay?.mosaicAll && activeOverlay.spec.id === activeSpec.id
+        ? activeOverlay.focusSceneId
+        : '';
+      const focusedIdx = focusedId ? items.findIndex((sc) => sc.id === focusedId) : -1;
+      if (focusedIdx >= 0) {
+        bestIdx = focusedIdx;
+      } else {
+        let bestCloud = Infinity;
+        items.forEach((sc, idx) => {
+          if (sc.cloudCover != null && sc.cloudCover < bestCloud) {
+            bestCloud = sc.cloudCover;
+            bestIdx = idx;
+          }
+        });
+      }
       panelState.selectedSceneIdx = bestIdx;
       renderPanel();
-      if (activeSpec.supportsMosaic && items.length > 1 && items[0]?.datetime && items[0]?.tileUrl) {
-        registerMpcMosaic(activeSpec, items[0].datetime, force).catch(() => {});
+      if (activeSpec.supportsMosaic && items.length > 1 && items[0]?.datetime && items[0]?.tileUrl && items[0]?.providerKey !== 'cdse-s2') {
+        registerMpcMosaic(activeSpec, items, force).catch(() => {});
       }
     } catch (err) {
       if (myToken !== panelToken) return;
@@ -2713,6 +3280,11 @@ export function initImagery({
     if (!bordersBtn) return;
     bordersBtn.classList.toggle('active', Boolean(on));
     bordersBtn.setAttribute('aria-pressed', String(Boolean(on)));
+  });
+
+  viewer.camera?.changed?.addEventListener?.(() => syncOverviewVisibility());
+  viewer.scene?.globe?.tileLoadProgressEvent?.addEventListener?.((queued) => {
+    if (queued === 0) syncOverviewVisibility();
   });
 
   refreshList();

@@ -5,12 +5,13 @@ import {
   Cartesian3, PointPrimitiveCollection, JulianDate,
   ScreenSpaceEventHandler, ScreenSpaceEventType, Moon, defined,
   PolylineCollection, DistanceDisplayCondition, Quaternion,
-  CallbackProperty, LabelCollection, TrackingReferenceFrame,
+  CallbackProperty, LabelCollection, TrackingReferenceFrame, ArcType,
 } from 'cesium';
 import 'cesium/Build/Cesium/Widgets/widgets.css';
 import * as satellite from 'satellite.js';
 import { loadCatalog, loadCatalogLocal, loadAbout, cacheExpiresInMs, dataFetchedAt, dataListNote, medianEpochMs, CATEGORIES, categoryOf, isActiveSat, KIND_LABEL } from './data.js';
 import { decodeOwner, decodeSite } from './decode.js';
+import { buildOrbitTrackOffsets } from './orbit.js';
 import { SatSwarm } from './swarm.js';
 import { initMoonView } from './moon.js';
 import { initSystemView } from './solarsystem.js';
@@ -98,6 +99,7 @@ const earthModel = initEarthModel({
   viewer,
   initialBaseLayer: initialEarth.baseLayer,
   initialPrefs: initialEarth.prefs,
+  initialBatterySaver: batterySaver,
 });
 
 // The "◐ Moon" toggle flies to a separate lunar globe (LRO imagery on the
@@ -760,34 +762,55 @@ function clearSelection({ restoreEarthView = false } = {}) {
   syncEarthRenderMode();
 }
 
-// Closed-ellipse orbit track: sample one full period in ECI, then project to the
-// Earth-fixed frame at the current GMST.  Two things move it: Earth's spin
-// (~15°/hr — handled cheaply by re-rotating the samples, renderOrbitTrack) and
-// the orbit plane itself (SGP4 secular J2 precession, ~5°/day for LEO — handled
-// by re-sampling when the sim clock drifts an hour off the sample epoch, onTick).
-// Without both, the satellite visibly walks off its own ring under time-warp.
+// Closed-ellipse orbit track: sample one full period in ECI centered on the
+// current sim epoch with sinh concentration around the satellite so close-up
+// views stay sub-meter smooth and the open J2-precession seam sits on the
+// opposite side of Earth.  Rotation to Earth-fixed coordinates runs inside the
+// polyline CallbackProperty so the ring stays frame-locked with modelEntity.
+function ensureOrbitTrackEntity() {
+  if (!selected || selected.trackEntity) return;
+  selected.trackEntity = viewer.entities.add({
+    polyline: {
+      arcType: ArcType.NONE,
+      positions: new CallbackProperty((time) => {
+        if (!selected?.trackEci?.length) return undefined;
+        const d = time ? JulianDate.toDate(time) : JulianDate.toDate(viewer.clock.currentTime);
+        const gmst = satellite.gstime(d);
+        if (gmst !== selected.trackGmst || !selected.trackPositions || selected.trackPositions.length !== selected.trackEci.length) {
+          renderOrbitTrack(d, gmst);
+        }
+        return selected.trackPositions;
+      }, false),
+      width: 1.4,
+      material: SELECT_COLOR.withAlpha(0.6),
+    },
+  });
+}
+
 function drawOrbitTrack(satrec) {
   if (!$('toggle-orbit').checked || !selected) return;
   const now = JulianDate.toDate(viewer.clock.currentTime);
-  const periodMin = (2 * Math.PI) / satrec.no; // satrec.no = rad/min
-  const samples = 360;
+  const periodMs = ((2 * Math.PI) / satrec.no) * 60_000; // satrec.no = rad/min
+  const offsets = buildOrbitTrackOffsets(periodMs);
   const eci = [];
-  for (let s = 0; s <= samples; s++) {
-    const t = new Date(now.getTime() + (s / samples) * periodMin * 60_000);
+  for (let s = 0; s < offsets.length; s++) {
+    const t = new Date(now.getTime() + offsets[s]);
     const pv = satellite.propagate(satrec, t);
     if (pv?.position) eci.push(pv.position);
   }
   selected.trackEci = eci;   // km, inertial — re-rotated to the current GMST on draw
   selected.trackSampledMs = now.getTime();   // sim epoch these samples were taken at
-  renderOrbitTrack();
+  selected.trackSampledWallMs = performance.now();
+  selected.trackGmst = Number.NaN;
+  renderOrbitTrack(now);
+  ensureOrbitTrackEntity();
+  viewer.scene.requestRender();
 }
 
 // Rotate the stored ECI samples into the Earth-fixed frame at the current GMST.
-// Driven via CallbackProperty + scene.preRender so the orbit ring updates
-// synchronously with the 3D model without rebuilding static geometry every tick.
-function renderOrbitTrack(date = JulianDate.toDate(viewer.clock.currentTime)) {
+function renderOrbitTrack(date = JulianDate.toDate(viewer.clock.currentTime), gmstOverride = undefined) {
   if (!selected?.trackEci) return;
-  const gmst = satellite.gstime(date);
+  const gmst = Number.isFinite(gmstOverride) ? gmstOverride : satellite.gstime(date);
   const cg = Math.cos(gmst), sg = Math.sin(gmst);
   const eci = selected.trackEci;
   let positions = selected.trackPositions;
@@ -806,29 +829,26 @@ function renderOrbitTrack(date = JulianDate.toDate(viewer.clock.currentTime)) {
       );
     }
   }
-  if (!selected.trackEntity) {
-    selected.trackEntity = viewer.entities.add({
-      polyline: {
-        positions: new CallbackProperty(() => selected?.trackPositions || undefined, false),
-        width: 1.4,
-        material: SELECT_COLOR.withAlpha(0.6),
-      },
-    });
-  }
   selected.trackGmst = gmst;
-  viewer.scene.requestRender();
 }
 
+const scratchTrackPos = new Cartesian3();
 viewer.scene.preRender.addEventListener(() => {
   if (!selected?.trackEntity || !selected?.trackEci) return;
   if (document.body.classList.contains('system-mode') || document.body.classList.contains('moon-mode')) return;
   const date = JulianDate.toDate(viewer.clock.currentTime);
-  if (Math.abs(date.getTime() - selected.trackSampledMs) > 900_000) {
+  const simDriftMs = Math.abs(date.getTime() - selected.trackSampledMs);
+  const wallElapsedMs = performance.now() - (selected.trackSampledWallMs || 0);
+  if (simDriftMs > 900_000 && wallElapsedMs >= 250) {
     drawOrbitTrack(selected.satrec);
-  } else {
-    const gmst = satellite.gstime(date);
-    if (following || Math.abs(gmst - selected.trackGmst) > 0.0002) {
-      renderOrbitTrack(date);
+    return;
+  }
+  if (simDriftMs > 60_000 && wallElapsedMs >= 1000) {
+    const satPos = selected.modelEntity?.position?.getValue(viewer.clock.currentTime, scratchTrackPos)
+      || selected.highlight?.position;
+    const camDist = satPos ? Cartesian3.distance(viewer.camera.positionWC, satPos) : Number.POSITIVE_INFINITY;
+    if (following || (Number.isFinite(camDist) && camDist < 500_000)) {
+      drawOrbitTrack(selected.satrec);
     }
   }
 });

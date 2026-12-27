@@ -21,9 +21,21 @@ import {
   eumetsatWmsPreviewUrl,
   noaaStarFullDiskUrl,
   mpcS2PreviewUrl,
+  mpcS2OverviewUrl,
   mpcS2TileUrl,
   mpcMosaicTileUrl,
+  cdseS2TileUrl,
+  cdseTileUrl,
+  extractSarParams,
+  selectBestCdseS2Datatake,
+  stacPlatformVariants,
+  mosaicDatetimeParam,
+  isGlobalImageryOverlay,
+  computeHiResSwitchAltM,
+  groupScenesBySarPol,
+  splitGlobeRect,
   mpcLandsatPreviewUrl,
+  mpcLandsatOverviewUrl,
   mpcLandsatTileUrl,
   bboxIntersectsAny,
   computeOverviewCanvasSize,
@@ -791,10 +803,10 @@ describe('Sentinel-1 SAR quad geometry and swath clustering helpers', () => {
 
   it('extracts descending and ascending SAR image corner quads cleanly', () => {
     expect(extractSarQuad(descFeature)).toEqual({
-      tl: [-27.52, 76.26],
-      tr: [-13.12, 75.03],
-      br: [-18.27, 71.69],
-      bl: [-30.13, 72.72],
+      tl: [-13.12, 75.03],
+      tr: [-27.52, 76.26],
+      br: [-30.13, 72.72],
+      bl: [-18.27, 71.69],
     });
     expect(extractSarQuad(ascFeature)).toEqual({
       tl: [142.65, -5.85],
@@ -822,13 +834,15 @@ describe('Sentinel-1 SAR quad geometry and swath clustering helpers', () => {
     expect(descItem?.orbitState).toBe('descending');
     expect(descItem?.sarMode).toBe('EW');
     expect(descItem?.flipPreviewY).toBeUndefined();
-    expect(descItem?.sarQuad?.tl).toEqual([-27.52, 76.26]);
+    expect(descItem?.flipPreviewX).toBe(true);
+    expect(descItem?.sarQuad?.tl).toEqual([-13.12, 75.03]);
     expect(descItem?.footprint).toHaveLength(4);
 
     const ascItem = normalizeStacItem(ascFeature, 'cdse-s1');
     expect(ascItem?.orbitState).toBe('ascending');
     expect(ascItem?.sarMode).toBe('IW');
     expect(ascItem?.flipPreviewY).toBe(true);
+    expect(ascItem?.flipPreviewX).toBeUndefined();
     expect(ascItem?.sarQuad?.tl).toEqual([142.65, -5.85]);
   });
 
@@ -884,5 +898,214 @@ describe('effective image resolution labels', () => {
     const s3 = byId('sentinel-3a');
     expect(resolveResolutionLabel(s3, { scene: { tileUrl: '' } })).toBe('~2 km/px quicklook');
     expect(resolveResolutionLabel(s3, { isGlobeOverlay: true })).toBe('~1 km/px');
+  });
+});
+
+describe('Landsat mosaic, Sentinel-2 platform casing, and global overlay helpers', () => {
+  it('uses lowercase platform IDs for Sentinel-2 and enables supportsMosaic for Landsat', () => {
+    for (const id of ['sentinel-2a', 'sentinel-2b', 'sentinel-2c']) {
+      const spec = IMAGERY_SPECS.find((s) => s.id === id);
+      expect(spec?.platform).toBe(id);
+    }
+    for (const id of ['landsat-8', 'landsat-9']) {
+      const spec = IMAGERY_SPECS.find((s) => s.id === id);
+      expect(spec?.supportsMosaic).toBe(true);
+      expect(spec?.mosaicMinZoom).toBe(8);
+    }
+  });
+
+  it('builds Landsat C2 L2 mosaic tile URLs with RGB band assets and color formula', () => {
+    const url = mpcMosaicTileUrl('pc1.xyz', 'landsat-c2-l2');
+    expect(url).toBe('https://planetarycomputer.microsoft.com/api/data/v1/mosaic/pc1.xyz/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.webp?collection=landsat-c2-l2&assets=red&assets=green&assets=blue&color_formula=gamma+RGB+2.7,+saturation+1.5,+sigmoidal+RGB+15+0.55&nodata=0');
+  });
+
+  it('builds EPSG:4326-reprojected bbox overview URLs for Sentinel-2 and Landsat and populates overviewUrl', () => {
+    expect(mpcS2OverviewUrl('S2C_ITEM', [10, 20, 11, 21], 256))
+      .toBe('https://planetarycomputer.microsoft.com/api/data/v1/item/bbox/10.000000,20.000000,11.000000,21.000000/256x256.webp?collection=sentinel-2-l2a&item=S2C_ITEM&assets=visual&asset_bidx=visual%7C1,2,3&nodata=0');
+    expect(mpcLandsatOverviewUrl('LC09_ITEM', [137.3, -68.47, 145.08, -65.42], 256))
+      .toBe('https://planetarycomputer.microsoft.com/api/data/v1/item/bbox/137.300000,-68.470000,145.080000,-65.420000/256x256.webp?collection=landsat-c2-l2&item=LC09_ITEM&assets=red&assets=green&assets=blue&color_formula=gamma+RGB+2.7,+saturation+1.5,+sigmoidal+RGB+15+0.55&nodata=0');
+    expect(mpcS2OverviewUrl('', [10, 20, 11, 21])).toBe('');
+    expect(mpcLandsatOverviewUrl('LC09_ITEM', [10, 20])).toBe('');
+
+    const s2 = normalizeStacItem({
+      id: 'S2C_MSIL2A_20261225',
+      bbox: [10, 20, 11, 21],
+      properties: { datetime: '2026-12-25T01:00:00Z', platform: 'sentinel-2c' },
+      assets: {},
+    }, 'mpc-s2');
+    expect(s2?.overviewUrl).toContain('/item/bbox/10.000000,20.000000,11.000000,21.000000/256x256.webp');
+
+    const l9 = normalizeStacItem({
+      id: 'LC09_L2SR_085107',
+      bbox: [137.3, -68.47, 145.08, -65.42],
+      properties: { datetime: '2026-12-23T23:28:47Z', platform: 'landsat-9' },
+      assets: {},
+    }, 'mpc-landsat');
+    expect(l9?.overviewUrl).toContain('/item/bbox/137.300000,-68.470000,145.080000,-65.420000/256x256.webp');
+
+    const es = normalizeStacItem({
+      id: 'S2B_36UXA_20261201_0_L2A',
+      bbox: [34.5, 50.3, 35.9, 50.5],
+      properties: { datetime: '2026-12-01T08:46:14Z', platform: 'sentinel-2b' },
+      assets: { thumbnail: { href: 'https://sentinel-cogs.s3.us-west-2.amazonaws.com/preview.jpg' } },
+    }, 'earthsearch-s2');
+    expect(es?.overviewUrl).toBeUndefined();
+  });
+
+  it('generates deduplicated STAC platform casing variants', () => {
+    expect(stacPlatformVariants('sentinel-2a')).toEqual(['sentinel-2a', 'Sentinel-2A']);
+    expect(stacPlatformVariants('Sentinel-2C')).toEqual(['Sentinel-2C', 'sentinel-2c']);
+    expect(stacPlatformVariants('landsat-9')).toEqual(['landsat-9']);
+    expect(stacPlatformVariants('')).toEqual([]);
+  });
+
+  it('computes exact or padded interval datetime params for MPC mosaic registration', () => {
+    expect(mosaicDatetimeParam([])).toBe('');
+    expect(mosaicDatetimeParam([
+      { datetime: '2026-12-25T01:26:51.025000Z' },
+      { datetime: '2026-12-25T01:26:51.025000Z' },
+    ])).toBe('2026-12-25T01:26:51.025000Z');
+    expect(mosaicDatetimeParam([
+      { datetime: '2026-12-10T09:36:21.986Z' },
+      { datetime: '2026-12-10T10:05:06.673Z' },
+    ])).toBe('2026-12-10T09:36:20.986Z/2026-12-10T10:05:07.673Z');
+  });
+
+  it('identifies global imagery overlays cleanly', () => {
+    const noaa20 = IMAGERY_SPECS.find((s) => s.id === 'noaa-20');
+    const goes = IMAGERY_SPECS.find((s) => s.id === 'goes-east');
+    const s3a = IMAGERY_SPECS.find((s) => s.id === 'sentinel-3a');
+    const l9 = IMAGERY_SPECS.find((s) => s.id === 'landsat-9');
+    expect(isGlobalImageryOverlay(noaa20)).toBe(true);
+    expect(isGlobalImageryOverlay(goes)).toBe(false);
+    expect(isGlobalImageryOverlay(s3a)).toBe(true);
+    expect(isGlobalImageryOverlay(s3a, { scene: { id: 'x' } })).toBe(false);
+    expect(isGlobalImageryOverlay(s3a, { mosaicAll: true })).toBe(false);
+    expect(isGlobalImageryOverlay(l9)).toBe(false);
+    expect(isGlobalImageryOverlay(null)).toBe(false);
+  });
+
+  it('builds CDSE Sentinel-2 tile proxy URLs and picks the newest non-sliver datatake', () => {
+    expect(cdseS2TileUrl('2026-12-26T08:30:29.024000Z', '/'))
+      .toBe('/api/cdse/tile/{z}/{x}/{y}?dt=2026-12-26T08%3A30%3A29.024000Z&v=4');
+    expect(cdseS2TileUrl('2026-12-26T08:30:29.024000Z', '/orbital-tracker'))
+      .toBe('/orbital-tracker/api/cdse/tile/{z}/{x}/{y}?dt=2026-12-26T08%3A30%3A29.024000Z&v=4');
+
+    const features = [
+      { id: 'sliver1', properties: { datetime: '2026-12-26T08:30:29Z', statistics: { nodata: 92 } } },
+      { id: 'sliver2', properties: { datetime: '2026-12-26T08:30:29Z', statistics: { nodata: 81 } } },
+      { id: 'full1', properties: { datetime: '2026-12-26T07:52:39Z', statistics: { nodata: 12 } } },
+      { id: 'edge1', properties: { datetime: '2026-12-26T07:52:39Z', statistics: { nodata: 88 } } },
+    ];
+    expect(selectBestCdseS2Datatake(features).map((f) => f.id)).toEqual(['full1', 'edge1']);
+    expect(selectBestCdseS2Datatake(features.slice(0, 2)).map((f) => f.id)).toEqual(['sliver1', 'sliver2']);
+    expect(selectBestCdseS2Datatake([])).toEqual([]);
+  });
+
+  it('normalizes CDSE Sentinel-2 items with 512px proxy tiles and zipper thumbnails', () => {
+    const item = normalizeStacItem({
+      id: 'S2B_MSIL2A_20261226T075239_N0513_R135_T40VEN_20261226T100405',
+      bbox: [55.0, 61.0, 56.5, 62.0],
+      properties: {
+        datetime: '2026-12-26T07:52:39.024000Z',
+        platform: 'sentinel-2b',
+        'grid:code': 'MGRS-40VEN',
+        'eo:cloud_cover': 4.2,
+        statistics: { nodata: 18.5 },
+      },
+      assets: {
+        thumbnail: { href: 'https://datahub.creodias.eu/odata/v1/Assets(abc-123)/$value' },
+      },
+    }, 'cdse-s2', { baseUrl: '/' });
+
+    expect(item?.providerKey).toBe('cdse-s2');
+    expect(item?.tileCode).toBe('40VEN');
+    expect(item?.noDataPct).toBe(18.5);
+    expect(item?.cloudCover).toBe(4.2);
+    expect(item?.tileSize).toBe(512);
+    expect(item?.minZoom).toBe(6);
+    expect(item?.maxLevel).toBe(14);
+    expect(item?.sourceLabel).toBe('Copernicus CDSE');
+    expect(item?.thumbUrl).toBe('https://zipper.creodias.eu/odata/v1/Assets(abc-123)/$value');
+    expect(item?.tileUrl).toBe('/api/cdse/tile/{z}/{x}/{y}?dt=2026-12-26T07%3A52%3A39.024000Z&v=4');
+  });
+
+  it('builds CDSE URLs for s1/s3, extracts SAR params, and resolves CDSE active resolution labels', () => {
+    expect(cdseTileUrl({ col: 's1', dt: '2026-12-26T08:19:16Z', mode: 'IW', pol: 'DV', res: 'HIGH' }, '/'))
+      .toBe('/api/cdse/tile/{z}/{x}/{y}?col=s1&dt=2026-12-26T08%3A19%3A16Z&pol=DV&mode=IW&res=HIGH&v=4');
+    expect(cdseTileUrl({ col: 's3', dt: '2026-12-26T08:00:00Z/2026-12-26T08:12:00Z' }, '/'))
+      .toBe('/api/cdse/tile/{z}/{x}/{y}?col=s3&dt=2026-12-26T08%3A00%3A00Z%2F2026-12-26T08%3A12%3A00Z&v=4');
+
+    expect(extractSarParams({
+      id: 'S1C_EW_GRDM_1SDH_20261226T091333',
+      properties: { 'sar:instrument_mode': 'EW', 'sar:polarizations': ['HH', 'HV'] },
+    })).toEqual({ sarMode: 'EW', sarPol: 'DH', sarRes: 'MEDIUM' });
+    expect(extractSarParams({
+      id: 'S1D_IW_GRDH_1SSH_20261226T082934',
+      properties: {},
+    })).toEqual({ sarMode: 'IW', sarPol: 'SH', sarRes: 'HIGH' });
+
+    const s1c = IMAGERY_SPECS.find((s) => s.id === 'sentinel-1c');
+    const s3a = IMAGERY_SPECS.find((s) => s.id === 'sentinel-3a');
+    expect(resolveResolutionLabel(s1c, { scene: { sarRes: 'HIGH' }, cdseActive: true })).toBe('~10 m/px SAR');
+    expect(resolveResolutionLabel(s1c, { scene: { sarRes: 'MEDIUM' }, cdseActive: true })).toBe('~25–40 m/px SAR');
+    expect(resolveResolutionLabel(s3a, { cdseActive: true })).toBe('300 m/px OLCI');
+  });
+
+  it('computes conservative Cesium overview->hi-res switch altitudes by zoom and latitude', () => {
+    const z6Eq = computeHiResSwitchAltM(6, 0);
+    const z6Mid = computeHiResSwitchAltM(6, 40);
+    const z6High = computeHiResSwitchAltM(6, 60);
+    const z9Eq = computeHiResSwitchAltM(9, 0);
+    expect(z6Eq).toBeGreaterThan(700_000);
+    expect(z6Eq).toBeLessThan(900_000);
+    expect(z6Mid).toBe(z6Eq);
+    expect(z6High).toBeLessThan(z6Eq);
+    expect(z9Eq).toBeLessThan(z6Eq / 4);
+    expect(computeHiResSwitchAltM(-1, 0)).toBe(0);
+    expect(computeHiResSwitchAltM(Number.NaN, 0)).toBe(0);
+  });
+
+  it('groups Sentinel-1 bursts by polarization while keeping mixed EW/IW scenes together', () => {
+    // S1C case: 1 EW + 3 IW, all SH -> single SH group
+    const s1c = [
+      { id: 'ew', datetime: '2026-12-27T11:47:22Z', sarMode: 'EW', sarPol: 'SH', bbox: [112, -65, 123, -59] },
+      { id: 'iw1', datetime: '2026-12-27T11:46:45Z', sarMode: 'IW', sarPol: 'SH', bbox: [119, -66.5, 126, -63.7] },
+      { id: 'iw2', datetime: '2026-12-27T11:46:20Z', sarMode: 'IW', sarPol: 'SH', bbox: [121, -67.8, 128, -65.2] },
+    ];
+    const g1 = groupScenesBySarPol(s1c);
+    expect(g1).toHaveLength(1);
+    expect(g1[0].pol).toBe('SH');
+    expect(g1[0].scenes).toHaveLength(3);
+    expect(g1[0].bbox).toEqual([112, -67.8, 128, -59]);
+
+    // S1A case: 2 SV + 4 DV -> 2 groups, largest (DV) first
+    const s1a = [
+      { id: 'sm1', datetime: '2026-06-29T19:41:51Z', sarPol: 'SV', bbox: [143.9, -39.6, 145.1, -38.7] },
+      { id: 'sm2', datetime: '2026-06-29T19:41:23Z', sarPol: 'SV', bbox: [144.1, -38.9, 145.6, -37.0] },
+      { id: 'iw1', datetime: '2026-06-29T19:40:52Z', sarPol: 'DV', bbox: [142.0, -36.4, 145.2, -34.5] },
+      { id: 'iw2', datetime: '2026-06-29T19:40:27Z', sarPol: 'DV', bbox: [142.5, -35.2, 145.7, -33.0] },
+      { id: 'iw3', datetime: '2026-06-29T19:40:02Z', sarPol: 'DV', bbox: [143.0, -33.7, 146.2, -31.5] },
+      { id: 'iw4', datetime: '2026-06-29T19:39:37Z', sarPol: 'DV', bbox: [143.5, -32.2, 146.6, -30.1] },
+    ];
+    const g2 = groupScenesBySarPol(s1a);
+    expect(g2.map((g) => [g.pol, g.scenes.length])).toEqual([['DV', 4], ['SV', 2]]);
+    expect(groupScenesBySarPol([])).toEqual([]);
+  });
+
+  it('splits antimeridian-wrapping globeRect bounds into non-wrapping halves', () => {
+    expect(splitGlobeRect([-156.2, -81.3, 6.2, 81.3])).toEqual([[-156.2, -81.3, 6.2, 81.3]]);
+    expect(splitGlobeRect([143.0, -81.3, -55.0, 81.3])).toEqual([
+      [143.0, -81.3, 180, 81.3],
+      [-180, -81.3, -55.0, 81.3],
+    ]);
+    expect(splitGlobeRect([80.0, -60.0, -160.0, 60.0])).toEqual([
+      [80.0, -60.0, 180, 60.0],
+      [-180, -60.0, -160.0, 60.0],
+    ]);
+    expect(splitGlobeRect([180, -60, -160, 60])).toEqual([[-180, -60, -160, 60]]);
+    expect(splitGlobeRect([80, -60, -180, 60])).toEqual([[80, -60, 180, 60]]);
+    expect(splitGlobeRect(null)).toEqual([]);
+    expect(splitGlobeRect([0, 60, 10, 50])).toEqual([]);
   });
 });

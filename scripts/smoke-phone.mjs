@@ -286,9 +286,9 @@ try {
   await sleep(200);
 
   // ---------------------------------------------------------------- ground station, placed by a tap
-  if (!(await O(() => document.getElementById('sec-stations').open))) {
-    await O(() => document.querySelector('#sec-stations > summary').scrollIntoView({ block: 'center' }));
-    await p.locator('#sec-stations > summary').tap();
+  if (!(await O(() => document.getElementById('sec-ground').open))) {
+    await O(() => document.querySelector('#sec-ground > summary').scrollIntoView({ block: 'center' }));
+    await p.locator('#sec-ground > summary').tap();
     await sleep(200);
   }
   await O(() => document.getElementById('toggle-station').scrollIntoView({ block: 'center' }));

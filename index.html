@@ -405,12 +405,12 @@
         <label class="legend-row"><input type="checkbox" id="toggle-earth-lighting" checked />Day / night shading</label>
         <div class="legend-divider"></div>
         <div class="earth-gaia-row">
-          <label class="legend-row" title="Replace the stock starbox with ESA’s Gaia Milky Way backdrop"><input type="checkbox" id="toggle-earth-gaia-sky" />Gaia sky</label>
-          <label class="legend-row earth-opt-row" id="earth-gaia-stars-row" title="Overlay real stars on the Gaia sky"><input type="checkbox" id="toggle-earth-gaia-stars" checked />Stars</label>
+          <label class="legend-row earth-opt-row" id="earth-gaia-sky-row" title="True Milky Way all-sky imagery from ESA’s Gaia mission (disabled automatically in Battery saver)"><input type="checkbox" id="toggle-earth-gaia-sky" checked />Real sky</label>
+          <label class="legend-row earth-opt-row" id="earth-gaia-stars-row" title="Overlay real star positions from ESA’s Gaia catalog on the sky backdrop"><input type="checkbox" id="toggle-earth-gaia-stars" checked />Stars</label>
         </div>
         <div class="legend-divider"></div>
         <label class="legend-row" title="Render at your display's native pixel density (HiDPI) instead of CSS pixels for sharper satellite dots and orbit tracks; uses more GPU"><input type="checkbox" id="toggle-earth-hidpi" />Native resolution (HiDPI)<span class="count" id="earth-hidpi-ratio">1×</span></label>
-        <label class="legend-row" title="Cap at 30 fps, disable MSAA &amp; blur, coarser globe tiles, and slower satellite updates to save CPU and battery"><input type="checkbox" id="toggle-battery-saver" />Battery saver <span class="count" id="battery-saver-badge">Off</span></label>
+        <label class="legend-row" title="Cap at 30 fps, disable MSAA, blur &amp; Real sky, coarser globe tiles, and slower satellite updates to save CPU and battery"><input type="checkbox" id="toggle-battery-saver" />Battery saver <span class="count" id="battery-saver-badge">Off</span></label>
       </div>
     </details>
 
@@ -457,9 +457,10 @@
       </div>
     </details>
 
-    <details id="sec-stations" class="legend-section">
-      <summary class="legend-sec-head"><span>📡 Ground Stations</span><span class="sec-chevron" aria-hidden="true">▾</span></summary>
+    <details id="sec-ground" class="legend-section">
+      <summary class="legend-sec-head"><span>📡 Ground Segment &amp; Launches</span><span class="sec-chevron" aria-hidden="true">▾</span></summary>
       <div class="legend-sec-body">
+        <div class="legend-title">Ground stations</div>
         <label class="legend-row"><input type="checkbox" id="toggle-gs-pins" checked />Station pins on globe <span class="count" id="gs-count">—</span></label>
         <div id="gs-cat-filter" class="group-row gs-cat-row"></div>
         <div id="gs-list" class="sub-scroll-list"></div>
@@ -484,12 +485,9 @@
         </div>
         <div id="station-gnss-box" class="gnss-box" hidden></div>
         <div id="pass-list"></div>
-      </div>
-    </details>
 
-    <details id="sec-launches" class="legend-section">
-      <summary class="legend-sec-head"><span>🚀 Launch Sites &amp; Launches</span><span class="sec-chevron" aria-hidden="true">▾</span></summary>
-      <div class="legend-sec-body">
+        <div class="legend-divider"></div>
+        <div class="legend-title">Launch sites &amp; launches</div>
         <label class="legend-row"><input type="checkbox" id="toggle-launch-sites" checked />Spaceports on globe <span class="count" id="site-count">—</span></label>
         <label class="legend-row"><input type="checkbox" id="toggle-tbd-launches" />Show TBD placeholders <span class="count" id="tbd-count">—</span></label>
         <div class="legend-title legend-title-sub">Upcoming launches <span class="count" id="launch-count">—</span></div>

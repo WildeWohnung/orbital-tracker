@@ -482,6 +482,15 @@ export function mpcS2PreviewUrl(itemId, size = 400) {
 }
 
 /**
+ * Microsoft Planetary Computer EPSG:4326-reprojected bbox overview WebP URL for a Sentinel-2 L2A item.
+ */
+export function mpcS2OverviewUrl(itemId, bbox, size = 256) {
+  if (!itemId || !Array.isArray(bbox) || bbox.length < 4) return '';
+  const b = bbox.slice(0, 4).map((v) => Number(v).toFixed(6)).join(',');
+  return `https://planetarycomputer.microsoft.com/api/data/v1/item/bbox/${b}/${size}x${size}.webp?collection=sentinel-2-l2a&item=${encodeURIComponent(itemId)}&assets=visual&asset_bidx=visual%7C1,2,3&nodata=0`;
+}
+
+/**
  * Microsoft Planetary Computer TiTiler XYZ tile URL template for native 10 m/px Sentinel-2 L2A.
  */
 export function mpcS2TileUrl(itemId) {
@@ -492,7 +501,83 @@ export function mpcS2TileUrl(itemId) {
  * Microsoft Planetary Computer TiTiler Mosaic XYZ tile URL template for a registered searchId.
  */
 export function mpcMosaicTileUrl(searchId, collection = 'sentinel-2-l2a') {
+  if (collection === 'landsat-c2-l2') {
+    return `https://planetarycomputer.microsoft.com/api/data/v1/mosaic/${encodeURIComponent(searchId)}/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.webp?collection=landsat-c2-l2&assets=red&assets=green&assets=blue&color_formula=gamma+RGB+2.7,+saturation+1.5,+sigmoidal+RGB+15+0.55&nodata=0`;
+  }
   return `https://planetarycomputer.microsoft.com/api/data/v1/mosaic/${encodeURIComponent(searchId)}/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.webp?collection=${encodeURIComponent(collection)}&assets=visual&asset_bidx=visual%7C1,2,3&nodata=0`;
+}
+
+/**
+ * Return deduplicated platform casing variants for STAC queries so feeds that
+ * switch between title-case (e.g. 'Sentinel-2A') and lowercase ('sentinel-2a')
+ * always return the latest captures.
+ */
+export function stacPlatformVariants(platform) {
+  const raw = String(platform || '').trim();
+  if (!raw) return [];
+  const out = new Set([raw, raw.toLowerCase()]);
+  const m = /^sentinel-2([a-z])$/i.exec(raw);
+  if (m) out.add(`Sentinel-2${m[1].toUpperCase()}`);
+  return [...out];
+}
+
+/**
+ * Compute the STAC `datetime` parameter for registering a Planetary Computer
+ * mosaic: exact timestamp when all scenes share one datatake (Sentinel-2), or a
+ * padded `min/max` interval for multi-scene pass bursts (Landsat).
+ */
+export function mosaicDatetimeParam(scenes) {
+  if (!Array.isArray(scenes) || !scenes.length) return '';
+  let minMs = Infinity;
+  let maxMs = -Infinity;
+  let singleDt = '';
+  for (const s of scenes) {
+    const dt = s?.datetime;
+    const ms = typeof dt === 'string' ? Date.parse(dt) : NaN;
+    if (!Number.isFinite(ms)) continue;
+    if (ms < minMs) minMs = ms;
+    if (ms > maxMs) maxMs = ms;
+    if (!singleDt) singleDt = dt;
+  }
+  if (!Number.isFinite(minMs)) return '';
+  if (minMs === maxMs) return singleDt;
+  return `${new Date(minMs - 1000).toISOString()}/${new Date(maxMs + 1000).toISOString()}`;
+}
+
+/**
+ * Return true when an imagery overlay covers the entire globe (daily polar
+ * mosaics and daily global Sentinel-3 OLCI), where day/night shading should
+ * default to off.
+ */
+export function isGlobalImageryOverlay(spec, { scene = null, mosaicAll = false } = {}) {
+  if (!spec) return false;
+  if (spec.kind === 'gibs-daily') return true;
+  return spec.kind === 'stac' && !scene && !mosaicAll && Boolean(spec.globeOverlay);
+}
+
+/**
+ * Compute the conservative camera altitude (meters) below which Cesium's
+ * EllipsoidTerrainProvider + ImageryLayer level selector requests
+ * `imageryLevel >= minZoom` for 256-px WebMercator tiles (with 0.85 margin).
+ */
+export function computeHiResSwitchAltM(
+  minZoom,
+  latDeg = 0,
+  { sse = 2, screenHeightPx = 900, fovyRad = Math.PI / 3 } = {},
+) {
+  const z = Number(minZoom);
+  if (!Number.isFinite(z) || z < 0) return 0;
+  const safeSse = Number.isFinite(sse) && sse > 0 ? sse : 2;
+  const safeH = Number.isFinite(screenHeightPx) && screenHeightPx > 0 ? screenHeightPx : 900;
+  const safeFovy = Number.isFinite(fovyRad) && fovyRad > 0 && fovyRad < Math.PI ? fovyRad : Math.PI / 3;
+  const R = 6_378_137;
+  const l0Err = (R * Math.PI) / 65;
+  const cosLat = Math.max(0.2, Math.cos((Math.abs(Number(latDeg) || 0) * Math.PI) / 180));
+  const offset = Math.round(Math.log2((65 * 2 * cosLat) / 256));
+  const reqLevel = Math.max(0, Math.ceil(z - offset));
+  const sseDenom = (2 * Math.tan(safeFovy / 2)) / safeH;
+  const altM = l0Err / (Math.pow(2, reqLevel) * safeSse * sseDenom);
+  return Math.max(0, Math.round(altM * 0.85));
 }
 
 /**
@@ -567,21 +652,17 @@ export function extractFootprintRing(feature) {
 
 /**
  * Map a 4-corner Sentinel-1 CDSE Polygon geometry `[P0=EndNear, P1=StartNear, P2=StartFar, P3=EndFar]`
- * plus `sat:orbit_state` into exact image corners `{ tl, tr, br, bl }` in `[lon, lat]`.
+ * into exact image corners `{ tl, tr, br, bl }` in `[lon, lat]`.
  *
- * Descending (`north -> south`, right-looking West): `P2=NW, P1=NE, P0=SE, P3=SW`.
- * Ascending (`south -> north`, right-looking East): ESA quick-look row 0 is Start (South),
- * bottom row is End (North), Near-Range (West) on left: `P1=SW, P2=SE, P3=NE, P0=NW`.
+ * ESA GRD quick-look PNGs are always stored in raw radar geometry regardless of
+ * ascending/descending orbit: row 0 = Start (`P1 -> P2`), bottom row = End (`P0 -> P3`),
+ * col 0 = Near-Range (`P1 -> P0`), right col = Far-Range (`P2 -> P3`).
  */
 export function extractSarQuad(feature) {
   const ring = extractFootprintRing(feature);
   if (!ring || ring.length !== 4) return null;
   const [p0, p1, p2, p3] = ring;
-  const orbitState = String(feature?.properties?.['sat:orbit_state'] || '').toLowerCase();
-  if (orbitState === 'ascending') {
-    return { tl: p1, tr: p2, br: p3, bl: p0 };
-  }
-  return { tl: p2, tr: p1, br: p0, bl: p3 };
+  return { tl: p1, tr: p2, br: p3, bl: p0 };
 }
 
 function stripClosingVertex(raw) {
@@ -1116,6 +1197,15 @@ export function mpcLandsatPreviewUrl(itemId, size = 400) {
 }
 
 /**
+ * Microsoft Planetary Computer EPSG:4326-reprojected bbox overview WebP URL for a Landsat Collection 2 L2 item.
+ */
+export function mpcLandsatOverviewUrl(itemId, bbox, size = 256) {
+  if (!itemId || !Array.isArray(bbox) || bbox.length < 4) return '';
+  const b = bbox.slice(0, 4).map((v) => Number(v).toFixed(6)).join(',');
+  return `https://planetarycomputer.microsoft.com/api/data/v1/item/bbox/${b}/${size}x${size}.webp?collection=landsat-c2-l2&item=${encodeURIComponent(itemId)}&assets=red&assets=green&assets=blue&color_formula=gamma+RGB+2.7,+saturation+1.5,+sigmoidal+RGB+15+0.55&nodata=0`;
+}
+
+/**
  * Microsoft Planetary Computer TiTiler XYZ tile URL template for native 30 m/px Landsat C2 L2.
  */
 export function mpcLandsatTileUrl(itemId) {
@@ -1123,6 +1213,10 @@ export function mpcLandsatTileUrl(itemId) {
 }
 
 const STAC_PROVIDER_META = {
+  'cdse-s2': {
+    endpoint: 'https://stac.dataspace.copernicus.eu/v1/search',
+    sourceLabel: 'Copernicus CDSE',
+  },
   'mpc-s2': {
     endpoint: 'https://planetarycomputer.microsoft.com/api/stac/v1/search',
     sourceLabel: 'Planetary Computer',
@@ -1147,6 +1241,45 @@ const STAC_PROVIDER_META = {
 
 export function stacEndpointFor(providerKey) {
   return STAC_PROVIDER_META[providerKey]?.endpoint || '';
+}
+
+/**
+ * Group Sentinel-1 scenes by normalized polarization (`DV`/`DH`/`SV`/`SH`),
+ * sorted by descending scene count so the dominant polarization is first.
+ */
+export function groupScenesBySarPol(scenes) {
+  if (!Array.isArray(scenes) || !scenes.length) return [];
+  const byPol = new Map();
+  for (const sc of scenes) {
+    const pol = String(sc?.sarPol || 'DV').trim().toUpperCase() || 'DV';
+    if (!byPol.has(pol)) byPol.set(pol, []);
+    byPol.get(pol).push(sc);
+  }
+  return [...byPol.entries()]
+    .sort((a, b) => b[1].length - a[1].length)
+    .map(([pol, groupScenes]) => ({
+      pol,
+      scenes: groupScenes,
+      dt: mosaicDatetimeParam(groupScenes),
+      bbox: unionBboxes(groupScenes),
+    }))
+    .filter((g) => Boolean(g.dt && g.bbox));
+}
+
+/**
+ * Split a `[west, south, east, north]` degree rectangle into 1 or 2
+ * non-antimeridian-wrapping rectangles so Cesium `Rectangle.intersection()`
+ * never discards the western side across `±180°`.
+ */
+export function splitGlobeRect(globeRect) {
+  if (!Array.isArray(globeRect) || globeRect.length < 4) return [];
+  const [w, s, e, n] = globeRect.slice(0, 4).map(Number);
+  if (![w, s, e, n].every(Number.isFinite) || s >= n) return [];
+  if (w <= e) return [[w, s, e, n]];
+  const out = [];
+  if (w < 180) out.push([w, s, 180, n]);
+  if (e > -180) out.push([-180, s, e, n]);
+  return out;
 }
 
 /**
@@ -1177,10 +1310,99 @@ export function stacGetSearchUrl(endpoint, {
 }
 
 /**
+ * Build the same-origin Cloudflare Pages Function URL template for 512x512 RGBA
+ * Sentinel-2 L2A tiles rendered via the CDSE Sentinel Hub Process API.
+ */
+export function cdseS2TileUrl(datetime, baseUrl = '/') {
+  return cdseTileUrl({ col: 's2', dt: datetime }, baseUrl);
+}
+
+export const CDSE_TILE_VERSION = '4';
+
+/**
+ * Build the same-origin Cloudflare Pages Function URL template for 512x512 RGBA
+ * tiles rendered via the CDSE Sentinel Hub Process API (`s2`, `s1`, or `s3`).
+ */
+export function cdseTileUrl({ col = 's2', dt = '', mode = '', pol = '', res = '' } = {}, baseUrl = '/') {
+  const raw = String(baseUrl || '/').trim() || '/';
+  const base = raw.endsWith('/') ? raw : `${raw}/`;
+  const cleanCol = String(col || 's2').trim().toLowerCase();
+  const sp = new URLSearchParams();
+  if (cleanCol !== 's2') sp.set('col', cleanCol);
+  sp.set('dt', String(dt || ''));
+  if (cleanCol === 's1') {
+    if (pol) sp.set('pol', String(pol).toUpperCase());
+    if (mode) sp.set('mode', String(mode).toUpperCase());
+    if (res) sp.set('res', String(res).toUpperCase());
+  }
+  sp.set('v', CDSE_TILE_VERSION);
+  return `${base}api/cdse/tile/{z}/{x}/{y}?${sp.toString()}`;
+}
+
+/**
+ * Extract Sentinel-1 acquisition mode, polarization code (`DV`/`DH`/`SV`/`SH`),
+ * and resolution tier (`HIGH`/`MEDIUM`) from a CDSE STAC feature.
+ */
+export function extractSarParams(feature) {
+  const props = feature?.properties || {};
+  const id = String(feature?.id || '').toUpperCase();
+  const rawMode = String(props['sar:instrument_mode'] || '').toUpperCase();
+  let sarMode = rawMode;
+  if (!sarMode) {
+    const m = /^S1[A-D]_(IW|EW|SM)_/.exec(id);
+    if (m) sarMode = m[1];
+  }
+
+  let sarPol = '';
+  const pols = Array.isArray(props['sar:polarizations'])
+    ? props['sar:polarizations'].map((p) => String(p).toUpperCase())
+    : [];
+  if (pols.includes('VV') && pols.includes('VH')) sarPol = 'DV';
+  else if (pols.includes('HH') && pols.includes('HV')) sarPol = 'DH';
+  else if (pols.includes('VV')) sarPol = 'SV';
+  else if (pols.includes('HH')) sarPol = 'SH';
+  else if (id.includes('_1SDV_')) sarPol = 'DV';
+  else if (id.includes('_1SDH_')) sarPol = 'DH';
+  else if (id.includes('_1SSV_')) sarPol = 'SV';
+  else if (id.includes('_1SSH_')) sarPol = 'SH';
+
+  let sarRes = '';
+  if (id.includes('_GRDH_')) sarRes = 'HIGH';
+  else if (id.includes('_GRDM_')) sarRes = 'MEDIUM';
+
+  return { sarMode, sarPol, sarRes };
+}
+
+/**
+ * Group CDSE Sentinel-2 STAC features by `properties.datetime` (preserving
+ * descending recency) and return all features belonging to the newest datatake
+ * that contains at least one non-sliver tile (`statistics.nodata < 50`).
+ */
+export function selectBestCdseS2Datatake(features) {
+  if (!Array.isArray(features) || !features.length) return [];
+  const groups = new Map();
+  for (const f of features) {
+    const dt = f?.properties?.datetime;
+    if (!dt) continue;
+    if (!groups.has(dt)) groups.set(dt, []);
+    groups.get(dt).push(f);
+  }
+  if (!groups.size) return [];
+  for (const list of groups.values()) {
+    const hasFullTile = list.some((f) => {
+      const nd = Number(f?.properties?.statistics?.nodata);
+      return Number.isFinite(nd) ? nd < 50 : true;
+    });
+    if (hasFullTile) return list;
+  }
+  return groups.values().next().value || [];
+}
+
+/**
  * Normalize a STAC GeoJSON Feature into a compact scene record, or return null
  * if it lacks a valid HTTPS preview URL or 4-number [west, south, east, north] bbox.
  */
-export function normalizeStacItem(feature, providerKey) {
+export function normalizeStacItem(feature, providerKey, opts = {}) {
   if (!feature || typeof feature !== 'object') return null;
   const bbox = feature.bbox;
   if (!Array.isArray(bbox) || bbox.length < 4) return null;
@@ -1191,15 +1413,18 @@ export function normalizeStacItem(feature, providerKey) {
   const props = feature.properties || {};
   let previewUrl = '';
   let thumbUrl = '';
+  let overviewUrl = '';
   let fullUrl = '';
   let tileUrl = '';
   let noDataPct = null;
   let tileCode = '';
+  let cdseTileMeta = null;
 
   if (providerKey === 'mpc-s2') {
     if (!feature.id) return null;
     thumbUrl = mpcS2PreviewUrl(feature.id, 160);
     previewUrl = mpcS2PreviewUrl(feature.id, 400);
+    overviewUrl = mpcS2OverviewUrl(feature.id, [west, south, east, north], 256);
     fullUrl = mpcS2PreviewUrl(feature.id, 1024);
     tileUrl = mpcS2TileUrl(feature.id);
     const rawNd = props['s2:nodata_pixel_percentage'];
@@ -1209,6 +1434,7 @@ export function normalizeStacItem(feature, providerKey) {
     if (!feature.id) return null;
     thumbUrl = mpcLandsatPreviewUrl(feature.id, 160);
     previewUrl = mpcLandsatPreviewUrl(feature.id, 400);
+    overviewUrl = mpcLandsatOverviewUrl(feature.id, [west, south, east, north], 256);
     fullUrl = mpcLandsatPreviewUrl(feature.id, 1024);
     tileUrl = mpcLandsatTileUrl(feature.id);
   } else {
@@ -1219,7 +1445,19 @@ export function normalizeStacItem(feature, providerKey) {
     );
     thumbUrl = previewUrl;
     fullUrl = previewUrl;
-    if (providerKey === 'earthsearch-s2') {
+    if (providerKey === 'cdse-s2') {
+      const gridCode = String(props['grid:code'] || '').replace(/^MGRS-/i, '');
+      tileCode = gridCode || (/_T([0-9]{2}[A-Z]{3})_/.exec(String(feature.id || ''))?.[1] || '');
+      const rawNd = props.statistics?.nodata;
+      noDataPct = Number.isFinite(Number(rawNd)) ? Number(rawNd) : null;
+      tileUrl = props.datetime ? cdseS2TileUrl(props.datetime, opts.baseUrl || '/') : '';
+      cdseTileMeta = {
+        tileSize: 512,
+        minZoom: 6,
+        maxLevel: 14,
+        providerKey: 'cdse-s2',
+      };
+    } else if (providerKey === 'earthsearch-s2') {
       const gridCode = String(props['grid:code'] || '').replace(/^MGRS-/i, '');
       tileCode = gridCode || (/^S2[A-Z]_([0-9]{1,2}[A-Z]{3})_/.exec(String(feature.id))?.[1] || '');
     }
@@ -1229,7 +1467,10 @@ export function normalizeStacItem(feature, providerKey) {
   const rawCloud = props['eo:cloud_cover'];
   const cloudCover = Number.isFinite(Number(rawCloud)) ? Number(rawCloud) : null;
   const orbitState = String(props['sat:orbit_state'] || '').toLowerCase();
-  const sarMode = String(props['sar:instrument_mode'] || '');
+  const sarParams = providerKey === 'cdse-s1' ? extractSarParams(feature) : null;
+  const sarMode = String(props['sar:instrument_mode'] || sarParams?.sarMode || '');
+  const sarPol = sarParams?.sarPol || '';
+  const sarRes = sarParams?.sarRes || '';
   const footprint = extractFootprintRing(feature);
   const sarQuad = providerKey === 'cdse-s1' ? extractSarQuad(feature) : null;
   const swathPatch = providerKey === 'cdse-s3' ? extractOlciPatch(feature) : null;
@@ -1238,6 +1479,7 @@ export function normalizeStacItem(feature, providerKey) {
     ? feature.geometry.coordinates.map((poly) => stripClosingVertex(poly?.[0])).filter(Boolean)
     : null;
   const flipPreviewY = providerKey === 'cdse-s1' && orbitState === 'ascending';
+  const flipPreviewX = providerKey === 'cdse-s1' && orbitState === 'descending';
 
   return {
     id: String(feature.id || ''),
@@ -1250,18 +1492,23 @@ export function normalizeStacItem(feature, providerKey) {
     centerLon: Number(((west + east) / 2).toFixed(2)),
     centerLat: Number(((south + north) / 2).toFixed(2)),
     thumbUrl,
+    ...(overviewUrl ? { overviewUrl } : {}),
     previewUrl,
     fullUrl,
     tileUrl,
     sourceLabel: STAC_PROVIDER_META[providerKey]?.sourceLabel || providerKey,
     ...(orbitState ? { orbitState } : {}),
     ...(sarMode ? { sarMode } : {}),
+    ...(sarPol ? { sarPol } : {}),
+    ...(sarRes ? { sarRes } : {}),
     ...(footprint ? { footprint } : {}),
     ...(footprintParts?.length ? { footprintParts } : {}),
     ...(sarQuad ? { sarQuad } : {}),
     ...(swathPatch ? { swathPatch } : {}),
     ...(unwrappedBbox ? { unwrappedBbox } : {}),
     ...(flipPreviewY ? { flipPreviewY: true } : {}),
+    ...(flipPreviewX ? { flipPreviewX: true } : {}),
+    ...(cdseTileMeta || {}),
   };
 }
 
@@ -1550,7 +1797,7 @@ export const IMAGERY_SPECS = [
     pattern: '^SENTINEL-2A\\b',
     stacProvider: 'mpc-s2',
     collection: 'sentinel-2-l2a',
-    platform: 'Sentinel-2A',
+    platform: 'sentinel-2a',
     fetchAllLatestTimestamp: true,
     supportsMosaic: true,
     mosaicMinZoom: 9,
@@ -1571,7 +1818,7 @@ export const IMAGERY_SPECS = [
     pattern: '^SENTINEL-2B\\b',
     stacProvider: 'mpc-s2',
     collection: 'sentinel-2-l2a',
-    platform: 'Sentinel-2B',
+    platform: 'sentinel-2b',
     fetchAllLatestTimestamp: true,
     supportsMosaic: true,
     mosaicMinZoom: 9,
@@ -1592,7 +1839,7 @@ export const IMAGERY_SPECS = [
     pattern: '^SENTINEL-2([C-Z])?\\b',
     stacProvider: 'mpc-s2',
     collection: 'sentinel-2-l2a',
-    platform: 'Sentinel-2C',
+    platform: 'sentinel-2c',
     fetchAllLatestTimestamp: true,
     supportsMosaic: true,
     mosaicMinZoom: 9,
@@ -1615,6 +1862,8 @@ export const IMAGERY_SPECS = [
     collection: 'landsat-c2-l2',
     platform: 'landsat-9',
     maxCloud: 35,
+    supportsMosaic: true,
+    mosaicMinZoom: 8,
     tileMaxLevel: 13,
     resolution: '30 m/px',
     nativeResLabel: '30 m/px zoomable on globe',
@@ -1634,6 +1883,8 @@ export const IMAGERY_SPECS = [
     collection: 'landsat-c2-l2',
     platform: 'landsat-8',
     maxCloud: 35,
+    supportsMosaic: true,
+    mosaicMinZoom: 8,
     tileMaxLevel: 13,
     resolution: '30 m/px',
     nativeResLabel: '30 m/px zoomable on globe',
@@ -1830,12 +2081,19 @@ export function resolveResolutionLabel(spec, {
   scene = null,
   isGlobeOverlay = false,
   hiResBlocked = false,
+  cdseActive = false,
   naturalWidth = 0,
   widthKm = 0,
 } = {}) {
   if (!spec) return '';
   if (isGlobeOverlay && spec.globeOverlay?.resolution) {
     return spec.globeOverlay.resolution;
+  }
+  if (cdseActive && spec.stacProvider === 'cdse-s1') {
+    return scene?.sarRes === 'HIGH' ? '~10 m/px SAR' : '~25–40 m/px SAR';
+  }
+  if (cdseActive && spec.stacProvider === 'cdse-s3') {
+    return '300 m/px OLCI';
   }
   if (spec.kind === 'stac') {
     if (hiResBlocked || (spec.supportsMosaic && scene && !scene.tileUrl)) {

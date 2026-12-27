@@ -7,6 +7,8 @@ import {
   normalizeEarthPrefs,
   effectiveOverlayState,
   effectiveLighting,
+  effectiveGaiaSky,
+  effectiveGaiaStars,
   shouldShowTopBorders,
   effectivePixelRatio,
   formatPixelRatio,
@@ -54,7 +56,7 @@ describe('normalizeEarthPrefs', () => {
       satLighting: true,
       mapLighting: false,
       bordersAboveImagery: false,
-      gaiaSky: false,
+      gaiaSky: true,
       gaiaStars: true,
       nativeResolution: false,
     };
@@ -147,6 +149,33 @@ describe('effectiveLighting', () => {
     const flipped = normalizeEarthPrefs({ satLighting: false, mapLighting: true });
     expect(effectiveLighting(getEarthModel('satellite'), flipped)).toBe(false);
     expect(effectiveLighting(getEarthModel('streets'), flipped)).toBe(true);
+  });
+
+  it('defaults lighting off when global satellite imagery is active unless overridden', () => {
+    const prefs = normalizeEarthPrefs({ satLighting: true, mapLighting: true });
+    const sat = getEarthModel('satellite');
+    expect(effectiveLighting(sat, prefs, { globalImageryActive: true })).toBe(false);
+    expect(effectiveLighting(sat, prefs, { globalImageryActive: true, lightingOverride: false })).toBe(false);
+    expect(effectiveLighting(sat, prefs, { globalImageryActive: true, lightingOverride: true })).toBe(true);
+    expect(effectiveLighting(sat, prefs, { globalImageryActive: false })).toBe(true);
+  });
+});
+
+describe('effectiveGaiaSky & effectiveGaiaStars', () => {
+  it('defaults Real Sky on and turns it off automatically in battery saver', () => {
+    const defaults = normalizeEarthPrefs(null);
+    expect(effectiveGaiaSky(defaults, false)).toBe(true);
+    expect(effectiveGaiaStars(defaults, false)).toBe(true);
+    expect(effectiveGaiaSky(defaults, true)).toBe(false);
+    expect(effectiveGaiaStars(defaults, true)).toBe(false);
+
+    const skyOff = normalizeEarthPrefs({ gaiaSky: false, gaiaStars: true });
+    expect(effectiveGaiaSky(skyOff, false)).toBe(false);
+    expect(effectiveGaiaStars(skyOff, false)).toBe(false);
+
+    const starsOff = normalizeEarthPrefs({ gaiaSky: true, gaiaStars: false });
+    expect(effectiveGaiaSky(starsOff, false)).toBe(true);
+    expect(effectiveGaiaStars(starsOff, false)).toBe(false);
   });
 });
 
