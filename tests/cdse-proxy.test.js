@@ -11,6 +11,7 @@ import {
   isAllowedRequestOrigin,
   getAllowedCorsOrigin,
   getCdseAccessToken,
+  createCdseRateLimiter,
 } from '../functions/_lib/cdse.js';
 
 describe('tileToMercatorBbox', () => {
@@ -60,10 +61,25 @@ describe('parseTimeRangeFromIso', () => {
     });
   });
 
+  it('quantizes single timestamps and intervals to whole-minute cache buckets', () => {
+    const a = parseTimeRangeFromIso('2026-12-25T10:00:19.123Z', 120);
+    const b = parseTimeRangeFromIso('2026-12-25T10:00:58.999Z', 120);
+    expect(a.normalizedIso).toBe('2026-12-25T10:00:00.000Z');
+    expect(b).toEqual(a);
+
+    const interval = parseTimeRangeFromIso('2026-12-26T08:10:15Z/2026-12-26T08:25:05Z');
+    expect(interval).toEqual({
+      from: '2026-12-26T08:09:00.000Z',
+      to: '2026-12-26T08:31:00.000Z',
+      normalizedIso: '2026-12-26T08:10:00.000Z/2026-12-26T08:26:00.000Z',
+    });
+  });
+
   it('rejects missing, invalid, ancient, far-future, inverted, or overly wide ranges', () => {
     expect(parseTimeRangeFromIso('')).toBeNull();
     expect(parseTimeRangeFromIso('not-a-date')).toBeNull();
     expect(parseTimeRangeFromIso('2010-01-01T00:00:00Z')).toBeNull();
+    expect(parseTimeRangeFromIso(new Date(Date.now() + 8 * 3_600_000).toISOString())).toBeNull();
     expect(parseTimeRangeFromIso('2099-01-01T00:00:00Z')).toBeNull();
     expect(parseTimeRangeFromIso('2026-12-26T09:00:00Z/2026-12-26T08:00:00Z')).toBeNull();
     expect(parseTimeRangeFromIso('2026-12-26T08:00:00Z/2026-12-26T09:00:00Z')).toBeNull();
@@ -198,5 +214,26 @@ describe('getCdseAccessToken deduplication', () => {
     expect(t2).toBe('tok-dedup-1');
     expect(t3).toBe('tok-dedup-1');
     expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('createCdseRateLimiter', () => {
+  it('enforces per-IP limits, resets after windowMs, and enforces global limits', () => {
+    const check = createCdseRateLimiter({ perIpLimit: 2, globalLimit: 3, windowMs: 10_000, maxKeys: 10 });
+    expect(check('1.1.1.1', 0)).toEqual({ allowed: true, retryAfterSec: 0, reason: 'ok' });
+    expect(check('1.1.1.1', 1000)).toEqual({ allowed: true, retryAfterSec: 0, reason: 'ok' });
+    const blockedIp = check('1.1.1.1', 2000);
+    expect(blockedIp.allowed).toBe(false);
+    expect(blockedIp.reason).toBe('ip');
+    expect(blockedIp.retryAfterSec).toBeGreaterThanOrEqual(1);
+
+    // Another IP can make 1 more request before hitting globalLimit=3
+    expect(check('2.2.2.2', 2000)).toEqual({ allowed: true, retryAfterSec: 0, reason: 'ok' });
+    const blockedGlobal = check('3.3.3.3', 3000);
+    expect(blockedGlobal.allowed).toBe(false);
+    expect(blockedGlobal.reason).toBe('global');
+
+    // After windowMs elapses, requests are allowed again
+    expect(check('1.1.1.1', 11_000)).toEqual({ allowed: true, retryAfterSec: 0, reason: 'ok' });
   });
 });

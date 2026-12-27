@@ -9,6 +9,7 @@ import {
   isAllowedRequestOrigin,
   getAllowedCorsOrigin,
   getCdseAccessToken,
+  checkCdseRateLimit,
 } from '../../../../../_lib/cdse.js';
 
 function withCorsHeaders(response, corsOrigin) {
@@ -26,6 +27,7 @@ function jsonError(message, status, extraHeaders = {}, corsOrigin = '') {
   const headers = {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
     ...extraHeaders,
   };
   if (corsOrigin) {
@@ -108,10 +110,25 @@ export async function onRequestGet(context) {
   if (cached) {
     const hitHeaders = new Headers(cached.headers);
     hitHeaders.set('X-CDSE-Cache', 'HIT');
+    hitHeaders.set('X-Content-Type-Options', 'nosniff');
     return withCorsHeaders(new Response(cached.body, {
       status: cached.status,
       headers: hitHeaders,
     }), corsOrigin);
+  }
+
+  // Throttle only uncached upstream Process API calls so Edge cache HITs remain fast.
+  const clientIp = request.headers.get('CF-Connecting-IP')
+    || request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim()
+    || 'unknown';
+  const rl = checkCdseRateLimit(clientIp);
+  if (!rl.allowed) {
+    return jsonError(
+      'Too many uncached tile requests — please wait briefly',
+      429,
+      { 'Retry-After': String(rl.retryAfterSec), 'X-CDSE-Quota': 'rate-limited' },
+      corsOrigin,
+    );
   }
 
   try {
@@ -132,7 +149,14 @@ export async function onRequestGet(context) {
     }
 
     if (upstream.status === 429) {
-      return jsonError('CDSE quota or rate limit reached', 429, { 'X-CDSE-Quota': 'exhausted' }, corsOrigin);
+      const retryRaw = upstream.headers.get('Retry-After') || '';
+      const retryAfter = /^\d+$/.test(retryRaw.trim()) ? retryRaw.trim() : '60';
+      return jsonError(
+        'CDSE quota or rate limit reached',
+        429,
+        { 'X-CDSE-Quota': 'exhausted', 'Retry-After': retryAfter },
+        corsOrigin,
+      );
     }
     if (!upstream.ok) {
       const status = upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502;
@@ -145,6 +169,7 @@ export async function onRequestGet(context) {
       status: 200,
       headers: {
         'Content-Type': 'image/png',
+        'X-Content-Type-Options': 'nosniff',
         'Cache-Control': isLikelyBlank
           ? 'public, max-age=180, s-maxage=180'
           : 'public, max-age=86400, s-maxage=86400',
@@ -156,6 +181,7 @@ export async function onRequestGet(context) {
     }
     return withCorsHeaders(res, corsOrigin);
   } catch (err) {
-    return jsonError(err?.message || 'CDSE proxy failed', 502, {}, corsOrigin);
+    console.error('CDSE proxy error:', err?.message || err);
+    return jsonError('CDSE proxy request failed', 502, {}, corsOrigin);
   }
 }

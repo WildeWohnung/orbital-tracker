@@ -12,6 +12,7 @@ export async function onRequestGet({ request, env }) {
   const headers = {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'public, max-age=300',
+    'X-Content-Type-Options': 'nosniff',
   };
   if (corsOrigin) {
     headers['Access-Control-Allow-Origin'] = corsOrigin;

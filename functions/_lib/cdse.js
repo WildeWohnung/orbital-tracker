@@ -162,7 +162,7 @@ export function parseTimeRangeFromIso(dtIso, padSeconds = 120) {
   if (!trimmed || trimmed.length > 90) return null;
 
   const minMs = Date.UTC(2014, 0, 1); // Sentinel-1A launch year
-  const maxMs = Date.now() + 2 * 86_400_000;
+  const maxMs = Date.now() + 6 * 3_600_000;
 
   if (trimmed.includes('/')) {
     const parts = trimmed.split('/');
@@ -172,12 +172,14 @@ export function parseTimeRangeFromIso(dtIso, padSeconds = 120) {
     if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) return null;
     if (fromMs < minMs || toMs > maxMs || toMs < fromMs) return null;
     if (toMs - fromMs > MAX_INTERVAL_MS) return null;
+    const fromSnap = Math.floor(fromMs / 60_000) * 60_000;
+    const toSnap = Math.ceil(toMs / 60_000) * 60_000;
     const beforePadMs = 60_000;
     const afterPadMs = 300_000;
     return {
-      from: new Date(fromMs - beforePadMs).toISOString(),
-      to: new Date(toMs + afterPadMs).toISOString(),
-      normalizedIso: `${new Date(fromMs).toISOString()}/${new Date(toMs).toISOString()}`,
+      from: new Date(fromSnap - beforePadMs).toISOString(),
+      to: new Date(toSnap + afterPadMs).toISOString(),
+      normalizedIso: `${new Date(fromSnap).toISOString()}/${new Date(toSnap).toISOString()}`,
     };
   }
 
@@ -185,15 +187,18 @@ export function parseTimeRangeFromIso(dtIso, padSeconds = 120) {
   if (!Number.isFinite(ms)) return null;
   if (ms < minMs || ms > maxMs) return null;
 
+  // Quantize to whole-minute UTC buckets so arbitrary sub-minute timestamps
+  // cannot explode cache-key cardinality on Cloudflare Edge.
+  const snappedMs = Math.floor(ms / 60_000) * 60_000;
   // STAC items in a Sentinel-2 datatake share the datatake start timestamp,
   // while Sentinel Hub indexes each granule by its actual sensing time
   // (up to ~12–15 minutes later at the far end of a long swath).
   const beforeMs = Math.max(0, Number(padSeconds) || 0) * 1000;
   const afterMs = Math.max(beforeMs, 1200 * 1000);
   return {
-    from: new Date(ms - beforeMs).toISOString(),
-    to: new Date(ms + afterMs).toISOString(),
-    normalizedIso: new Date(ms).toISOString(),
+    from: new Date(snappedMs - beforeMs).toISOString(),
+    to: new Date(snappedMs + afterMs).toISOString(),
+    normalizedIso: new Date(snappedMs).toISOString(),
   };
 }
 
@@ -381,4 +386,70 @@ export async function getCdseAccessToken(env, { forceRefresh = false } = {}) {
       inflightTokenPromise = null;
     }
   }
+}
+
+/**
+ * Create a bounded in-memory sliding-window rate limiter keyed by client IP
+ * plus a global per-isolate cap to protect upstream CDSE Processing Units.
+ */
+export function createCdseRateLimiter({
+  perIpLimit = 120,
+  globalLimit = 400,
+  windowMs = 60_000,
+  maxKeys = 2000,
+} = {}) {
+  const buckets = new Map(); // key -> number[] (timestamps)
+  let globalTimes = [];
+
+  const pruneList = (arr, cutoff) => {
+    let i = 0;
+    while (i < arr.length && arr[i] <= cutoff) i++;
+    if (i > 0) arr.splice(0, i);
+    return arr;
+  };
+
+  return function check(clientKey, nowMs = Date.now()) {
+    const key = String(clientKey || 'unknown');
+    const cutoff = nowMs - windowMs;
+
+    pruneList(globalTimes, cutoff);
+    if (globalTimes.length >= globalLimit) {
+      const retryAfterSec = Math.max(1, Math.ceil((globalTimes[0] + windowMs - nowMs) / 1000));
+      return { allowed: false, retryAfterSec, reason: 'global' };
+    }
+
+    if (buckets.size > maxKeys) {
+      for (const [k, arr] of buckets) {
+        pruneList(arr, cutoff);
+        if (!arr.length) buckets.delete(k);
+      }
+      while (buckets.size > maxKeys) {
+        const oldestKey = buckets.keys().next().value;
+        if (oldestKey === undefined) break;
+        buckets.delete(oldestKey);
+      }
+    }
+
+    let arr = buckets.get(key);
+    if (!arr) {
+      arr = [];
+      buckets.set(key, arr);
+    } else {
+      pruneList(arr, cutoff);
+    }
+    if (arr.length >= perIpLimit) {
+      const retryAfterSec = Math.max(1, Math.ceil((arr[0] + windowMs - nowMs) / 1000));
+      return { allowed: false, retryAfterSec, reason: 'ip' };
+    }
+
+    arr.push(nowMs);
+    globalTimes.push(nowMs);
+    return { allowed: true, retryAfterSec: 0, reason: 'ok' };
+  };
+}
+
+const defaultRateLimiter = createCdseRateLimiter();
+
+export function checkCdseRateLimit(clientKey, nowMs = Date.now()) {
+  return defaultRateLimiter(clientKey, nowMs);
 }
