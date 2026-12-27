@@ -188,6 +188,8 @@ export function initImagery({
 
   // Lightbox context
   let modalContext = null;
+  let lastNadirCoords = null;
+  let lastNadirCheckMs = 0;
 
   // ------------------------------------------------------- helpers ----
 
@@ -280,6 +282,7 @@ export function initImagery({
       if (state.previewScope === 'nadir' && activeSatrec) {
         const pos = subSatCoords(activeSatrec);
         if (pos) {
+          if (!large) lastNadirCoords = { lat: pos.lat, lon: pos.lon };
           const bbox = computeSubSatBbox(pos.lat, pos.lon, 35);
           const dim = large ? 1024 : 560;
           return withCacheBust(gibsWmsPreviewUrl(spec.gibsLayer, dateStr, bbox, dim, dim, 'image/jpeg'), cacheBust);
@@ -2772,6 +2775,7 @@ export function initImagery({
     activeSat = null;
     activeSatrec = null;
     activeSpec = null;
+    lastNadirCoords = null;
     const box = $('info-imagery');
     if (box) {
       box.hidden = true;
@@ -2928,6 +2932,7 @@ export function initImagery({
         b.textContent = sc === 'global' ? 'Global' : 'Under sat';
         b.addEventListener('click', () => {
           panelState.previewScope = sc;
+          lastNadirCoords = null;
           renderPanel();
         });
         controls.appendChild(b);
@@ -3409,6 +3414,7 @@ export function initImagery({
     activeSat = sat;
     activeSatrec = satrec;
     activeSpec = spec;
+    lastNadirCoords = null;
     panelState = {
       dateMode: activeOverlay?.spec.id === spec.id && !activeOverlay.scene && !activeOverlay.mosaicAll && activeOverlay.dateMode
         ? effectiveDateMode(spec, activeOverlay.dateMode)
@@ -3548,6 +3554,28 @@ export function initImagery({
   viewer.camera?.changed?.addEventListener?.(() => syncOverviewVisibility());
   viewer.scene?.globe?.tileLoadProgressEvent?.addEventListener?.((queued) => {
     if (queued === 0) syncOverviewVisibility();
+  });
+  viewer.clock?.onTick?.addEventListener?.(() => {
+    if (activeSpec?.kind !== 'gibs-daily' || panelState.previewScope !== 'nadir' || !activeSatrec || panelState.loading) {
+      return;
+    }
+    const nowMs = Date.now();
+    if (nowMs - lastNadirCheckMs < 1500) return;
+    lastNadirCheckMs = nowMs;
+    const pos = subSatCoords(activeSatrec);
+    if (!pos) return;
+    if (lastNadirCoords) {
+      const dLat = Math.abs(pos.lat - lastNadirCoords.lat);
+      const rawDLon = Math.abs(pos.lon - lastNadirCoords.lon);
+      const dLon = Math.min(rawDLon, 360 - rawDLon);
+      if (Math.max(dLat, dLon) < 5) return;
+    }
+    const imgEl = $('imagery-preview-img');
+    if (!imgEl) return;
+    const nextUrl = previewUrlForSpec(activeSpec, panelState, 'panel');
+    if (nextUrl && imgEl.src !== nextUrl) {
+      imgEl.src = nextUrl;
+    }
   });
 
   refreshList();

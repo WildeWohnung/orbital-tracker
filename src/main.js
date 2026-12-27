@@ -698,12 +698,12 @@ function selectByIndex(index) {
   drawOrbitTrack(satrec);
   fillInfoPanel(sat);
   payload.show(sat, satrec);
-  imagery.show(sat, satrec);
   // A background reselect (catalog hot-swap / in-place refresh) can fire while a
-  // System or Moon view is up — don't pop the Earth panel or clobber that view's
-  // shareable hash with #sat=… ; those views own the hash while they're open.
+  // System or Moon view is up — don't pop the Earth panel, fetch hidden imagery,
+  // or clobber that view's shareable hash with #sat=… ; those views own the hash.
   const m = document.body.classList;
   if (!m.contains('system-mode') && !m.contains('moon-mode')) {
+    imagery.show(sat, satrec);
     $('infopanel').hidden = false;
     // Start minimized on mobile so selecting a satellite keeps the globe clear.
     setDetailCollapsed($('infopanel'), drawerMq.matches);
@@ -1581,6 +1581,7 @@ const tour = initTour({
   // strip any state a previous stop armed (never touches the user's own selection)
   tidy: () => {
     dotScale = 1; if (swarm) swarm.scale = 1;
+    if (imagery.activeOverlay) imagery.clearGlobeOverlay();
     const cov = $('toggle-coverage');
     if (cov.checked) cov.click();
     const g = groups.activeId();
