@@ -1,77 +1,7 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-27T22:27:15.352Z",
+  "updatedAt": "2026-12-28T06:55:30.014Z",
   "launches": [
-    {
-      "id": "3cdb9dee-b5cb-406c-bbd1-06a219930fb7",
-      "name": "Falcon 9 Block 5 | Starlink Group 15-21",
-      "rocket": "Falcon 9 Block 5",
-      "provider": "SpaceX",
-      "mission": "Starlink Group 15-21",
-      "missionDesc": "A batch of 27 satellites for the Starlink mega-constellation - SpaceX's project for space-based Internet communication system.",
-      "orbitAbbrev": "LEO",
-      "orbitName": "Low Earth Orbit",
-      "targetInclination": 53.2,
-      "status": "Success",
-      "statusName": "Launch Successful",
-      "net": "2026-12-26T22:28:02Z",
-      "netPrecision": "SEC",
-      "netPrecisionName": "Second",
-      "windowStart": "2026-12-26T19:18:00Z",
-      "windowEnd": "2026-12-26T23:18:00Z",
-      "webcastLive": false,
-      "livestreams": [
-        {
-          "url": "https://www.youtube.com/watch?v=usLQWdGPMII",
-          "title": "SpaceX Starlink Group 15-21"
-        },
-        {
-          "url": "https://www.youtube.com/watch?v=YQo5e6UHRyY",
-          "title": "SpaceX Falcon 9 rocket launches from California with 27 Starlink satellites"
-        },
-        {
-          "url": "https://x.com/i/broadcasts/2LPEklXbaRzaPX",
-          "title": "Starlink Mission"
-        }
-      ],
-      "padName": "Space Launch Complex 4E",
-      "padLat": 34.632,
-      "padLon": -120.611,
-      "locationName": "Vandenberg SFB, CA, USA",
-      "siteId": "vsfb",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon2520925_image_20221009234147.png"
-    },
-    {
-      "id": "fa12ae06-9a43-447b-836b-977e5a3fdc97",
-      "name": "Smart Dragon 3 | Geely Constellation Group 07",
-      "rocket": "Smart Dragon 3",
-      "provider": "China Rocket Co. Ltd.",
-      "mission": "Geely Constellation Group 07",
-      "missionDesc": "12 LEO communications satellites for Chinese car manufacturer Geely Automotive for testing autonomous driving/inter-vehicle communication services. They also carry payloads for ocean observation.",
-      "orbitAbbrev": "LEO",
-      "orbitName": "Low Earth Orbit",
-      "targetInclination": 51.6,
-      "status": "Success",
-      "statusName": "Launch Successful",
-      "net": "2026-12-27T00:51:00Z",
-      "netPrecision": "MIN",
-      "netPrecisionName": "Minute",
-      "windowStart": "2026-12-27T00:41:00Z",
-      "windowEnd": "2026-12-27T01:02:00Z",
-      "webcastLive": false,
-      "livestreams": [
-        {
-          "url": "https://weibo.com/l/wblive/p/show/1022:2321325380658007769309",
-          "title": "微博直播"
-        }
-      ],
-      "padName": "Haiyang offshore launch location",
-      "padLat": 36.631333,
-      "padLon": 121.198361,
-      "locationName": "Haiyang Oriental Spaceport",
-      "siteId": "haiyang",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/smart_dragon_3__image_20240925074606.jpg"
-    },
     {
       "id": "5aa3575e-f3ff-48ec-969f-e7e4c669f866",
       "name": "Electron | The Fast And The Curious (BlackSky Gen-3 7)",
@@ -1099,6 +1029,58 @@
       "locationName": "Cape Canaveral SFS, FL, USA",
       "siteId": "ccafs",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/new_glenn_on_lc_image_20240313170026.jpeg"
+    },
+    {
+      "id": "98ec4234-8c4e-4365-b6c5-6b89da53f8dd",
+      "name": "New Glenn | Blue Moon Pathfinder",
+      "rocket": "New Glenn",
+      "provider": "Blue Origin",
+      "mission": "Blue Moon Pathfinder",
+      "missionDesc": "First flight of Blue Origin's Blue Moon MK1 lunar lander, MK1-SN001 \"Endurance\".",
+      "orbitAbbrev": "LEO",
+      "orbitName": "Low Earth Orbit",
+      "targetInclination": 43,
+      "status": "TBD",
+      "statusName": "To Be Determined",
+      "net": "2027-03-31T00:00:00Z",
+      "netPrecision": "Q1",
+      "netPrecisionName": "Quarter 1",
+      "windowStart": "2027-03-31T00:00:00Z",
+      "windowEnd": "2027-03-31T00:00:00Z",
+      "webcastLive": false,
+      "livestreams": [],
+      "padName": "Launch Complex 36A",
+      "padLat": 28.4705556,
+      "padLon": -80.542194,
+      "locationName": "Cape Canaveral SFS, FL, USA",
+      "siteId": "ccafs",
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/new_glenn_on_lc_image_20240313170026.jpeg"
+    },
+    {
+      "id": "260a062e-ddff-410f-a17a-cc3241a5df47",
+      "name": "Nova | AstroForge Autonomy-1 (Demo Flight)",
+      "rocket": "Nova",
+      "provider": "Stoke Space",
+      "mission": "AstroForge Autonomy-1 (Demo Flight)",
+      "missionDesc": "First launch of Stoke Space’s Nova launch vehicle. Asteroid mining technologies company AstroForge's Autonomy-1 will fly on this launch. Autonomy-1 will be the first full-scale flight demonstration of AstroForge's own spacecraft artificial intelligence model, Solo. The spacecraft",
+      "orbitAbbrev": "LEO",
+      "orbitName": "Low Earth Orbit",
+      "targetInclination": 43,
+      "status": "TBD",
+      "statusName": "To Be Determined",
+      "net": "2027-03-31T00:00:00Z",
+      "netPrecision": "Q1",
+      "netPrecisionName": "Quarter 1",
+      "windowStart": "2027-03-31T00:00:00Z",
+      "windowEnd": "2027-03-31T00:00:00Z",
+      "webcastLive": false,
+      "livestreams": [],
+      "padName": "Space Launch Complex 14",
+      "padLat": 28.49103,
+      "padLon": -80.54687,
+      "locationName": "Cape Canaveral SFS, FL, USA",
+      "siteId": "ccafs",
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/stoke_space_nov_image_20251115203820.jpeg"
     }
   ]
 }
