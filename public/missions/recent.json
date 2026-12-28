@@ -1,6 +1,60 @@
 {
- "updated": "2026-12-24",
+ "updated": "2026-12-28",
  "previous": [
+  {
+   "name": "Vega-C | IRIDE 1",
+   "date": "2026-12-28T09:44:25Z",
+   "agency": "Avio S.p.A",
+   "status": "Success",
+   "desc": "First dedicated launch for the European Space Agency's IRIDE Earth observation constellation, with six Nimbus SAR satellites onboard.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/vega-c_image_20220713154437.jpg",
+   "pad": "Guiana Space Centre, French Guiana"
+  },
+  {
+   "name": "Electron | The Fast And The Curious (BlackSky Gen-3 7)",
+   "date": "2026-12-27T13:56:00Z",
+   "agency": "Rocket Lab",
+   "status": "Success",
+   "desc": "Note: Payload and customer identities were not publicly announced. 7th of the BlackSky Gen-3 high resolution Earth-imaging satellites.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg",
+   "pad": "Rocket Lab Launch Complex 1, Mahia Peninsula, New Zealand"
+  },
+  {
+   "name": "Smart Dragon 3 | Geely Constellation Group 07",
+   "date": "2026-12-27T00:51:00Z",
+   "agency": "China Rocket Co. Ltd.",
+   "status": "Success",
+   "desc": "12 LEO communications satellites for Chinese car manufacturer Geely Automotive for testing autonomous driving/inter-vehicle communication services. They also carry payloads for ocean observation.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/smart_dragon_3__image_20240925074606.jpg",
+   "pad": "Haiyang Oriental Spaceport"
+  },
+  {
+   "name": "Falcon 9 Block 5 | Starlink Group 15-21",
+   "date": "2026-12-26T22:28:02Z",
+   "agency": "SpaceX",
+   "status": "Success",
+   "desc": "A batch of 27 satellites for the Starlink mega-constellation - SpaceX's project for space-based Internet communication system.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon2520925_image_20221009234147.png",
+   "pad": "Vandenberg SFB, CA, USA"
+  },
+  {
+   "name": "Long March 4B | Yaogan 56-04 to 09",
+   "date": "2026-12-26T11:40:00Z",
+   "agency": "China Aerospace Science and Technology Corporation",
+   "status": "Success",
+   "desc": "6 Chinese military “remote sensing” satellite of unknown purposes.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/long_march_4b_l_image_20251209044050.jpeg",
+   "pad": "Jiuquan Satellite Launch Center, People's Republic of China"
+  },
+  {
+   "name": "Soyuz 2.1b/Fregat | Kosmos 2626? (EKS 7/Tundra 7)",
+   "date": "2026-12-26T03:06:00Z",
+   "agency": "Russian Space Forces",
+   "status": "Success",
+   "desc": "Note: Payload identity and launch time are tentative, based on actual orbit parameters. Kosmos designation uncertain. The Tundra or EKS (meaning Unified Space System) series of satellites is the next generation of Russian early warning satellites.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/soyuz_2.1b_image_20230802085331.jpg",
+   "pad": "Plesetsk Cosmodrome, Russian Federation"
+  },
   {
    "name": "Long March 2C | Yaogan 51-01 to 03",
    "date": "2026-12-24T14:27:00Z",
@@ -18,134 +72,80 @@
    "desc": "LOXSAT 1 is a demonstration satellite of a complete cryogenic oxygen fluid management system in orbit, developed by Eta Space and sponsored by NASA's Tipping Point program. The system will be integrated on a Rocket Lab Photon-LEO satellite bus and collect crit",
    "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg",
    "pad": "Rocket Lab Launch Complex 1, Mahia Peninsula, New Zealand"
-  },
-  {
-   "name": "Starship | Starlink Group 31-3 (Starship Flight 16)",
-   "date": "2026-12-21T21:13:57Z",
-   "agency": "SpaceX",
-   "status": "Success",
-   "desc": "16th test flight of the two-stage Starship launch vehicle and 5th flight of Starship V3. 3rd Starship flight to deploy Starlink satellites (Starlink Group 31-3) into Low Earth Orbit. Both the booster and the ship are planned to be returned to their launch site",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/starship_42_dur_image_20261118092530.jpeg",
-   "pad": "SpaceX Starbase, TX, USA"
-  },
-  {
-   "name": "Kuaizhou 1A | CentiSpace-1 Group 07-01 & 02",
-   "date": "2026-12-21T18:37:00Z",
-   "agency": "ExPace",
-   "status": "Success",
-   "desc": "2 Chinese commercial small satellites by Beijing-based company Future Navigation for providing GNSS augmentation signals services from LEO. They are part of a planned 160 satellites constellation.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/kuaizhou_1a_lau_image_20251206092920.jpeg",
-   "pad": "Jiuquan Satellite Launch Center, People's Republic of China"
-  },
-  {
-   "name": "Long March 8A | SatNet LEO Group 32",
-   "date": "2026-12-21T00:46:00Z",
-   "agency": "China Aerospace Science and Technology Corporation",
-   "status": "Success",
-   "desc": "A batch of 9 Low Earth Orbit communication satellites for the Chinese state owned SatNet constellation operated by the China Satellite Network Group. The constellation will eventually consists of 13000 satellites.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/cz-8a_launch_2_image_20251206093107.jpeg",
-   "pad": "Wenchang Space Launch Site, People's Republic of China"
-  },
-  {
-   "name": "Falcon 9 Block 5 | Amazon Leo (LF-04)",
-   "date": "2026-12-19T11:18:00Z",
-   "agency": "SpaceX",
-   "status": "Success",
-   "desc": "Amazon Leo, formerly known as Project Kuiper, is a mega constellation of satellites in Low Earth Orbit designed to offer broadband internet access managed by Kuiper Systems LLC, a subsidiary of Amazon. This constellation is planned to be composed of 3,276 sate",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_image_20230807133459.jpeg",
-   "pad": "Cape Canaveral SFS, FL, USA"
-  },
-  {
-   "name": "Long March 6A | Yaogan 50-05",
-   "date": "2026-12-18T17:12:00Z",
-   "agency": "China Aerospace Science and Technology Corporation",
-   "status": "Success",
-   "desc": "The Yaogan 50-05 is a Chinese military “remote sensing” satellite of unknown purposes.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/long_march_6a__image_20251209050223.jpeg",
-   "pad": "Taiyuan Satellite Launch Center, People's Republic of China"
-  },
-  {
-   "name": "Falcon 9 Block 5 | USSF-491",
-   "date": "2026-12-17T06:19:16Z",
-   "agency": "SpaceX",
-   "status": "Success",
-   "desc": "A classified mission for the United States Space Force, with a batch of Starshield satellites for the SDN Backbone program. The Space Data Network Backbone (SDN Backbone) is a proliferated LEO satellite constellation which functions as an integrated communicat",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20260816171423.jpg",
-   "pad": "Vandenberg SFB, CA, USA"
   }
  ],
  "upcoming": [
   {
-   "name": "Long March 2C | Yaogan 51-01 to 03",
-   "date": "2026-12-24T14:27:00Z",
-   "agency": "China Aerospace Science and Technology Corporation",
-   "status": "Success",
-   "desc": "3 Chinese military “remote sensing” satellite of unknown purposes.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/long_march_2_image_20230803100234.jpeg",
-   "pad": "Xichang Satellite Launch Center, People's Republic of China"
-  },
-  {
-   "name": "Long March 4B | Unknown Payload",
-   "date": "2026-12-26T11:40:00Z",
-   "agency": "China Aerospace Science and Technology Corporation",
-   "status": "Go",
-   "desc": "Details TBD.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/long_march_4b_l_image_20251209044050.jpeg",
-   "pad": "Jiuquan Satellite Launch Center, People's Republic of China"
-  },
-  {
-   "name": "Electron | BlackSky Gen-3 7",
-   "date": "2026-12-26T12:45:00Z",
-   "agency": "Rocket Lab",
-   "status": "Go",
-   "desc": "Note: Payload and customer identities uncertain and is per launch drop zones locations, TBC. 7th of the BlackSky Gen-3 high resolution Earth-imaging satellites.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg",
-   "pad": "Rocket Lab Launch Complex 1, Mahia Peninsula, New Zealand"
-  },
-  {
-   "name": "Falcon 9 Block 5 | Starlink Group 15-21",
-   "date": "2026-12-26T19:18:00Z",
-   "agency": "SpaceX",
-   "status": "Go",
-   "desc": "A batch of 27 satellites for the Starlink mega-constellation - SpaceX's project for space-based Internet communication system.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon2520925_image_20221009234147.png",
-   "pad": "Vandenberg SFB, CA, USA"
-  },
-  {
-   "name": "Smart Dragon 3 | Geely Constellation Group 07?",
-   "date": "2026-12-27T00:50:00Z",
-   "agency": "China Rocket Co. Ltd.",
-   "status": "Go",
-   "desc": "12 LEO communications satellites for Chinese car manufacturer Geely Automotive for testing autonomous driving/inter-vehicle communication services. They also carry payloads for ocean observation.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/smart_dragon_3__image_20240925074606.jpg",
-   "pad": "Haiyang Oriental Spaceport"
-  },
-  {
-   "name": "Falcon 9 Block 5 | USSF-494",
-   "date": "2026-12-28T01:48:00Z",
-   "agency": "SpaceX",
-   "status": "Go",
-   "desc": "A classified mission for the United States Space Force, with a batch of Starshield satellites for the SDN Backbone program. The Space Data Network Backbone (SDN Backbone) is a proliferated LEO satellite constellation which functions as an integrated communicat",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20260816171423.jpg",
-   "pad": "Vandenberg SFB, CA, USA"
-  },
-  {
    "name": "Vega-C | IRIDE 1",
    "date": "2026-12-28T09:44:25Z",
    "agency": "Avio S.p.A",
-   "status": "Go",
+   "status": "Success",
    "desc": "First dedicated launch for the European Space Agency's IRIDE Earth observation constellation, with six Nimbus SAR satellites onboard.",
    "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/vega-c_image_20220713154437.jpg",
    "pad": "Guiana Space Centre, French Guiana"
   },
   {
+   "name": "Falcon 9 Block 5 | USSF-494",
+   "date": "2026-12-30T01:20:00Z",
+   "agency": "SpaceX",
+   "status": "Go",
+   "desc": "A classified mission for the United States Space Force, with a batch of Starshield satellites for the SDN Backbone program. The Space Data Network Backbone (SDN Backbone) is a proliferated LEO satellite constellation which functions as an integrated communicat",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20260816171423.jpg",
+   "pad": "Vandenberg SFB, CA, USA"
+  },
+  {
    "name": "Falcon 9 Block 5 | Starlink Group 15-19",
-   "date": "2026-12-30T18:21:00Z",
+   "date": "2027-01-02T17:38:00Z",
    "agency": "SpaceX",
    "status": "Go",
    "desc": "A batch of 27 satellites for the Starlink mega-constellation - SpaceX's project for space-based Internet communication system.",
    "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon2520925_image_20221009234147.png",
    "pad": "Vandenberg SFB, CA, USA"
+  },
+  {
+   "name": "H3-30 | IGS Optical Time Diversification 1",
+   "date": "2027-01-10T23:00:00Z",
+   "agency": "Mitsubishi Heavy Industries",
+   "status": "Go",
+   "desc": "The IGS Optical Time Diversification 1 is a Japanese optical reconnaissance satellite. The satellite is operated by the Cabinet Satellite Information Center. The satellite serves both Japan's national defense and civil natural disaster monitoring. The Time Div",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/h3-30_f6_liftof_image_20261120032629.jpg",
+   "pad": "Tanegashima Space Center, Japan"
+  },
+  {
+   "name": "Long March 12 | SatNet LEO Group TBD?",
+   "date": "2027-01-16T14:00:00Z",
+   "agency": "China Aerospace Science and Technology Corporation",
+   "status": "TBC",
+   "desc": "A batch of 9 Low Earth Orbit communication satellites for the Chinese state owned SatNet constellation operated by the China Satellite Network Group. The constellation will eventually consists of 13000 satellites.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/cz-12_on_its_la_image_20241128132937.jpg",
+   "pad": "Wenchang Space Launch Site, People's Republic of China"
+  },
+  {
+   "name": "Atlas V N22 | Starliner-1",
+   "date": "2027-01-19T19:35:00Z",
+   "agency": "United Launch Alliance",
+   "status": "TBC",
+   "desc": "Starliner-1 is the first operational flight of a Starliner spacecraft to the International Space Station as part of NASA's Commercial Crew Program. Due to problems with the Starliner spacecraft's RCS attitude control system during the Crew Flight Test mission ",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/atlas_v_n22_image_20210813082339.jpeg",
+   "pad": "Cape Canaveral SFS, FL, USA"
+  },
+  {
+   "name": "KAIROS | JSDF SDA Demonstration satellite",
+   "date": "2027-01-22T06:00:00Z",
+   "agency": "Space One",
+   "status": "Go",
+   "desc": "Demonstration satellite for Space Domain Awareness (SDA) observations of objects in low and high Earth orbits for the Japanese Ministry of Defense.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/kairos_image_20240216144656.jpeg",
+   "pad": "Spaceport Kii, Japan"
+  },
+  {
+   "name": "Electron | Aspera",
+   "date": "2027-01-29T00:00:00Z",
+   "agency": "Rocket Lab",
+   "status": "TBD",
+   "desc": "Aspera houses an ultraviolet telescope and will examine hot gas in the intergalactic medium, thought to be contributing to the birth of stars and planets. Aspera will be the first NASA astrophysics mission to gather and map these ultraviolet light signatures, ",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg",
+   "pad": "Rocket Lab Launch Complex 1, Mahia Peninsula, New Zealand"
   }
  ]
 }
