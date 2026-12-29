@@ -1,18 +1,18 @@
 {
- "stamp": "89412822d4b546fc",
- "fetchedAt": 1798528985616,
- "satcatFetchedAt": 1798528985616,
+ "stamp": "d5e872ea389a5b7c",
+ "fetchedAt": 1798574917794,
+ "satcatFetchedAt": 1798574917794,
  "activeListAt": 1798528985508,
- "catalogueAt": 1798528985616,
+ "catalogueAt": 1798574917794,
  "source": "space-track",
- "epoch": 1798492264956,
+ "epoch": 1798525995611,
  "counts": {
   "active": 17019,
-  "inactive": 2869,
+  "inactive": 2867,
   "rocketbodies": 2219,
-  "debris": 10798,
-  "details": 32893,
-  "sixDigit": 1803
+  "debris": 10785,
+  "details": 32873,
+  "sixDigit": 1802
  },
  "about": {
   "stamp": "12fdcef023064633",

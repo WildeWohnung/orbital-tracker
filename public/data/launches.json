@@ -1,42 +1,7 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-29T07:23:13.337Z",
+  "updatedAt": "2026-12-29T20:08:38.397Z",
   "launches": [
-    {
-      "id": "912a8aee-8fc2-47b4-81a5-040fa0e0a36f",
-      "name": "Vega-C | IRIDE 1",
-      "rocket": "Vega-C",
-      "provider": "Avio S.p.A",
-      "mission": "IRIDE 1",
-      "missionDesc": "First dedicated launch for the European Space Agency's IRIDE Earth observation constellation, with six Nimbus SAR satellites onboard.",
-      "orbitAbbrev": "LEO",
-      "orbitName": "Low Earth Orbit",
-      "targetInclination": 43,
-      "status": "Success",
-      "statusName": "Launch Successful",
-      "net": "2026-12-28T09:44:25Z",
-      "netPrecision": "SEC",
-      "netPrecisionName": "Second",
-      "windowStart": "2026-12-28T09:44:25Z",
-      "windowEnd": "2026-12-28T09:44:25Z",
-      "webcastLive": false,
-      "livestreams": [
-        {
-          "url": "https://www.youtube.com/watch?v=bWJNVIyAQ1U",
-          "title": "Vega C | Flight VV31 | IRIDE Nimbus SAR | Avio"
-        },
-        {
-          "url": "https://www.youtube.com/watch?v=Y4-I-_FLO8w",
-          "title": "IRIDE satellite launch on Vega-C (Official broadcast)"
-        }
-      ],
-      "padName": "Ariane Launch Area 1 (ELV)",
-      "padLat": 5.236,
-      "padLon": -52.775,
-      "locationName": "Guiana Space Centre, French Guiana",
-      "siteId": "kourou",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/vega-c_image_20220713154437.jpg"
-    },
     {
       "id": "0825dab9-0f0f-4855-818e-3e88038d5799",
       "name": "Falcon 9 Block 5 | USSF-494",
@@ -49,9 +14,9 @@
       "targetInclination": 43,
       "status": "Go",
       "statusName": "Go for Launch",
-      "net": "2026-12-30T01:20:00Z",
-      "netPrecision": "MIN",
-      "netPrecisionName": "Minute",
+      "net": "2026-12-30T01:28:11Z",
+      "netPrecision": "SEC",
+      "netPrecisionName": "Second",
       "windowStart": "2026-12-30T01:20:00Z",
       "windowEnd": "2026-12-30T05:20:00Z",
       "webcastLive": false,
@@ -59,6 +24,10 @@
         {
           "url": "https://www.youtube.com/watch?v=uIQvVStUl_k",
           "title": "SpaceX USSF-494"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=kHD2ATjdk3g",
+          "title": "SpaceX Falcon 9 rocket launches from California on secretive mission for U.S. Sp"
         },
         {
           "url": "https://x.com/i/broadcasts/2VNzaXJAnLvKld",
@@ -169,8 +138,8 @@
       "orbitAbbrev": "LEO",
       "orbitName": "Low Earth Orbit",
       "targetInclination": 43,
-      "status": "TBC",
-      "statusName": "To Be Confirmed",
+      "status": "Go",
+      "statusName": "Go for Launch",
       "net": "2027-01-19T19:35:00Z",
       "netPrecision": "MIN",
       "netPrecisionName": "Minute",
@@ -634,8 +603,8 @@
       "webcastLive": false,
       "livestreams": [],
       "padName": "Launch Complex 36A",
-      "padLat": 28.4705556,
-      "padLon": -80.542194,
+      "padLat": 28.471819,
+      "padLon": -80.538195,
       "locationName": "Cape Canaveral SFS, FL, USA",
       "siteId": "ccafs",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/new_glenn_on_lc_image_20240313170026.jpeg"
@@ -972,8 +941,8 @@
       "webcastLive": false,
       "livestreams": [],
       "padName": "Launch Complex 36A",
-      "padLat": 28.4705556,
-      "padLon": -80.542194,
+      "padLat": 28.471819,
+      "padLon": -80.538195,
       "locationName": "Cape Canaveral SFS, FL, USA",
       "siteId": "ccafs",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/new_glenn_on_lc_image_20240313170026.jpeg"
@@ -998,8 +967,8 @@
       "webcastLive": false,
       "livestreams": [],
       "padName": "Launch Complex 36A",
-      "padLat": 28.4705556,
-      "padLon": -80.542194,
+      "padLat": 28.471819,
+      "padLon": -80.538195,
       "locationName": "Cape Canaveral SFS, FL, USA",
       "siteId": "ccafs",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/new_glenn_on_lc_image_20240313170026.jpeg"
@@ -1024,8 +993,8 @@
       "webcastLive": false,
       "livestreams": [],
       "padName": "Space Launch Complex 14",
-      "padLat": 28.49103,
-      "padLon": -80.54687,
+      "padLat": 28.491125,
+      "padLon": -80.547175,
       "locationName": "Cape Canaveral SFS, FL, USA",
       "siteId": "ccafs",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/stoke_space_nov_image_20251115203820.jpeg"
@@ -1081,6 +1050,32 @@
       "locationName": "Satish Dhawan Space Centre, India",
       "siteId": "sriharikota",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/pslv_image_20190224012254.jpeg"
+    },
+    {
+      "id": "dff42a2e-f047-48d7-b260-3888d3a4fe33",
+      "name": "Spectrum | AT-Astra and Others (Spectrum Flight 3)",
+      "rocket": "Spectrum",
+      "provider": "Isar Aerospace",
+      "mission": "AT-Astra and Others (Spectrum Flight 3)",
+      "missionDesc": "Third test flight of the Isar Spectrum launch vehicle. This launch will carry various satellites including R-Space’s AT-Astra/IOD-01, which will perform in-orbit demonstrations for ENPULSION, SUNBOOSTER GmbH, and Synopsis Planet.",
+      "orbitAbbrev": "SSO",
+      "orbitName": "Sun-Synchronous Orbit",
+      "targetInclination": 97.6,
+      "status": "TBD",
+      "statusName": "To Be Determined",
+      "net": "2027-03-31T00:00:00Z",
+      "netPrecision": "Q1",
+      "netPrecisionName": "Quarter 1",
+      "windowStart": "2027-03-31T00:00:00Z",
+      "windowEnd": "2027-03-31T00:00:00Z",
+      "webcastLive": false,
+      "livestreams": [],
+      "padName": "Orbital Launch Pad",
+      "padLat": 69.1084,
+      "padLon": 15.5895,
+      "locationName": "Andøya Spaceport",
+      "siteId": "andoya",
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/spectrum_on_the_image_20250321072643.jpeg"
     }
   ]
 }
