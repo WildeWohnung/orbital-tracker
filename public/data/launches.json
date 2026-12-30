@@ -1,46 +1,7 @@
 {
   "v": 1,
-  "updatedAt": "2026-12-29T20:08:38.397Z",
+  "updatedAt": "2026-12-30T06:48:43.837Z",
   "launches": [
-    {
-      "id": "0825dab9-0f0f-4855-818e-3e88038d5799",
-      "name": "Falcon 9 Block 5 | USSF-494",
-      "rocket": "Falcon 9 Block 5",
-      "provider": "SpaceX",
-      "mission": "USSF-494",
-      "missionDesc": "A classified mission for the United States Space Force, with a batch of Starshield satellites for the SDN Backbone program. The Space Data Network Backbone (SDN Backbone) is a proliferated LEO satellite constellation which functions as an integrated communication network, providi",
-      "orbitAbbrev": "LEO",
-      "orbitName": "Low Earth Orbit",
-      "targetInclination": 43,
-      "status": "Go",
-      "statusName": "Go for Launch",
-      "net": "2026-12-30T01:28:11Z",
-      "netPrecision": "SEC",
-      "netPrecisionName": "Second",
-      "windowStart": "2026-12-30T01:20:00Z",
-      "windowEnd": "2026-12-30T05:20:00Z",
-      "webcastLive": false,
-      "livestreams": [
-        {
-          "url": "https://www.youtube.com/watch?v=uIQvVStUl_k",
-          "title": "SpaceX USSF-494"
-        },
-        {
-          "url": "https://www.youtube.com/watch?v=kHD2ATjdk3g",
-          "title": "SpaceX Falcon 9 rocket launches from California on secretive mission for U.S. Sp"
-        },
-        {
-          "url": "https://x.com/i/broadcasts/2VNzaXJAnLvKld",
-          "title": "USSF-494 Mission"
-        }
-      ],
-      "padName": "Space Launch Complex 4E",
-      "padLat": 34.632,
-      "padLon": -120.611,
-      "locationName": "Vandenberg SFB, CA, USA",
-      "siteId": "vsfb",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20260816171423.jpg"
-    },
     {
       "id": "935c53f8-218c-425f-9644-6d083e9aa2fc",
       "name": "Falcon 9 Block 5 | Starlink Group 15-19",
@@ -66,7 +27,7 @@
         },
         {
           "url": "https://x.com/i/broadcasts/2LPlgaVYRjNkQa",
-          "title": "Starlink Mission"
+          "title": "Livestream on X"
         }
       ],
       "padName": "Space Launch Complex 4E",
@@ -75,6 +36,45 @@
       "locationName": "Vandenberg SFB, CA, USA",
       "siteId": "vsfb",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon2520925_image_20221009234147.png"
+    },
+    {
+      "id": "0825dab9-0f0f-4855-818e-3e88038d5799",
+      "name": "Falcon 9 Block 5 | USSF-494",
+      "rocket": "Falcon 9 Block 5",
+      "provider": "SpaceX",
+      "mission": "USSF-494",
+      "missionDesc": "A classified mission for the United States Space Force, with a batch of Starshield satellites for the SDN Backbone program. The Space Data Network Backbone (SDN Backbone) is a proliferated LEO satellite constellation which functions as an integrated communication network, providi",
+      "orbitAbbrev": "LEO",
+      "orbitName": "Low Earth Orbit",
+      "targetInclination": 43,
+      "status": "Go",
+      "statusName": "Go for Launch",
+      "net": "2027-01-04T00:11:00Z",
+      "netPrecision": "MIN",
+      "netPrecisionName": "Minute",
+      "windowStart": "2027-01-04T00:11:00Z",
+      "windowEnd": "2027-01-04T04:11:00Z",
+      "webcastLive": false,
+      "livestreams": [
+        {
+          "url": "https://www.youtube.com/watch?v=uIQvVStUl_k",
+          "title": "SpaceX USSF-494"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=kHD2ATjdk3g",
+          "title": "SpaceX Falcon 9 rocket launches from California on secretive mission for U.S. Sp"
+        },
+        {
+          "url": "https://x.com/i/broadcasts/2VNzaXJAnLvKld",
+          "title": "USSF-494 Mission"
+        }
+      ],
+      "padName": "Space Launch Complex 4E",
+      "padLat": 34.632,
+      "padLon": -120.611,
+      "locationName": "Vandenberg SFB, CA, USA",
+      "siteId": "vsfb",
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20260816171423.jpg"
     },
     {
       "id": "21561fba-dc41-41b3-9d18-e13339fc3396",
@@ -101,6 +101,41 @@
       "locationName": "Tanegashima Space Center, Japan",
       "siteId": "tanegashima",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/h3-30_f6_liftof_image_20261120032629.jpg"
+    },
+    {
+      "id": "cde8d0ac-6b26-4da7-8c96-58666b0ab26d",
+      "name": "Falcon 9 Block 5 | NROL-159",
+      "rocket": "Falcon 9 Block 5",
+      "provider": "SpaceX",
+      "mission": "NROL-159",
+      "missionDesc": "Seventeenth batch of satellites for a reconnaissance satellite constellation built by SpaceX and Northrop Grumman for the National Reconnaissance Office to provide imaging and other reconnaissance capabilities.",
+      "orbitAbbrev": "LEO",
+      "orbitName": "Low Earth Orbit",
+      "targetInclination": 43,
+      "status": "Go",
+      "statusName": "Go for Launch",
+      "net": "2027-01-12T18:20:00Z",
+      "netPrecision": "MIN",
+      "netPrecisionName": "Minute",
+      "windowStart": "2027-01-12T18:20:00Z",
+      "windowEnd": "2027-01-12T18:50:00Z",
+      "webcastLive": false,
+      "livestreams": [
+        {
+          "url": "https://www.youtube.com/watch?v=ebi99gdATvY",
+          "title": "SpaceX NROL-159"
+        },
+        {
+          "url": "https://x.com/i/broadcasts/2LPVyKPjVJqlvv",
+          "title": "NROL-159 Mission"
+        }
+      ],
+      "padName": "Space Launch Complex 4E",
+      "padLat": 34.632,
+      "padLon": -120.611,
+      "locationName": "Vandenberg SFB, CA, USA",
+      "siteId": "vsfb",
+      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_on_slc_image_20241024165956.jpg"
     },
     {
       "id": "2827cda3-4066-4607-a3f5-2baac564cafd",
@@ -1050,32 +1085,6 @@
       "locationName": "Satish Dhawan Space Centre, India",
       "siteId": "sriharikota",
       "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/pslv_image_20190224012254.jpeg"
-    },
-    {
-      "id": "dff42a2e-f047-48d7-b260-3888d3a4fe33",
-      "name": "Spectrum | AT-Astra and Others (Spectrum Flight 3)",
-      "rocket": "Spectrum",
-      "provider": "Isar Aerospace",
-      "mission": "AT-Astra and Others (Spectrum Flight 3)",
-      "missionDesc": "Third test flight of the Isar Spectrum launch vehicle. This launch will carry various satellites including R-Space’s AT-Astra/IOD-01, which will perform in-orbit demonstrations for ENPULSION, SUNBOOSTER GmbH, and Synopsis Planet.",
-      "orbitAbbrev": "SSO",
-      "orbitName": "Sun-Synchronous Orbit",
-      "targetInclination": 97.6,
-      "status": "TBD",
-      "statusName": "To Be Determined",
-      "net": "2027-03-31T00:00:00Z",
-      "netPrecision": "Q1",
-      "netPrecisionName": "Quarter 1",
-      "windowStart": "2027-03-31T00:00:00Z",
-      "windowEnd": "2027-03-31T00:00:00Z",
-      "webcastLive": false,
-      "livestreams": [],
-      "padName": "Orbital Launch Pad",
-      "padLat": 69.1084,
-      "padLon": 15.5895,
-      "locationName": "Andøya Spaceport",
-      "siteId": "andoya",
-      "image": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/spectrum_on_the_image_20250321072643.jpeg"
     }
   ]
 }
