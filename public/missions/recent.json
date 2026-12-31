@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-28",
+ "updated": "2026-12-31",
  "previous": [
   {
    "name": "Vega-C | IRIDE 1",
@@ -76,17 +76,17 @@
  ],
  "upcoming": [
   {
-   "name": "Vega-C | IRIDE 1",
-   "date": "2026-12-28T09:44:25Z",
-   "agency": "Avio S.p.A",
-   "status": "Success",
-   "desc": "First dedicated launch for the European Space Agency's IRIDE Earth observation constellation, with six Nimbus SAR satellites onboard.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/vega-c_image_20220713154437.jpg",
-   "pad": "Guiana Space Centre, French Guiana"
+   "name": "Falcon 9 Block 5 | Amazon Leo (LF-05)",
+   "date": "2027-01-07T23:49:00Z",
+   "agency": "SpaceX",
+   "status": "TBC",
+   "desc": "Amazon Leo, formerly known as Project Kuiper, is a mega constellation of satellites in Low Earth Orbit designed to offer broadband internet access managed by Kuiper Systems LLC, a subsidiary of Amazon. This constellation is planned to be composed of 3,276 sate",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_image_20230807133459.jpeg",
+   "pad": "Cape Canaveral SFS, FL, USA"
   },
   {
    "name": "Falcon 9 Block 5 | USSF-494",
-   "date": "2026-12-30T01:20:00Z",
+   "date": "2027-01-08T23:02:00Z",
    "agency": "SpaceX",
    "status": "Go",
    "desc": "A classified mission for the United States Space Force, with a batch of Starshield satellites for the SDN Backbone program. The Space Data Network Backbone (SDN Backbone) is a proliferated LEO satellite constellation which functions as an integrated communicat",
@@ -94,12 +94,12 @@
    "pad": "Vandenberg SFB, CA, USA"
   },
   {
-   "name": "Falcon 9 Block 5 | Starlink Group 15-19",
-   "date": "2027-01-02T17:38:00Z",
+   "name": "Falcon 9 Block 5 | USSF-xxx (\"R-10\")",
+   "date": "2027-01-10T02:45:00Z",
    "agency": "SpaceX",
-   "status": "Go",
-   "desc": "A batch of 27 satellites for the Starlink mega-constellation - SpaceX's project for space-based Internet communication system.",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon2520925_image_20221009234147.png",
+   "status": "TBC",
+   "desc": "Note: USSF designation TBD. A classified mission for the United States Space Force, with a batch of Starshield satellites for the SDN Backbone program. The Space Data Network Backbone (SDN Backbone) is a proliferated LEO satellite constellation which functions",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_liftof_image_20260816171423.jpg",
    "pad": "Vandenberg SFB, CA, USA"
   },
   {
@@ -110,6 +110,15 @@
    "desc": "The IGS Optical Time Diversification 1 is a Japanese optical reconnaissance satellite. The satellite is operated by the Cabinet Satellite Information Center. The satellite serves both Japan's national defense and civil natural disaster monitoring. The Time Div",
    "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/h3-30_f6_liftof_image_20261120032629.jpg",
    "pad": "Tanegashima Space Center, Japan"
+  },
+  {
+   "name": "Falcon 9 Block 5 | NROL-159",
+   "date": "2027-01-12T18:20:00Z",
+   "agency": "SpaceX",
+   "status": "Go",
+   "desc": "Seventeenth batch of satellites for a reconnaissance satellite constellation built by SpaceX and Northrop Grumman for the National Reconnaissance Office to provide imaging and other reconnaissance capabilities.",
+   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/falcon_9_on_slc_image_20241024165956.jpg",
+   "pad": "Vandenberg SFB, CA, USA"
   },
   {
    "name": "Long March 12 | SatNet LEO Group TBD?",
@@ -124,7 +133,7 @@
    "name": "Atlas V N22 | Starliner-1",
    "date": "2027-01-19T19:35:00Z",
    "agency": "United Launch Alliance",
-   "status": "TBC",
+   "status": "Go",
    "desc": "Starliner-1 is the first operational flight of a Starliner spacecraft to the International Space Station as part of NASA's Commercial Crew Program. Due to problems with the Starliner spacecraft's RCS attitude control system during the Crew Flight Test mission ",
    "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/atlas_v_n22_image_20210813082339.jpeg",
    "pad": "Cape Canaveral SFS, FL, USA"
@@ -137,15 +146,6 @@
    "desc": "Demonstration satellite for Space Domain Awareness (SDA) observations of objects in low and high Earth orbits for the Japanese Ministry of Defense.",
    "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/kairos_image_20240216144656.jpeg",
    "pad": "Spaceport Kii, Japan"
-  },
-  {
-   "name": "Electron | Aspera",
-   "date": "2027-01-29T00:00:00Z",
-   "agency": "Rocket Lab",
-   "status": "TBD",
-   "desc": "Aspera houses an ultraviolet telescope and will examine hot gas in the intergalactic medium, thought to be contributing to the birth of stars and planets. Aspera will be the first NASA astrophysics mission to gather and map these ultraviolet light signatures, ",
-   "img": "https://thespacedevs-prod.nyc3.digitaloceanspaces.com/media/images/electron_image_20190705175640.jpeg",
-   "pad": "Rocket Lab Launch Complex 1, Mahia Peninsula, New Zealand"
   }
  ]
 }
