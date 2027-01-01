@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "updatedAt": "2027-01-01T07:13:51.056Z",
+  "updatedAt": "2027-01-01T20:01:05.863Z",
   "launches": [
     {
       "id": "c277ebf9-3ce3-49d6-b212-2f350a2b89ee",
@@ -958,10 +958,10 @@
     },
     {
       "id": "dfac5ab7-7017-454f-b6cf-eeed277a97b5",
-      "name": "LVM-3 | Gaganyaan-1",
+      "name": "LVM-3 | Gaganyaan G1",
       "rocket": "Launch Vehicle Mark-3 (GSLV Mk III)",
       "provider": "Indian Space Research Organization",
-      "mission": "Gaganyaan-1",
+      "mission": "Gaganyaan G1",
       "missionDesc": "First uncrewed orbital test flight of the Gaganyaan capsule.",
       "orbitAbbrev": "LEO",
       "orbitName": "Low Earth Orbit",
